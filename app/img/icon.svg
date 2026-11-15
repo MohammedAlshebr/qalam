@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f80dc"/><stop offset="1" stop-color="#1d4c92"/></linearGradient>
+    <linearGradient id="p" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#eef3fb"/></linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="110" fill="url(#g)"/>
+  <path d="M152 92h146l84 84v244a22 22 0 0 1-22 22H152a22 22 0 0 1-22-22V114a22 22 0 0 1 22-22z" fill="url(#p)"/>
+  <path d="M298 92v62a22 22 0 0 0 22 22h62z" fill="#c9dbf5"/>
+  <text x="256" y="356" text-anchor="middle" font-family="'Geeza Pro','SF Arabic','Noto Naskh Arabic',Tahoma,Arial,sans-serif" font-size="200" font-weight="700" fill="#2b579a">ق</text>
+</svg>

@@ -1,0 +1,158 @@
+/* Qalam — SVG icon set (20x20 grid, stroke based, uses currentColor).
+ * Classes inside icons: f = filled, a = accent stroke, af = accent fill, w = background fill,
+ * at = accent text, rd = red stroke, rt = red text, pf = pink fill.
+ * Add an icon: App.icons.myIcon = '<path d="..."/>'  then use icon: 'myIcon'. */
+(function () {
+  'use strict';
+  const serif = 'font-family="Georgia, \'Times New Roman\', serif"';
+  const sans = 'font-family="Arial, Helvetica, sans-serif"';
+  const T = (x, y, size, txt, extra) => `<text x="${x}" y="${y}" font-size="${size}" ${extra || sans}>${txt}</text>`;
+  const page = '<path d="M5 2.5h7l3.5 3.5v11.5H5z"/><path d="M12 2.5V6h3.5"/>';
+  const PAGE2 = '<path class="w" d="M6 1.5h7l3.5 3.5v11.5H6z"/><path d="M13 1.5V5h3.5"/>';
+  const BUBBLE = '<path d="M5 3.5h10a1.5 1.5 0 0 1 1.5 1.5v7a1.5 1.5 0 0 1-1.5 1.5H9.5L6 16.5v-3H5A1.5 1.5 0 0 1 3.5 12V5A1.5 1.5 0 0 1 5 3.5z"/>';
+
+  const I = (App.icons = {
+    paste: '<rect x="3.5" y="3.5" width="11" height="14" rx="1.5"/><path d="M6.5 3.5v-1h5v1"/><rect class="w a" x="8.5" y="7.5" width="8" height="10" rx="1"/><path class="a" d="M10.5 10.5h4M10.5 12.5h4M10.5 14.5h2.5"/>',
+    cut: '<circle cx="6" cy="15" r="2.3"/><circle cx="14" cy="15" r="2.3"/><path d="M7.6 13.3L14.5 3M12.4 13.3L5.5 3"/>',
+    copy: '<rect x="7" y="6.5" width="9.5" height="11" rx="1.5"/><path d="M4 13.5v-9A1.5 1.5 0 0 1 5.5 3H12"/>',
+    brush: '<rect x="3" y="2.5" width="11" height="5" rx="1"/><path d="M14 5h2v4.5H9.5V12"/><rect class="a" x="8" y="12" width="3" height="5.5" rx="1"/>',
+    undo: '<path d="M7.5 4.5L4 8l3.5 3.5"/><path d="M4 8h8a4 4 0 0 1 0 8H8.5"/>',
+    redo: '<path d="M12.5 4.5L16 8l-3.5 3.5"/><path d="M16 8H8a4 4 0 0 0 0 8h3.5"/>',
+    save: '<path d="M4 3.5h9.5l2.5 2.5v10.5H4z"/><path d="M7 3.5v4h5.5v-4"/><rect x="6.5" y="11" width="7" height="5.5"/>',
+    growFont: '<path d="M2.5 16.5L7 4h1l4.5 12.5M4.5 12h6"/><path class="f" d="M13.5 8.5L16 5l2.5 3.5z"/>',
+    shrinkFont: '<path d="M2.5 16.5L7 4h1l4.5 12.5M4.5 12h6"/><path class="f" d="M13.5 5h5L16 8.5z"/>',
+    changeCase: T(1.5, 15, 11.5, 'Aa', sans + ' font-weight="600"'),
+    clearFormat: '<path d="M3 16L7 4.5h1L11 12M4.6 12h4.8"/><path class="pf" d="M12 13.5l3.2-3.2 3 3-3.2 3.2H13.5z"/>',
+    highlight: '<path d="M11.5 3.5l5 5-6.5 6.5H5.5v-4.5z"/><path d="M9 6l5 5"/>',
+    fontColor: '<path d="M5 14.5L9.5 3h1L15 14.5M6.8 10.5h6.4"/>',
+    bullets: '<circle class="f" cx="4" cy="5" r="1.4"/><circle class="f" cx="4" cy="10" r="1.4"/><circle class="f" cx="4" cy="15" r="1.4"/><path d="M8 5h9M8 10h9M8 15h9"/>',
+    numbering: T(1.6, 7, 5.5, '1', sans + ' font-weight="700"') + T(1.6, 12, 5.5, '2', sans + ' font-weight="700"') + T(1.6, 17, 5.5, '3', sans + ' font-weight="700"') + '<path d="M8 5h9M8 10h9M8 15h9"/>',
+    indentDec: '<path d="M3 3.5h14M9 7.5h8M9 11.5h8M3 15.5h14"/><path class="a" d="M6 7L3.5 9.5 6 12"/>',
+    indentInc: '<path d="M3 3.5h14M9 7.5h8M9 11.5h8M3 15.5h14"/><path class="a" d="M3.5 7L6 9.5 3.5 12"/>',
+    sort: T(1, 8.5, 7, 'A', sans + ' font-weight="700"') + T(1, 17.5, 7, 'Z', sans + ' font-weight="700"') + '<path d="M14 3.5v12M11 12.5l3 3 3-3"/>',
+    pilcrow: '<path d="M15.5 3.5H8a3.5 3.5 0 0 0 0 7h1M9 3.5v13M12.5 3.5v13"/>',
+    alignLeft: '<path d="M3 4h14M3 8h9M3 12h14M3 16h9"/>',
+    alignCenter: '<path d="M3 4h14M5.5 8h9M3 12h14M5.5 16h9"/>',
+    alignRight: '<path d="M3 4h14M8 8h9M3 12h14M8 16h9"/>',
+    justify: '<path d="M3 4h14M3 8h14M3 12h14M3 16h14"/>',
+    rtl: '<path d="M13.5 2.5H9a2.5 2.5 0 0 0 0 5h1M10 2.5v8M12 2.5v8"/><path class="a" d="M16.5 14.5h-12M7 12l-2.5 2.5L7 17"/>',
+    ltr: '<path d="M13.5 2.5H9a2.5 2.5 0 0 0 0 5h1M10 2.5v8M12 2.5v8"/><path class="a" d="M3.5 14.5h12M13 12l2.5 2.5L13 17"/>',
+    lineSpacing: '<path d="M9 4h8M9 8h8M9 12h8M9 16h8"/><path class="a" d="M4.5 3v14M2.5 5l2-2 2 2M2.5 15l2 2 2-2"/>',
+    shading: '<path d="M8.5 3l6.5 6.5-5.5 5.5L4 8.5z"/><path d="M4 8.5h11"/><path class="af" d="M16.5 12s-1.5 1.8-1.5 2.8a1.5 1.5 0 0 0 3 0c0-1-1.5-2.8-1.5-2.8z"/>',
+    borders: '<rect x="3" y="3" width="14" height="14" stroke-dasharray="1.6 1.8"/><path stroke-width="2.2" d="M2.5 17h15"/>',
+    find: '<circle cx="8.5" cy="8.5" r="5"/><path d="M12.3 12.3L17 17"/>',
+    replace: T(1, 8, 7.5, 'ab', sans + ' font-weight="600"') + T(9, 17.5, 7.5, 'ac', sans + ' font-weight="600"') + '<path class="a" d="M4 10.5V14h3.5M6 12.5L7.5 14 6 15.5"/>',
+    select: '<path d="M5 2.5v13l3.3-3.2 2.4 5 2.2-1-2.4-5H15z"/>',
+    pageBreak: '<path d="M5 2v5.5h10V2M5 18v-5.5h10V18"/><path class="a" stroke-dasharray="2 2" d="M2 10h16"/>',
+    blankPage: page,
+    table: '<rect x="2.5" y="3.5" width="15" height="13" rx="1"/><rect class="af" x="3" y="4" width="14" height="3.5" opacity=".35"/><path d="M2.5 7.5h15M2.5 12h15M7.5 3.5v13M12.5 3.5v13"/>',
+    picture: '<rect x="2.5" y="3.5" width="15" height="13" rx="1.5"/><path d="M2.5 14l4.5-4.5 3.5 3.5 2.5-2.5 4.5 4.5"/><circle class="a" cx="13" cy="7.5" r="1.5"/>',
+    link: '<path d="M8.5 11.5a3 3 0 0 0 4.24 0l2.6-2.6a3 3 0 0 0-4.24-4.24l-1.1 1.1"/><path d="M11.5 8.5a3 3 0 0 0-4.24 0l-2.6 2.6a3 3 0 0 0 4.24 4.24l1.1-1.1"/>',
+    header: '<rect x="4" y="2.5" width="12" height="15" rx="1"/><rect class="af" x="5.5" y="4" width="9" height="3" rx=".5"/><path d="M6.5 10h7M6.5 12.5h7M6.5 15h4"/>',
+    footer: '<rect x="4" y="2.5" width="12" height="15" rx="1"/><path d="M6.5 5h7M6.5 7.5h7M6.5 10h4"/><rect class="af" x="5.5" y="13" width="9" height="3" rx=".5"/>',
+    pageNumber: '<rect x="4" y="2.5" width="12" height="15" rx="1"/><path d="M6.5 5h7M6.5 7.5h7"/>' + T(7.3, 16, 6.5, '#', 'class="at" ' + sans + ' font-weight="700"'),
+    date: '<rect x="3" y="4.5" width="14" height="12.5" rx="1.5"/><path d="M3 8.5h14M7 3v3M13 3v3"/><path class="af" d="M6 11h2v2H6zM9 11h2v2H9zM12 11h2v2h-2zM6 14h2v2H6zM9 14h2v2H9z"/>',
+    symbol: T(3.6, 16, 14, 'Ω', serif),
+    hr: '<path d="M3 5h14M3 15h14" opacity=".35"/><path class="a" stroke-width="2.2" d="M2.5 10h15"/>',
+    margins: '<rect x="3.5" y="2" width="13" height="16" rx="1"/><rect class="a" x="6" y="4.5" width="8" height="11" stroke-dasharray="1.5 1.5"/>',
+    orientation: '<rect x="3" y="2" width="9" height="12.5" rx="1"/><rect class="w a" x="7.5" y="9" width="10" height="7.5" rx="1"/>',
+    pageSize: '<rect x="2.5" y="5.5" width="8" height="11" rx=".8"/><rect class="w a" x="7.5" y="2.5" width="10" height="14" rx=".8"/>',
+    spell: T(1.5, 9, 7, 'ABC', sans + ' font-weight="700"') + '<path class="a" stroke-width="1.8" d="M6 13.5l2.5 2.5 5.5-5.5"/>',
+    wordCount: T(2, 8.5, 6.5, 'ABC', sans + ' font-weight="700"') + T(3, 17, 6.5, '123', sans + ' font-weight="700"'),
+    readAloud: '<path d="M3 7.5h3l4-3.5v12l-4-3.5H3z"/><path class="a" d="M13 7a4 4 0 0 1 0 6M15.3 4.7a7.3 7.3 0 0 1 0 10.6"/>',
+    printLayout: '<rect x="4.5" y="2.5" width="11" height="15" rx="1"/><path d="M7 6h6M7 8.5h6M7 11h6M7 13.5h4"/>',
+    webLayout: '<circle cx="10" cy="10" r="7"/><ellipse cx="10" cy="10" rx="3" ry="7"/><path d="M3 10h14"/>',
+    focus: '<path d="M3 7.5V3h4.5M12.5 3H17v4.5M17 12.5V17h-4.5M7.5 17H3v-4.5"/>',
+    ruler: '<rect x="1.5" y="6.5" width="17" height="7" rx="1"/><path d="M4.5 6.5V9M7.5 6.5V10M10.5 6.5V9M13.5 6.5V10M16.5 6.5V9"/>',
+    navPane: '<rect x="2.5" y="3.5" width="15" height="13" rx="1"/><path d="M8 3.5v13"/><path class="a" d="M4.5 6.5H6M4.5 9H6M4.5 11.5H6"/>',
+    zoom: '<circle cx="8.5" cy="8.5" r="5"/><path d="M12.3 12.3L17 17M6.5 8.5h4M8.5 6.5v4"/>',
+    zoomOut: '<circle cx="8.5" cy="8.5" r="5"/><path d="M12.3 12.3L17 17M6.5 8.5h4"/>',
+    zoom100: '<rect x="2.5" y="3" width="15" height="14" rx="2"/>' + T(4, 12.6, 6.2, '100', sans + ' font-weight="700"'),
+    onePage: '<rect x="2" y="2" width="16" height="16" rx="1.5" opacity=".4"/><rect x="6.5" y="4" width="7" height="12" rx=".8"/>',
+    pageWidth: '<rect x="4" y="2.5" width="12" height="15" rx="1"/><path class="a" d="M2 10h16M4 8l-2 2 2 2M16 8l2 2-2 2"/>',
+    moon: '<path d="M15.5 12.5A6.5 6.5 0 0 1 7.5 4.5a6.5 6.5 0 1 0 8 8z"/>',
+    sun: '<circle cx="10" cy="10" r="3.5"/><path d="M10 2v2M10 16v2M2 10h2M16 10h2M4.3 4.3l1.4 1.4M14.3 14.3l1.4 1.4M4.3 15.7l1.4-1.4M14.3 5.7l1.4-1.4"/>',
+    globe: '<circle cx="10" cy="10" r="7"/><path d="M3 10h14M10 3c2.2 2 3.2 4.3 3.2 7s-1 5-3.2 7c-2.2-2-3.2-4.3-3.2-7s1-5 3.2-7z"/>',
+    keyboard: '<rect x="1.5" y="5" width="17" height="10" rx="1.5"/><path d="M4.5 8h1M7.5 8h1M10.5 8h1M13.5 8h1M4.5 11h1M14.5 11h1M7.5 11.5h5"/>',
+    info: '<circle cx="10" cy="10" r="7.5"/><path d="M10 9v5"/><circle class="f" cx="10" cy="6.3" r="1"/>',
+    help: '<circle cx="10" cy="10" r="7.5"/><path d="M7.8 7.8a2.3 2.3 0 1 1 3.2 2.1c-.7.3-1 .8-1 1.5v.4"/><circle class="f" cx="10" cy="14.3" r="1"/>',
+    newDoc: page + '<path class="a" d="M10 9v6M7 12h6"/>',
+    open: '<path d="M2.5 5.5a1 1 0 0 1 1-1h4l1.5 2h7.5a1 1 0 0 1 1 1V15a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1z"/>',
+    print: '<rect x="5" y="2.5" width="10" height="4.5"/><rect x="2.5" y="7" width="15" height="7" rx="1.2"/><rect class="w" x="5.5" y="11" width="9" height="6.5"/><path d="M7.5 13.5h5M7.5 15.5H11"/>',
+    export: '<path d="M5 2.5h7l3.5 3.5v4M5 2.5v15h6"/><path d="M12 2.5V6h3.5"/><path class="a" d="M13 14.5h5M16 12.5l2 2-2 2"/>',
+    pdf: page + T(5.6, 14.5, 5, 'PDF', 'class="rt" ' + sans + ' font-weight="800"'),
+    docx: page + T(5.2, 14.5, 4.4, 'DOCX', 'class="at" ' + sans + ' font-weight="800"'),
+    html: page + T(5.4, 14.6, 5.5, '&lt;/&gt;', 'class="at" ' + sans + ' font-weight="800"'),
+    txt: page + '<path d="M7.5 9.5h5M7.5 11.5h5M7.5 13.5h3.5"/>',
+    gear: '<circle cx="10" cy="10" r="2.6"/><circle cx="10" cy="10" r="5.3"/><path d="M10 2.5v2.2M10 15.3v2.2M2.5 10h2.2M15.3 10h2.2M4.7 4.7l1.6 1.6M13.7 13.7l1.6 1.6M4.7 15.3l1.6-1.6M13.7 6.3l1.6-1.6"/>',
+    back: '<circle cx="10" cy="10" r="7.5"/><path d="M11.5 6.5L8 10l3.5 3.5"/>',
+    close: '<path d="M5 5l10 10M15 5L5 15"/>',
+    check: '<path d="M4 10.5l4 4 8-9"/>',
+    plus: '<path d="M10 4v12M4 10h12"/>',
+    minus: '<path d="M4 10h12"/>',
+    chevDown: '<path d="M6 8l4 4 4-4"/>',
+    chevUp: '<path d="M6 12l4-4 4 4"/>',
+    chevRight: '<path d="M8 6l4 4-4 4"/>',
+    chevLeft: '<path d="M12 6l-4 4 4 4"/>',
+    launcher: '<path d="M3 3h5M3 3v5M5.5 5.5L12 12M12 7.5V12H7.5"/>',
+    rowAbove: '<rect x="3" y="9.5" width="14" height="8" rx="1"/><path d="M3 13.5h14M10 9.5v8"/><path class="a" d="M10 2.5v5M7.5 5h5"/>',
+    rowBelow: '<rect x="3" y="2.5" width="14" height="8" rx="1"/><path d="M3 6.5h14M10 2.5v8"/><path class="a" d="M10 12.5v5M7.5 15h5"/>',
+    colLeft: '<rect x="9.5" y="3" width="8" height="14" rx="1"/><path d="M13.5 3v14M9.5 10h8"/><path class="a" d="M2.5 10h5M5 7.5v5"/>',
+    colRight: '<rect x="2.5" y="3" width="8" height="14" rx="1"/><path d="M6.5 3v14M2.5 10h8"/><path class="a" d="M12.5 10h5M15 7.5v5"/>',
+    delTable: '<rect x="2.5" y="3.5" width="15" height="13" rx="1"/><path opacity=".45" d="M2.5 8h15M2.5 12.5h15M7.5 3.5v13M12.5 3.5v13"/><path class="rd" stroke-width="2" d="M7 7l6 6M13 7l-6 6"/>',
+    borderAll: '<rect x="3" y="3" width="14" height="14"/><path d="M3 10h14M10 3v14"/>',
+    borderNone: '<g opacity=".6" stroke-dasharray="1.5 1.8"><rect x="3" y="3" width="14" height="14"/><path d="M3 10h14M10 3v14"/></g>',
+    headerRow: '<rect x="2.5" y="3.5" width="15" height="13" rx="1"/><rect class="af" x="3" y="4" width="14" height="4"/><path d="M2.5 8h15M2.5 12.5h15M7.5 8v8.5M12.5 8v8.5"/>',
+    imgReset: '<path d="M4 10a6 6 0 1 0 2-4.5"/><path d="M4 3.5V6h2.5"/>',
+    imgBorder: '<rect x="3" y="3" width="14" height="14" rx="1" stroke-width="2"/><path opacity=".6" d="M3 13l4-4 3 3 2-2 5 5"/>',
+    trash: '<path d="M3.5 5.5h13M8 5.5v-2h4v2M5.5 5.5l.8 11h7.4l.8-11"/>',
+    pen: '<path d="M13.5 3.5l3 3L7 16H4v-3z"/>',
+    closeBox: '<rect x="2.5" y="2.5" width="15" height="15" rx="2"/><path class="rd" d="M7 7l6 6M13 7l-6 6"/>',
+    home: '<path d="M3 9.5L10 3l7 6.5M5 8v8.5h4v-5h2v5h4V8"/>',
+    stop: '<rect class="f" x="5" y="5" width="10" height="10" rx="1.5"/>',
+    expand: '<path d="M3 8V3h5M17 12v5h-5M3 3l6 6M17 17l-6-6"/>',
+    style: T(2, 15, 13, 'Aa', serif + ' font-weight="600"'),
+    // review: comments & track changes
+    commentAdd: BUBBLE + '<path class="a" stroke-width="1.6" d="M10 5.9v5.2M7.4 8.5h5.2"/>',
+    commentDel: BUBBLE + '<path class="rd" stroke-width="1.6" d="M8 6.5l4 4M12 6.5l-4 4"/>',
+    commentPrev: BUBBLE + '<path class="a" stroke-width="1.8" d="M11.2 6L8.7 8.5l2.5 2.5"/>',
+    commentNext: BUBBLE + '<path class="a" stroke-width="1.8" d="M8.8 6l2.5 2.5L8.8 11"/>',
+    commentShow: BUBBLE + '<path class="a" d="M6.5 7h7M6.5 10h4.5"/>',
+    track: page + '<path d="M7.5 9.5h5M7.5 12h3"/><path class="w a" d="M11.2 17.6l.7-2.7 5.1-5.1 2 2-5.1 5.1z"/>',
+    markup: page + '<path class="rd" d="M7.5 9.5h5"/><path class="a" d="M7.5 12.5h5"/><path d="M7.5 15h3"/>',
+    accept: page + '<path class="gr" stroke-width="2" d="M7.5 12.2l2 2 4-4.6"/>',
+    acceptAll: '<path d="M3 5.5v12.5h9.5"/>' + PAGE2 + '<path class="gr" stroke-width="2" d="M8.5 11.2l2 2 4-4.6"/>',
+    reject: page + '<path class="rd" stroke-width="2" d="M8 9.5l4.5 4.5M12.5 9.5L8 14"/>',
+    rejectAll: '<path d="M3 5.5v12.5h9.5"/>' + PAGE2 + '<path class="rd" stroke-width="2" d="M9 8.5l4.5 4.5M13.5 8.5L9 13"/>',
+    changePrev: page + '<path class="a" stroke-width="1.8" d="M11.5 8.7L9 11.2l2.5 2.5"/>',
+    changeNext: page + '<path class="a" stroke-width="1.8" d="M9 8.7l2.5 2.5L9 13.7"/>',
+    user: '<circle cx="10" cy="7" r="3.2"/><path d="M4 17c.6-3.4 3-5.2 6-5.2s5.4 1.8 6 5.2"/>',
+    more: '<circle class="f" cx="4.5" cy="10" r="1.4"/><circle class="f" cx="10" cy="10" r="1.4"/><circle class="f" cx="15.5" cy="10" r="1.4"/>',
+    send: '<path d="M3 9.6L17 3.5l-4.2 13.2-3.1-5.4z"/><path d="M9.7 11.3L17 3.5"/>',
+    reopen: '<path d="M4 10a6 6 0 1 0 2-4.5"/><path d="M4 3.5V6h2.5"/>',
+  });
+
+  /* Letter glyph icons. Arabic UI uses Arabic letters like Arabic MS Word: غ (bold), م (italic), ت (underline). */
+  function glyphIcon(name) {
+    const ar = App.i18n && App.i18n.lang === 'ar';
+    const arFont = 'font-family="\'Geeza Pro\', \'SF Arabic\', Tahoma, Arial, sans-serif"';
+    switch (name) {
+      case 'bold': return ar ? T(10, 15.5, 14, 'غ', arFont + ' font-weight="800" text-anchor="middle"') : T(10, 15.5, 14, 'B', serif + ' font-weight="800" text-anchor="middle"');
+      case 'italic': return ar ? T(10, 15.5, 14, 'م', arFont + ' font-style="italic" text-anchor="middle" transform="skewX(-12) translate(3 0)"') : T(10, 15.5, 14, 'I', serif + ' font-style="italic" text-anchor="middle"');
+      case 'underline': return (ar ? T(10, 13.5, 13, 'ت', arFont + ' text-anchor="middle"') : T(10, 13.5, 12.5, 'U', serif + ' text-anchor="middle"')) + '<path d="M4.5 17.3h11"/>';
+      case 'strike': return T(10, 14.5, 11.5, 'ab', sans + ' text-anchor="middle"') + '<path d="M3 10.6h14"/>';
+      case 'subscript': return T(2.5, 13, 12, 'x', sans) + T(10.8, 17, 7.5, '2', 'class="at" ' + sans);
+      case 'superscript': return T(2.5, 15.5, 12, 'x', sans) + T(10.8, 8, 7.5, '2', 'class="at" ' + sans);
+    }
+    return null;
+  }
+
+  /** Returns an SVG string. Icons listed in FLIP are mirrored for right-to-left interfaces. */
+  const FLIP = new Set(['bullets', 'numbering', 'indentDec', 'indentInc', 'back', 'launcher', 'chevRight', 'chevLeft', 'undo', 'redo',
+    'commentPrev', 'commentNext', 'changePrev', 'changeNext', 'send', 'commentAdd', 'commentDel', 'commentShow']);
+  App.icon = function (name, cls) {
+    const body = glyphIcon(name) || I[name] || I.blankPage;
+    const flip = FLIP.has(name) ? ' flip' : '';
+    return `<svg class="ic${flip}${cls ? ' ' + cls : ''}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+  };
+})();

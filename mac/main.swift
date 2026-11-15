@@ -1,0 +1,628 @@
+// Qalam (قلم) — native macOS shell.
+// Hosts the editor (app/ folder, bundled in Resources) in a WKWebView and provides what a browser can't:
+// native menus, open/save panels, printing / PDF export, Finder "Open With", recent documents, window management.
+// JS <-> native protocol: see app/js/core/app.js (App.native) and app/js/io/files.js.
+
+import Cocoa
+import WebKit
+import UniformTypeIdentifiers
+
+// MARK: - Menu strings (Arabic first)
+
+let STRINGS: [String: [String: String]] = [
+    "ar": [
+        "about": "حول قلم", "settings": "الإعدادات…", "services": "الخدمات", "hide": "إخفاء قلم", "hideOthers": "إخفاء الآخرين",
+        "showAll": "إظهار الكل", "quit": "إنهاء قلم", "file": "ملف", "new": "مستند جديد", "open": "فتح…", "openRecent": "فتح الأخيرة",
+        "clearRecent": "مسح القائمة", "close": "إغلاق", "save": "حفظ", "saveAs": "حفظ باسم…", "exportPDF": "تصدير بتنسيق PDF…",
+        "pageSetup": "إعداد الصفحة…", "print": "طباعة…", "edit": "تحرير", "undo": "تراجع", "redo": "إعادة", "cut": "قص", "copy": "نسخ",
+        "paste": "لصق", "pasteText": "لصق النص فقط", "selectAll": "تحديد الكل", "find": "بحث", "findDots": "بحث…", "replace": "استبدال…",
+        "goTo": "انتقال إلى…", "spelling": "التدقيق الإملائي والنحوي", "showSpelling": "إظهار التدقيق الإملائي والنحوي",
+        "checkNow": "تدقيق المستند الآن", "checkWhileTyping": "التدقيق الإملائي أثناء الكتابة", "format": "تنسيق", "font": "خط…",
+        "paragraph": "فقرة…", "bold": "غامق", "italic": "مائل", "underline": "تسطير", "alignLeft": "محاذاة إلى اليسار", "center": "توسيط",
+        "alignRight": "محاذاة إلى اليمين", "justify": "ضبط", "rtl": "اتجاه النص من اليمين لليسار", "ltr": "اتجاه النص من اليسار لليمين",
+        "insert": "إدراج", "table": "جدول…", "picture": "صورة…", "link": "ارتباط…", "pageBreak": "فاصل صفحات", "symbol": "رمز…",
+        "date": "التاريخ والوقت…", "header": "رأس الصفحة", "footer": "تذييل الصفحة", "pageNumber": "رقم الصفحة", "view": "عرض",
+        "printLayout": "تخطيط الطباعة", "webLayout": "تخطيط ويب", "focus": "وضع التركيز", "zoomIn": "تكبير", "zoomOut": "تصغير",
+        "actualSize": "الحجم الفعلي", "ruler": "المسطرة", "navPane": "جزء التنقل", "darkMode": "الوضع الداكن",
+        "language": "English Interface", "window": "نافذة", "minimize": "تصغير", "zoom": "تكبير النافذة",
+        "front": "إحضار الكل إلى الأمام", "help": "تعليمات", "shortcuts": "اختصارات لوحة المفاتيح",
+        "review": "مراجعة", "newComment": "تعليق جديد", "nextComment": "التعليق التالي", "prevComment": "التعليق السابق",
+        "showComments": "إظهار التعليقات أو إخفاؤها", "trackChanges": "تعقب التغييرات", "acceptAll": "قبول كافة التغييرات",
+        "rejectAll": "رفض كافة التغييرات", "nextChange": "التغيير التالي", "prevChange": "التغيير السابق",
+        "acceptChange": "قبول والانتقال إلى التالي", "rejectChange": "رفض والانتقال إلى التالي", "userName": "تغيير اسم المستخدم…",
+    ],
+    "en": [
+        "about": "About Qalam", "settings": "Settings…", "services": "Services", "hide": "Hide Qalam", "hideOthers": "Hide Others",
+        "showAll": "Show All", "quit": "Quit Qalam", "file": "File", "new": "New Document", "open": "Open…", "openRecent": "Open Recent",
+        "clearRecent": "Clear Menu", "close": "Close", "save": "Save", "saveAs": "Save As…", "exportPDF": "Export as PDF…",
+        "pageSetup": "Page Setup…", "print": "Print…", "edit": "Edit", "undo": "Undo", "redo": "Redo", "cut": "Cut", "copy": "Copy",
+        "paste": "Paste", "pasteText": "Paste Text Only", "selectAll": "Select All", "find": "Find", "findDots": "Find…", "replace": "Replace…",
+        "goTo": "Go To…", "spelling": "Spelling and Grammar", "showSpelling": "Show Spelling and Grammar", "checkNow": "Check Document Now",
+        "checkWhileTyping": "Check Spelling While Typing", "format": "Format", "font": "Font…", "paragraph": "Paragraph…", "bold": "Bold",
+        "italic": "Italic", "underline": "Underline", "alignLeft": "Align Left", "center": "Center", "alignRight": "Align Right",
+        "justify": "Justify", "rtl": "Right-to-Left Text", "ltr": "Left-to-Right Text", "insert": "Insert", "table": "Table…",
+        "picture": "Picture…", "link": "Link…", "pageBreak": "Page Break", "symbol": "Symbol…", "date": "Date & Time…", "header": "Header",
+        "footer": "Footer", "pageNumber": "Page Number", "view": "View", "printLayout": "Print Layout", "webLayout": "Web Layout",
+        "focus": "Focus Mode", "zoomIn": "Zoom In", "zoomOut": "Zoom Out", "actualSize": "Actual Size", "ruler": "Ruler",
+        "navPane": "Navigation Pane", "darkMode": "Dark Mode", "language": "الواجهة العربية", "window": "Window", "minimize": "Minimize",
+        "zoom": "Zoom", "front": "Bring All to Front", "help": "Help", "shortcuts": "Keyboard Shortcuts",
+        "review": "Review", "newComment": "New Comment", "nextComment": "Next Comment", "prevComment": "Previous Comment",
+        "showComments": "Show or Hide Comments", "trackChanges": "Track Changes", "acceptAll": "Accept All Changes",
+        "rejectAll": "Reject All Changes", "nextChange": "Next Change", "prevChange": "Previous Change",
+        "acceptChange": "Accept and Move to Next", "rejectChange": "Reject and Move to Next", "userName": "Change User Name…",
+    ],
+]
+
+var uiLang: String = UserDefaults.standard.string(forKey: "uiLang") ?? "ar"
+func T(_ key: String) -> String { STRINGS[uiLang]?[key] ?? STRINGS["en"]?[key] ?? key }
+
+let accentBlue = NSColor(srgbRed: 0x2B / 255.0, green: 0x57 / 255.0, blue: 0x9A / 255.0, alpha: 1)
+
+func jsonString(_ obj: Any) -> String {
+    guard let data = try? JSONSerialization.data(withJSONObject: obj, options: [.fragmentsAllowed]), let s = String(data: data, encoding: .utf8) else { return "null" }
+    return s
+}
+
+// MARK: - Serve the bundled web app from qalam://app/… (gives it a real origin: storage, fetch, etc.)
+
+final class AppSchemeHandler: NSObject, WKURLSchemeHandler {
+    let root: URL
+    init(root: URL) { self.root = root }
+    func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
+        guard let url = task.request.url else { return }
+        var path = url.path
+        if path.isEmpty || path == "/" { path = "/index.html" }
+        let file = root.appendingPathComponent(String(path.dropFirst())).standardizedFileURL
+        guard file.path.hasPrefix(root.standardizedFileURL.path), let data = try? Data(contentsOf: file) else {
+            task.didFailWithError(NSError(domain: NSURLErrorDomain, code: NSURLErrorFileDoesNotExist))
+            return
+        }
+        let mime = UTType(filenameExtension: file.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
+        let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1",
+                                       headerFields: ["Content-Type": mime, "Content-Length": "\(data.count)", "Cache-Control": "no-cache"])!
+        task.didReceive(response)
+        task.didReceive(data)
+        task.didFinish()
+    }
+    func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) {}
+}
+
+/// Avoids a retain cycle between WKUserContentController and the window controller.
+final class WeakHandler: NSObject, WKScriptMessageHandler {
+    weak var target: WKScriptMessageHandler?
+    init(_ t: WKScriptMessageHandler) { target = t }
+    func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) { target?.userContentController(c, didReceive: m) }
+}
+
+// MARK: - Document window
+
+final class DocWindowController: NSWindowController, NSWindowDelegate, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
+    weak var app: AppDelegate?
+    var webView: WKWebView!
+    var index: Int
+    var initialFile: [String: Any]?
+    var template: String?
+    var dirty = false
+    var pristine = true
+    var path: String?
+    var allowClose = false
+    var printCallbackId: Any?
+
+    init(app: AppDelegate, index: Int, file: [String: Any]?, template: String?) {
+        self.app = app
+        self.index = index
+        self.initialFile = file
+        self.template = template
+        let win = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1320, height: 880),
+                           styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+        super.init(window: win)
+        win.titlebarAppearsTransparent = true
+        win.backgroundColor = accentBlue
+        win.appearance = NSAppearance(named: .darkAqua) // white title text on the blue title bar
+        win.minSize = NSSize(width: 820, height: 560)
+        win.title = uiLang == "ar" ? "قلم" : "Qalam"
+        win.delegate = self
+        win.isReleasedWhenClosed = false
+
+        let cfg = WKWebViewConfiguration()
+        let resources = Bundle.main.resourceURL!.appendingPathComponent("app")
+        cfg.setURLSchemeHandler(AppSchemeHandler(root: resources), forURLScheme: "qalam")
+        cfg.userContentController.add(WeakHandler(self), name: "qalam")
+        cfg.preferences.javaScriptCanOpenWindowsAutomatically = false
+        webView = WKWebView(frame: win.contentView!.bounds, configuration: cfg)
+        webView.autoresizingMask = [.width, .height]
+        webView.appearance = NSAppearance(named: .aqua)
+        webView.navigationDelegate = self
+        webView.uiDelegate = self
+        webView.allowsMagnification = false
+        webView.allowsBackForwardNavigationGestures = false
+        if #available(macOS 13.3, *) { webView.isInspectable = true }
+        win.contentView = webView
+
+        if index == 0 {
+            win.setFrameAutosaveName("QalamDocumentWindow")
+            if !win.setFrameUsingName("QalamDocumentWindow") { win.center() }
+        }
+        webView.load(URLRequest(url: URL(string: "qalam://app/index.html")!))
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    // MARK: JS bridge
+    func send(_ obj: [String: Any]) {
+        webView.evaluateJavaScript("App.native.receive(\(jsonString(obj)))", completionHandler: nil)
+    }
+    func reply(_ id: Any?, _ obj: [String: Any]) {
+        guard let id = id else { return }
+        webView.evaluateJavaScript("App.native.reply(\(jsonString(id)), \(jsonString(obj)))", completionHandler: nil)
+    }
+    func command(_ name: String, _ arg: Any? = nil) {
+        var m: [String: Any] = ["type": "menu", "command": name]
+        if let a = arg { m["arg"] = a }
+        send(m)
+    }
+
+    static func fileDict(_ url: URL) -> [String: Any]? {
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        return ["name": url.lastPathComponent, "path": url.path, "data": data.base64EncodedString()]
+    }
+
+    func openFile(_ url: URL) {
+        guard var f = DocWindowController.fileDict(url) else { return }
+        f["type"] = "openFile"
+        f["skipConfirm"] = true
+        send(f)
+        NSDocumentController.shared.noteNewRecentDocumentURL(url)
+    }
+
+    func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard let m = message.body as? [String: Any], let cmd = m["cmd"] as? String else { return }
+        let id = m["id"]
+        switch cmd {
+        case "ready":
+            if let l = m["lang"] as? String, l != uiLang { uiLang = l; UserDefaults.standard.set(l, forKey: "uiLang"); app?.buildMenu() }
+            var initMsg: [String: Any] = ["type": "init", "windowIndex": index, "userName": NSFullUserName()]
+            if let f = initialFile { initMsg["file"] = f }
+            if let t = template { initMsg["template"] = t }
+            send(initMsg)
+            if index == 0 { runTestHookIfRequested() }
+        case "lang":
+            if let l = m["lang"] as? String { uiLang = l; UserDefaults.standard.set(l, forKey: "uiLang"); app?.buildMenu() }
+        case "title":
+            let title = (m["title"] as? String) ?? ""
+            dirty = (m["dirty"] as? Bool) ?? false
+            pristine = (m["pristine"] as? Bool) ?? false
+            path = m["path"] as? String
+            window?.title = title
+            window?.isDocumentEdited = dirty
+            window?.representedURL = path.map { URL(fileURLWithPath: $0) }
+        case "open":
+            let panel = NSOpenPanel()
+            panel.allowsMultipleSelection = false
+            panel.canChooseDirectories = false
+            if let exts = m["exts"] as? [String] { panel.allowedContentTypes = exts.compactMap { UTType(filenameExtension: $0) } }
+            panel.appearance = NSApp.effectiveAppearance
+            panel.beginSheetModal(for: window!) { resp in
+                if resp == .OK, let url = panel.url, var f = DocWindowController.fileDict(url) {
+                    f["ok"] = true
+                    NSDocumentController.shared.noteNewRecentDocumentURL(url)
+                    self.reply(id, f)
+                } else { self.reply(id, ["ok": false]) }
+            }
+        case "read":
+            if let p = m["path"] as? String, var f = DocWindowController.fileDict(URL(fileURLWithPath: p)) { f["ok"] = true; reply(id, f) }
+            else { reply(id, ["ok": false]) }
+        case "save":
+            guard let b64 = m["data"] as? String, let data = Data(base64Encoded: b64) else { reply(id, ["ok": false]); return }
+            let write: (URL) -> Void = { url in
+                do {
+                    try data.write(to: url, options: .atomic)
+                    NSDocumentController.shared.noteNewRecentDocumentURL(url)
+                    self.reply(id, ["ok": true, "path": url.path, "name": url.lastPathComponent])
+                } catch {
+                    self.alert(error.localizedDescription)
+                    self.reply(id, ["ok": false])
+                }
+            }
+            if let p = m["path"] as? String, !p.isEmpty { write(URL(fileURLWithPath: p)); return }
+            let panel = NSSavePanel()
+            panel.nameFieldStringValue = (m["name"] as? String) ?? "document"
+            if let ext = m["ext"] as? String, let t = UTType(filenameExtension: ext) { panel.allowedContentTypes = [t] }
+            panel.canCreateDirectories = true
+            panel.isExtensionHidden = false
+            panel.appearance = NSApp.effectiveAppearance
+            panel.beginSheetModal(for: window!) { resp in
+                if resp == .OK, let url = panel.url { write(url) } else { self.reply(id, ["ok": false]) }
+            }
+        case "print":
+            printDocument(id: id, width: (m["width"] as? Double) ?? 595.28, height: (m["height"] as? Double) ?? 841.89,
+                          pdf: (m["pdf"] as? Bool) ?? false, name: (m["name"] as? String) ?? "document", path: m["path"] as? String)
+        case "openURL":
+            if let s = m["url"] as? String, let u = URL(string: s) { NSWorkspace.shared.open(u) }
+        case "newWindow":
+            app?.newWindow(file: nil, template: m["template"] as? String)
+        case "openInNewWindow":
+            if let p = m["path"] as? String { app?.newWindow(file: DocWindowController.fileDict(URL(fileURLWithPath: p)), template: nil) }
+            else if let n = m["name"] as? String, let d = m["data"] as? String { app?.newWindow(file: ["name": n, "data": d], template: nil) }
+        case "noteRecent":
+            if let p = m["path"] as? String { NSDocumentController.shared.noteNewRecentDocumentURL(URL(fileURLWithPath: p)) }
+        case "paste":
+            window?.makeFirstResponder(webView)
+            webView.perform(#selector(NSText.paste(_:)), with: nil)
+        case "close":
+            window?.performClose(nil)
+        case "closeNow":
+            allowClose = true
+            window?.close()
+            if (m["quitting"] as? Bool) == true { app?.continueQuit() }
+        case "closeCancelled":
+            app?.cancelQuit()
+        default:
+            break
+        }
+    }
+
+    /// Developer test hook: QALAM_TEST_JS=<script.js> [QALAM_TEST_OUT=<result.txt>] [QALAM_TEST_PNG=<shot.png>]
+    /// runs the script (async function body) in the first window, saves the result and a snapshot, then quits.
+    func runTestHookIfRequested() {
+        let env = ProcessInfo.processInfo.environment
+        guard let jsPath = env["QALAM_TEST_JS"], let js = try? String(contentsOfFile: jsPath, encoding: .utf8) else { return }
+        if env["QALAM_TEST_RESET"] != nil { NSDocumentController.shared.clearRecentDocuments(nil) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+            self.webView.callAsyncJavaScript(js, arguments: [:], in: nil, in: .page) { result in
+                var text = ""
+                switch result {
+                case .success(let v): text = "\(v)"
+                case .failure(let e): text = "JSERROR: \(e)"
+                }
+                if let out = env["QALAM_TEST_OUT"] { try? text.write(toFile: out, atomically: true, encoding: .utf8) } else { print(text) }
+                let finish = { self.allowClose = true; exit(0) }
+                if let png = env["QALAM_TEST_PNG"] {
+                    self.webView.takeSnapshot(with: nil) { img, _ in
+                        if let img = img, let t = img.tiffRepresentation, let b = NSBitmapImageRep(data: t), let d = b.representation(using: .png, properties: [:]) {
+                            try? d.write(to: URL(fileURLWithPath: png))
+                        }
+                        finish()
+                    }
+                } else { finish() }
+            }
+        }
+    }
+
+    func alert(_ text: String) {
+        let a = NSAlert()
+        a.messageText = text
+        a.beginSheetModal(for: window!, completionHandler: nil)
+    }
+
+    // MARK: Printing / PDF
+    func printDocument(id: Any?, width: Double, height: Double, pdf: Bool, name: String, path: String? = nil) {
+        let info = (NSPrintInfo.shared.copy() as! NSPrintInfo)
+        info.paperSize = NSSize(width: width, height: height)
+        info.orientation = width > height ? .landscape : .portrait
+        info.topMargin = 0; info.bottomMargin = 0; info.leftMargin = 0; info.rightMargin = 0
+        info.horizontalPagination = .automatic
+        info.verticalPagination = .automatic
+        info.isHorizontallyCentered = false
+        info.isVerticallyCentered = false
+        let run: (URL?) -> Void = { url in
+            if let url = url {
+                info.jobDisposition = .save
+                info.dictionary()[NSPrintInfo.AttributeKey.jobSavingURL] = url
+            }
+            let op = self.webView.printOperation(with: info)
+            op.showsPrintPanel = url == nil
+            op.showsProgressPanel = true
+            op.jobTitle = name
+            op.view?.frame = self.webView.bounds
+            self.printCallbackId = id
+            op.runModal(for: self.window!, delegate: self, didRun: #selector(self.printDone(_:success:contextInfo:)), contextInfo: nil)
+        }
+        if pdf, let p = path { run(URL(fileURLWithPath: p)); return }
+        if pdf {
+            let panel = NSSavePanel()
+            panel.nameFieldStringValue = name + ".pdf"
+            panel.allowedContentTypes = [.pdf]
+            panel.appearance = NSApp.effectiveAppearance
+            panel.beginSheetModal(for: window!) { resp in
+                if resp == .OK, let url = panel.url { run(url) } else { self.reply(id, ["ok": false]) }
+            }
+        } else { run(nil) }
+    }
+    @objc func printDone(_ op: NSPrintOperation, success: Bool, contextInfo: UnsafeMutableRawPointer?) {
+        reply(printCallbackId, ["ok": success])
+        printCallbackId = nil
+    }
+
+    // MARK: Window
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        if allowClose || !dirty { return true }
+        webView.evaluateJavaScript("App.native.requestClose(false)", completionHandler: nil)
+        return false
+    }
+    func windowWillClose(_ notification: Notification) {
+        app?.windowClosed(self)
+    }
+    func windowDidBecomeKey(_ notification: Notification) { app?.keyController = self }
+
+    // MARK: WebView delegates
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        if let url = action.request.url, url.scheme != "qalam", url.scheme != "about", url.scheme != "data", url.scheme != "blob" {
+            NSWorkspace.shared.open(url)
+            decisionHandler(.cancel)
+            return
+        }
+        decisionHandler(.allow)
+    }
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if let url = action.request.url { NSWorkspace.shared.open(url) }
+        return nil
+    }
+    func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void) {
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = parameters.allowsMultipleSelection
+        panel.canChooseDirectories = false
+        panel.appearance = NSApp.effectiveAppearance
+        panel.beginSheetModal(for: window!) { resp in completionHandler(resp == .OK ? panel.urls : nil) }
+    }
+    func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
+        let a = NSAlert()
+        a.messageText = message
+        a.beginSheetModal(for: window!) { _ in completionHandler() }
+    }
+    func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+        let a = NSAlert()
+        a.messageText = message
+        a.addButton(withTitle: "OK")
+        a.addButton(withTitle: "Cancel")
+        a.beginSheetModal(for: window!) { r in completionHandler(r == .alertFirstButtonReturn) }
+    }
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        webView.reload()
+    }
+}
+
+// MARK: - Application
+
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    var controllers: [DocWindowController] = []
+    weak var keyController: DocWindowController?
+    var pendingURLs: [URL] = []
+    var launched = false
+    var quitting = false
+    var nextIndex = 0
+    let recentMenu = NSMenu()
+
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        UserDefaults.standard.register(defaults: ["WebContinuousSpellCheckingEnabled": true, "NSAutomaticSpellingCorrectionEnabled": false])
+        buildMenu()
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        launched = true
+        if pendingURLs.isEmpty { newWindow(file: nil, template: nil) }
+        else { pendingURLs.forEach { open($0) }; pendingURLs = [] }
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        if !launched { pendingURLs += urls; return }
+        urls.forEach { open($0) }
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !flag { newWindow(file: nil, template: nil) }
+        return true
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    func open(_ url: URL) {
+        NSDocumentController.shared.noteNewRecentDocumentURL(url)
+        if let c = controllers.first(where: { $0.pristine && !$0.dirty }) {
+            c.openFile(url)
+            c.window?.makeKeyAndOrderFront(nil)
+        } else {
+            newWindow(file: DocWindowController.fileDict(url), template: nil)
+        }
+    }
+
+    func newWindow(file: [String: Any]?, template: String?) {
+        let c = DocWindowController(app: self, index: nextIndex, file: file, template: template)
+        nextIndex += 1
+        if let key = keyController?.window ?? controllers.last?.window, let w = c.window {
+            w.setFrame(key.frame, display: false)
+            w.setFrameTopLeftPoint(w.cascadeTopLeft(from: NSPoint(x: key.frame.minX, y: key.frame.maxY)))
+        }
+        controllers.append(c)
+        c.showWindow(nil)
+        keyController = c
+    }
+
+    func windowClosed(_ c: DocWindowController) {
+        controllers.removeAll { $0 === c }
+    }
+
+    // MARK: Quit with unsaved documents
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if controllers.contains(where: { $0.dirty }) {
+            quitting = true
+            continueQuit()
+            return .terminateLater
+        }
+        return .terminateNow
+    }
+    func continueQuit() {
+        guard quitting else { return }
+        if let c = controllers.first(where: { $0.dirty && !$0.allowClose }) {
+            c.window?.makeKeyAndOrderFront(nil)
+            c.webView.evaluateJavaScript("App.native.requestClose(true)", completionHandler: nil)
+        } else {
+            quitting = false
+            NSApp.reply(toApplicationShouldTerminate: true)
+        }
+    }
+    func cancelQuit() {
+        if quitting { quitting = false; NSApp.reply(toApplicationShouldTerminate: false) }
+    }
+
+    // MARK: Actions
+    var key: DocWindowController? { keyController ?? controllers.first }
+    @objc func newDocument(_ sender: Any?) { newWindow(file: nil, template: nil) }
+    @objc func openDocument(_ sender: Any?) {
+        if let k = key, k.window?.isVisible == true { k.command("open"); return }
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = ["docx", "html", "htm", "txt", "md"].compactMap { UTType(filenameExtension: $0) }
+        if panel.runModal() == .OK, let url = panel.url { open(url) }
+    }
+    @objc func jsCommand(_ sender: NSMenuItem) {
+        guard let parts = sender.representedObject as? [Any], let name = parts.first as? String else { return }
+        key?.command(name, parts.count > 1 ? parts[1] : nil)
+    }
+    @objc func openRecent(_ sender: NSMenuItem) { if let u = sender.representedObject as? URL { open(u) } }
+    @objc func clearRecent(_ sender: Any?) { NSDocumentController.shared.clearRecentDocuments(nil) }
+    @objc func closeWindow(_ sender: Any?) { NSApp.keyWindow?.performClose(nil) }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        guard menu === recentMenu else { return }
+        menu.removeAllItems()
+        for url in NSDocumentController.shared.recentDocumentURLs {
+            let it = NSMenuItem(title: url.lastPathComponent, action: #selector(openRecent(_:)), keyEquivalent: "")
+            it.representedObject = url
+            it.target = self
+            it.image = NSWorkspace.shared.icon(forFile: url.path)
+            it.image?.size = NSSize(width: 16, height: 16)
+            menu.addItem(it)
+        }
+        if !menu.items.isEmpty { menu.addItem(.separator()) }
+        let clear = NSMenuItem(title: T("clearRecent"), action: #selector(clearRecent(_:)), keyEquivalent: "")
+        clear.target = self
+        menu.addItem(clear)
+    }
+
+    // MARK: Menu bar
+    func js(_ title: String, _ cmd: String, _ key: String = "", _ mods: NSEvent.ModifierFlags = [.command], arg: Any? = nil) -> NSMenuItem {
+        let it = NSMenuItem(title: T(title), action: #selector(jsCommand(_:)), keyEquivalent: key)
+        it.keyEquivalentModifierMask = mods
+        it.representedObject = arg == nil ? [cmd] : [cmd, arg!]
+        it.target = self
+        return it
+    }
+    func item(_ title: String, _ action: Selector?, _ key: String = "", _ mods: NSEvent.ModifierFlags = [.command], target: AnyObject? = nil) -> NSMenuItem {
+        let it = NSMenuItem(title: T(title), action: action, keyEquivalent: key)
+        it.keyEquivalentModifierMask = mods
+        if let t = target { it.target = t }
+        return it
+    }
+    func submenu(_ title: String, _ items: [NSMenuItem]) -> NSMenuItem {
+        let m = NSMenu(title: T(title))
+        items.forEach { m.addItem($0) }
+        let it = NSMenuItem(title: T(title), action: nil, keyEquivalent: "")
+        it.submenu = m
+        return it
+    }
+
+    func buildMenu() {
+        let main = NSMenu()
+        let appName = ProcessInfo.processInfo.processName
+        let appMenu = NSMenu(title: appName)
+        appMenu.addItem(js("about", "about"))
+        appMenu.addItem(.separator())
+        appMenu.addItem(js("settings", "fileMenu", ","))
+        appMenu.addItem(.separator())
+        let services = NSMenu()
+        NSApp.servicesMenu = services
+        let sv = NSMenuItem(title: T("services"), action: nil, keyEquivalent: "")
+        sv.submenu = services
+        appMenu.addItem(sv)
+        appMenu.addItem(.separator())
+        appMenu.addItem(item("hide", #selector(NSApplication.hide(_:)), "h"))
+        appMenu.addItem(item("hideOthers", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]))
+        appMenu.addItem(item("showAll", #selector(NSApplication.unhideAllApplications(_:))))
+        appMenu.addItem(.separator())
+        appMenu.addItem(item("quit", #selector(NSApplication.terminate(_:)), "q"))
+        let appItem = NSMenuItem()
+        appItem.submenu = appMenu
+        main.addItem(appItem)
+
+        recentMenu.delegate = self
+        let recentItem = NSMenuItem(title: T("openRecent"), action: nil, keyEquivalent: "")
+        recentItem.submenu = recentMenu
+        main.addItem(submenu("file", [
+            item("new", #selector(newDocument(_:)), "n", target: self),
+            item("open", #selector(openDocument(_:)), "o", target: self),
+            recentItem,
+            .separator(),
+            item("close", #selector(closeWindow(_:)), "w", target: self),
+            js("save", "save", "s"),
+            js("saveAs", "saveAs", "s", [.command, .shift]),
+            js("exportPDF", "exportPDF"),
+            .separator(),
+            js("pageSetup", "pageSetup", "p", [.command, .shift]),
+            js("print", "print", "p"),
+        ]))
+        main.addItem(submenu("edit", [
+            js("undo", "undo", "z"),
+            js("redo", "redo", "z", [.command, .shift]),
+            .separator(),
+            item("cut", #selector(NSText.cut(_:)), "x"),
+            item("copy", #selector(NSText.copy(_:)), "c"),
+            item("paste", #selector(NSText.paste(_:)), "v"),
+            js("pasteText", "pasteText", "v", [.command, .option, .shift]),
+            item("selectAll", #selector(NSText.selectAll(_:)), "a"),
+            .separator(),
+            submenu("find", [js("findDots", "find", "f"), js("replace", "replace", "f", [.command, .option]), js("goTo", "goTo", "g")]),
+            submenu("spelling", [
+                item("showSpelling", #selector(NSText.showGuessPanel(_:)), ":"),
+                item("checkNow", #selector(NSText.checkSpelling(_:)), ";"),
+                item("checkWhileTyping", #selector(NSTextView.toggleContinuousSpellChecking(_:))),
+            ]),
+        ]))
+        main.addItem(submenu("insert", [
+            js("table", "insertTable"), js("picture", "picture"), js("link", "link", "k"),
+            js("pageBreak", "pageBreak", "\r"), .separator(),
+            js("symbol", "symbol"), js("date", "dateTime"), .separator(),
+            js("header", "editHeader"), js("footer", "editFooter"), js("pageNumber", "pageNumber", arg: "bottom-center"), .separator(),
+            js("newComment", "newComment", "a", [.command, .option]),
+        ]))
+        main.addItem(submenu("format", [
+            js("font", "fontDialog", "d"), js("paragraph", "paragraphDialog"), .separator(),
+            js("bold", "bold", "b"), js("italic", "italic", "i"), js("underline", "underline", "u"), .separator(),
+            js("alignRight", "alignRight", "r"), js("center", "alignCenter", "e"), js("alignLeft", "alignLeft", "l"), js("justify", "justify", "j"), .separator(),
+            js("rtl", "rtl"), js("ltr", "ltr"),
+        ]))
+        main.addItem(submenu("review", [
+            js("trackChanges", "trackChanges", "e", [.command, .shift]), .separator(),
+            js("acceptChange", "acceptChange"), js("rejectChange", "rejectChange"),
+            js("acceptAll", "acceptAll"), js("rejectAll", "rejectAll"),
+            js("prevChange", "prevChange"), js("nextChange", "nextChange"), .separator(),
+            js("newComment", "newComment"), js("prevComment", "prevComment"), js("nextComment", "nextComment"),
+            js("showComments", "showComments"), .separator(),
+            js("userName", "userName"),
+        ]))
+        main.addItem(submenu("view", [
+            js("printLayout", "printLayout"), js("webLayout", "webLayout"), js("focus", "focusMode"), .separator(),
+            js("zoomIn", "zoomIn", "="), js("zoomOut", "zoomOut", "-"), js("actualSize", "zoom100", "0"), .separator(),
+            js("ruler", "ruler"), js("navPane", "navPane"), js("darkMode", "darkMode"), .separator(),
+            js("language", "uiLanguage"),
+        ]))
+        let windowMenu = NSMenu(title: T("window"))
+        windowMenu.addItem(item("minimize", #selector(NSWindow.performMiniaturize(_:)), "m"))
+        windowMenu.addItem(item("zoom", #selector(NSWindow.performZoom(_:))))
+        windowMenu.addItem(.separator())
+        windowMenu.addItem(item("front", #selector(NSApplication.arrangeInFront(_:))))
+        let windowItem = NSMenuItem(title: T("window"), action: nil, keyEquivalent: "")
+        windowItem.submenu = windowMenu
+        main.addItem(windowItem)
+        NSApp.windowsMenu = windowMenu
+        let helpMenuItem = submenu("help", [js("shortcuts", "shortcuts", "/"), js("about", "about")])
+        main.addItem(helpMenuItem)
+        NSApp.helpMenu = helpMenuItem.submenu
+        NSApp.mainMenu = main
+    }
+}
+
+let application = NSApplication.shared
+let delegate = AppDelegate()
+application.delegate = delegate
+application.setActivationPolicy(.regular)
+application.run()

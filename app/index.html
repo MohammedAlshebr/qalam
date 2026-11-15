@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>قلم</title>
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/ui.css">
+</head>
+<body>
+<div id="app">
+  <header id="titlebar">
+    <div class="tb-side tb-start">
+      <span class="app-logo" aria-hidden="true"></span>
+      <div id="qat"></div>
+    </div>
+    <div class="tb-center"><span id="doc-title" class="tb-title"></span></div>
+    <div class="tb-side tb-end"><div id="cmd-search" class="cmd-search"></div></div>
+  </header>
+  <nav id="tabbar" role="tablist"></nav>
+  <section id="ribbon"></section>
+  <div id="main">
+    <aside id="navpane" hidden></aside>
+    <div id="docarea">
+      <div id="ruler"><canvas id="ruler-canvas"></canvas></div>
+      <div id="workspace">
+        <div id="zoomer">
+          <div id="docroot">
+            <div id="sheets"></div>
+            <div id="flow"><div id="pg-floats"></div><div id="editor"></div></div>
+            <div id="overlay"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <footer id="statusbar"></footer>
+</div>
+<div id="backstage" hidden></div>
+<div id="layer"></div>
+<input type="file" id="file-input" hidden>
+
+<!-- core -->
+<script src="js/core/app.js"></script>
+<script src="js/core/i18n.js"></script>
+<script src="js/core/icons.js"></script>
+<script src="js/core/commands.js"></script>
+<script src="js/core/history.js"></script>
+<!-- editor -->
+<script src="js/editor/selection.js"></script>
+<script src="js/editor/doc-styles.js"></script>
+<script src="js/editor/sanitize.js"></script>
+<script src="js/editor/editor.js"></script>
+<script src="js/editor/format.js"></script>
+<script src="js/editor/layout.js"></script>
+<script src="js/editor/tables.js"></script>
+<script src="js/editor/images.js"></script>
+<script src="js/editor/track.js"></script>
+<script src="js/editor/comments.js"></script>
+<!-- files -->
+<script src="js/io/zip.js"></script>
+<script src="js/io/docx.js"></script>
+<script src="js/io/files.js"></script>
+<!-- interface -->
+<script src="js/ui/components.js"></script>
+<script src="js/ui/dialogs.js"></script>
+<script src="js/ui/ribbon-spec.js"></script>
+<script src="js/ui/ribbon.js"></script>
+<script src="js/ui/panes.js"></script>
+<script src="js/ui/backstage.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

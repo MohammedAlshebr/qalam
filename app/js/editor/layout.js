@@ -1,0 +1,648 @@
+/* Qalam — page layout ("Print Layout" view): pages, pagination, zoom, header/footer, ruler and printing.
+ *
+ * How pagination works: the document is ONE contenteditable element laid over a stack of page "sheets".
+ * Before it, in the same block formatting context, we put invisible floats: a zero-width float the
+ * height of a page's text area, then a full-width float covering [bottom margin + gap + top margin].
+ * Lines of text cannot overlap the full-width floats, so the browser itself pushes each line that
+ * doesn't fit onto the next page — real line-by-line pagination with no DOM surgery.
+ * Tables (which avoid floats as a whole) and page breaks get a little extra help in paginate(). */
+(function () {
+  'use strict';
+  const U = App.util, Sel = App.sel, t = App.t;
+  const GAP = 18; // px between sheets on screen
+  const PAPERS = { A4: [595.28, 841.89], A3: [841.89, 1190.55], A5: [419.53, 595.28], B5: [498.9, 708.66], Letter: [612, 792], Legal: [612, 1008], Executive: [522, 756], Tabloid: [792, 1224] };
+  const MARGINS = { normal: [72, 72, 72, 72], narrow: [36, 36, 36, 36], moderate: [72, 72, 54, 54], wide: [72, 72, 144, 144] }; // top, bottom, left, right (pt)
+  const $ = (id) => document.getElementById(id);
+  let workspace, zoomer, docroot, sheets, flow, floats, editor, rulerEl, rulerCanvas;
+
+  const fontStack = (name) => `"${name}", Arial, "Geeza Pro", "SF Arabic", sans-serif`;
+
+  const L = (App.layout = {
+    PAPERS, MARGINS, GAP, fontStack,
+    zoom: 1, pages: 1, view: 'print', g: null, floatCount: 0, _floatKey: '', _hfVersion: 0,
+
+    init() {
+      workspace = $('workspace'); zoomer = $('zoomer'); docroot = $('docroot'); sheets = $('sheets');
+      flow = $('flow'); floats = $('pg-floats'); editor = $('editor'); rulerEl = $('ruler'); rulerCanvas = $('ruler-canvas');
+      this.zoom = App.prefs.get('zoom', 1);
+      this.rulerVisible = App.prefs.get('ruler', true);
+      this.schedule = U.rafThrottle(() => this.paginate());
+      if (window.ResizeObserver) new ResizeObserver(() => this.schedule()).observe(editor);
+      window.addEventListener('resize', U.rafThrottle(() => { if (this.view === 'web') this.applySettings(); this.drawRuler(); }));
+      workspace.addEventListener('scroll', U.rafThrottle(() => { this.drawRuler(); App.emit('scroll'); }));
+      workspace.addEventListener('wheel', (e) => this.onWheel(e), { passive: false });
+      workspace.addEventListener('gesturestart', (e) => { e.preventDefault(); this._gz = this.zoom; });
+      workspace.addEventListener('gesturechange', (e) => { e.preventDefault(); this.setZoom(this._gz * e.scale); });
+      workspace.addEventListener('mousedown', (e) => {
+        if (e.target === workspace || e.target === zoomer) { e.preventDefault(); App.editor.focus(); }
+      });
+      docroot.addEventListener('dblclick', (e) => this.onDblClick(e));
+      docroot.addEventListener('mousedown', (e) => this.onMouseDown(e));
+      App.on('selection', U.rafThrottle(() => this.drawRuler()));
+      App.on('lang', () => { docroot.style.setProperty('--pb-label', JSON.stringify(t('cmd.pageBreak'))); this._hfVersion++; this.renderSheets(); });
+      if (App.prefs.get('showMarks', false)) docroot.classList.add('show-marks');
+    },
+
+    /** Paper size in points, orientation applied. */
+    paperPt() {
+      const s = App.doc.settings;
+      let [w, h] = s.size === 'custom' ? [s.width || 595.28, s.height || 841.89] : PAPERS[s.size] || PAPERS.A4;
+      if (s.orientation === 'landscape' ? w < h : w > h) [w, h] = [h, w];
+      return [w, h];
+    },
+    geom() {
+      const s = App.doc.settings, px = (v) => Math.round(U.ptToPx(v));
+      const [w, h] = this.paperPt();
+      const m = s.margins;
+      const PW = px(w), PH = px(h), MT = px(m.top), MB = px(m.bottom), ML = px(m.left), MR = px(m.right);
+      const CH = Math.max(48, PH - MT - MB), CW = Math.max(48, PW - ML - MR);
+      return { PW, PH, MT, MB, ML, MR, CW, CH, D: PH - CH + GAP, STEP: PH + GAP, HD: px(s.headerDist || 36), FD: px(s.footerDist || 36) };
+    },
+
+    /** Apply document settings (paper, margins, direction, default font) and repaginate. */
+    applySettings() {
+      const s = App.doc.settings;
+      editor.setAttribute('dir', s.dir || 'rtl');
+      editor.setAttribute('lang', s.dir === 'ltr' ? 'en' : 'ar');
+      editor.style.fontFamily = fontStack(s.font || 'Arial');
+      editor.style.fontSize = (s.fontSize || 14) + 'pt';
+      docroot.style.setProperty('--pb-label', JSON.stringify(t('cmd.pageBreak')));
+      const g = (this.g = this.geom());
+      if (this.view === 'web') {
+        const mw = this.markupWidth(), left = mw && App.comments.side() === 'left';
+        const w = Math.max(320, workspace.clientWidth - 64 - mw);
+        docroot.classList.add('web');
+        Object.assign(flow.style, { left: (left ? 32 + mw : 32) + 'px', top: '24px', width: w + 'px' });
+        docroot.style.width = w + 64 + mw + 'px';
+        editor.style.minHeight = Math.max(200, workspace.clientHeight - 72) + 'px';
+      } else {
+        docroot.classList.remove('web');
+        Object.assign(flow.style, { left: g.ML + 'px', top: g.MT + 'px', width: g.CW + 'px' });
+        docroot.style.width = g.PW + 'px';
+        editor.style.minHeight = g.CH + 'px';
+      }
+      editor.style.setProperty('--content-h', g.CH + 'px');
+      this._floatKey = '';
+      this._hfVersion++;
+      this.paginate();
+    },
+
+    /* ---------------- pagination ---------------- */
+    paginate() {
+      if (!this.g) return;
+      if (this.view === 'web') {
+        this.clearArtifacts();
+        floats.innerHTML = ''; this._floatKey = '';
+        sheets.innerHTML = '';
+        this.pages = 1;
+        const h = Math.max(workspace.clientHeight - 48, editor.offsetHeight + 72);
+        docroot.style.height = h + 'px';
+        this.applyZoom();
+        App.emit('layout');
+        return;
+      }
+      const g = this.g;
+      this.clearArtifacts();
+      let count = Math.max(this.floatCount, Math.ceil(editor.offsetHeight / g.CH) + 3, 4);
+      for (let attempt = 0; attempt < 6; attempt++) {
+        const suppressed = new Set();
+        this.buildFloats(count, suppressed);
+        const kids = editor.children;
+        for (let i = 0; i < kids.length; i++) {
+          const el = kids[i];
+          if (el.classList.contains('page-break')) this.layoutBreak(el, g);
+          else if (el.tagName === 'TABLE') this.layoutTable(el, g, suppressed);
+        }
+        const h = editor.offsetHeight;
+        const pages = Math.max(1, Math.floor(Math.max(0, h - 1) / g.STEP) + 1);
+        if (pages + 2 <= count) { this.pages = pages; break; }
+        this.clearArtifacts();
+        count = pages + 6;
+      }
+      this.renderSheets();
+      App.emit('layout');
+    },
+
+    buildFloats(count, suppressed) {
+      const g = this.g;
+      const key = count + '|' + Array.from(suppressed).sort((a, b) => a - b).join(',') + '|' + g.CH + '|' + g.D;
+      if (key === this._floatKey) return;
+      this._floatKey = key;
+      this.floatCount = count;
+      let html = '', sp = g.CH;
+      for (let k = 0; k < count; k++) {
+        if (suppressed.has(k)) { sp += g.D + g.CH; continue; }
+        html += `<div class="pg-sp" style="height:${sp}px"></div><div class="pg-gap" style="height:${g.D}px"></div>`;
+        sp = g.CH;
+      }
+      floats.innerHTML = html;
+    },
+
+    /** A page break fills the rest of its page, so what follows starts on the next page. */
+    layoutBreak(el, g) {
+      el.style.height = '0px';
+      const top = el.offsetTop;
+      const p = Math.floor(top / g.STEP);
+      el.style.height = Math.max(0, (p + 1) * g.STEP - top) + 'px';
+    },
+
+    /** Tables avoid floats as a whole, so we place them ourselves: suppress the page gaps they cover
+     *  and insert invisible spacer rows so rows that don't fit move to the next page. */
+    layoutTable(tbl, g, suppressed) {
+      const rows = Array.from(tbl.rows);
+      if (!rows.length) return;
+      const prev = tbl.previousElementSibling;
+      let prevBottom = 0, prevMB = 0;
+      if (prev) { prevBottom = prev.offsetTop + prev.offsetHeight; prevMB = parseFloat(getComputedStyle(prev).marginBottom) || 0; }
+      const tMT = parseFloat(getComputedStyle(tbl).marginTop) || 0;
+      const T = prevBottom + Math.max(prevMB, tMT);
+      const p = Math.floor(T / g.STEP), cEnd = p * g.STEP + g.CH;
+      let start = T;
+      if (T >= cEnd - 0.5 || (T + rows[0].offsetHeight > cEnd + 0.5 && T > p * g.STEP + 0.5)) {
+        start = (p + 1) * g.STEP;
+        tbl.style.marginTop = start - prevBottom + 'px';
+        tbl.setAttribute('data-pg', '');
+      }
+      const cols = rows.reduce((m, r) => Math.max(m, Array.from(r.cells).reduce((s, c) => s + (c.colSpan || 1), 0)), 1);
+      for (const r of rows) {
+        const top = start + r.offsetTop, h = r.offsetHeight;
+        const q = Math.floor(top / g.STEP), qEnd = q * g.STEP + g.CH;
+        if (top + h > qEnd + 0.5 && top > q * g.STEP + 0.5) {
+          const target = (q + 1) * g.STEP;
+          const tr = document.createElement('tr');
+          tr.className = 'pg-spacer';
+          tr.setAttribute('contenteditable', 'false');
+          const td = document.createElement('td');
+          td.colSpan = cols;
+          td.style.height = target - top + 'px';
+          tr.appendChild(td);
+          r.parentNode.insertBefore(tr, r);
+          const actual = start + r.offsetTop;
+          if (Math.abs(actual - target) > 0.5) td.style.height = Math.max(0, target - top + (target - actual)) + 'px';
+        }
+      }
+      const end = start + tbl.offsetHeight;
+      for (let k = Math.floor(start / g.STEP); k * g.STEP + g.CH < end - 0.5; k++) suppressed.add(k);
+      this.buildFloats(this.floatCount, suppressed);
+    },
+
+    stripArtifacts(c) {
+      c.querySelectorAll('tr.pg-spacer').forEach((n) => n.remove());
+      c.querySelectorAll('[data-pg]').forEach((n) => { n.style.removeProperty('margin-top'); n.removeAttribute('data-pg'); if (!n.getAttribute('style')) n.removeAttribute('style'); });
+      c.querySelectorAll('.page-break').forEach((n) => { n.style.removeProperty('height'); if (!n.getAttribute('style')) n.removeAttribute('style'); });
+      c.querySelectorAll('.q-mark').forEach((n) => n.remove());
+      c.querySelectorAll('.q-selected').forEach((n) => { n.classList.remove('q-selected'); if (!n.className) n.removeAttribute('class'); });
+      c.querySelectorAll('.cmt-on').forEach((n) => n.classList.remove('cmt-on'));
+      c.querySelectorAll('ins[title], del[title], a[title]').forEach((n) => n.removeAttribute('title')); // hover tooltips
+    },
+    clearArtifacts() { this.stripArtifacts(editor); },
+    cleanHTML(el) {
+      const c = el.cloneNode(true);
+      this.stripArtifacts(c);
+      return c.innerHTML;
+    },
+
+    /* ---------------- sheets, header & footer ---------------- */
+    renderSheets() {
+      const g = this.g;
+      if (this.view === 'web' || !g) return;
+      const n = this.pages;
+      while (sheets.children.length < n) sheets.appendChild(this.makeSheet());
+      while (sheets.children.length > n) {
+        const s = sheets.lastChild;
+        if (App.editor.hfActive && s.contains(App.editor.hfActive)) this.exitHF(true);
+        s.remove();
+      }
+      for (let i = 0; i < n; i++) {
+        const sh = sheets.children[i];
+        sh.style.top = i * g.STEP + 'px';
+        sh.style.width = g.PW + 'px';
+        sh.style.height = g.PH + 'px';
+        this.renderHF(sh, i, n);
+      }
+      docroot.style.height = n * g.STEP - GAP + 'px';
+      this.applyZoom();
+    },
+
+    makeSheet() {
+      const sh = U.el('div', { class: 'sheet' });
+      ['header', 'footer'].forEach((kind) => sh.appendChild(U.el('div', { class: 'hf doc hf-' + kind, 'data-kind': kind })));
+      return sh;
+    },
+
+    renderHF(sh, i, n) {
+      const g = this.g, s = App.doc.settings;
+      for (const el of sh.querySelectorAll('.hf')) {
+        const kind = el.dataset.kind;
+        el.style.left = g.ML + 'px';
+        el.style.width = g.CW + 'px';
+        if (kind === 'header') { el.style.top = g.HD + 'px'; el.style.bottom = ''; el.style.maxHeight = Math.max(20, g.MT - g.HD) + 'px'; }
+        else { el.style.bottom = g.FD + 'px'; el.style.top = ''; el.style.maxHeight = Math.max(20, g.MB - g.FD) + 'px'; }
+        el.setAttribute('dir', s.dir || 'rtl');
+        el.style.fontFamily = fontStack(s.font || 'Arial');
+        el.style.fontSize = (s.fontSize || 14) + 'pt';
+        el.dataset.label = t('hf.' + kind);
+        if (el !== App.editor.hfActive && el.dataset.v !== String(this._hfVersion)) {
+          el.innerHTML = App.doc[kind] || '';
+          el.dataset.v = String(this._hfVersion);
+        }
+        this.fillFields(el, i, n);
+      }
+    },
+
+    fillFields(el, i, n) {
+      el.querySelectorAll('.fld-page').forEach((f) => { if (f.textContent !== String(i + 1)) f.textContent = String(i + 1); });
+      el.querySelectorAll('.fld-pages').forEach((f) => { if (f.textContent !== String(n)) f.textContent = String(n); });
+    },
+
+    enterHF(kind, i) {
+      const ed = App.editor;
+      if (this.view !== 'print') this.setView('print');
+      if (ed.hfActive) this.exitHF(true);
+      const sh = sheets.children[Math.min(i || 0, sheets.children.length - 1)];
+      if (!sh) return;
+      App.history.before();
+      const el = sh.querySelector('.hf-' + kind);
+      docroot.classList.add('hf-editing');
+      el.setAttribute('contenteditable', 'true');
+      el.spellcheck = editor.spellcheck;
+      if (!el.innerHTML.trim()) el.innerHTML = '<p><br></p>';
+      ed.hfActive = el;
+      el.focus({ preventScroll: true });
+      Sel.caretEnd(el);
+      App.emit('hf', true);
+      ed.updateState();
+    },
+
+    exitHF(silent) {
+      const ed = App.editor, el = ed.hfActive;
+      if (!el) return;
+      this.syncHF();
+      el.removeAttribute('contenteditable');
+      ed.hfActive = null;
+      docroot.classList.remove('hf-editing');
+      ['header', 'footer'].forEach((k) => {
+        const d = document.createElement('div');
+        d.innerHTML = App.doc[k] || '';
+        if (!d.textContent.trim() && !d.querySelector('img,.fld-page,.fld-pages,table')) App.doc[k] = '';
+      });
+      this._hfVersion++;
+      this.renderSheets();
+      if (!silent) { App.history.commit(); ed.focus(); }
+      App.emit('hf', false);
+      ed.updateState();
+    },
+
+    syncHF() {
+      const el = App.editor.hfActive;
+      if (!el) return;
+      const kind = el.dataset.kind;
+      const c = el.cloneNode(true);
+      c.querySelectorAll('.fld-page,.fld-pages').forEach((f) => { f.textContent = '1'; });
+      App.doc[kind] = c.innerHTML;
+      this._hfVersion++;
+      const n = sheets.children.length;
+      Array.from(sheets.children).forEach((sh, i) => {
+        const o = sh.querySelector('.hf-' + kind);
+        if (o !== el) { o.innerHTML = App.doc[kind]; o.dataset.v = String(this._hfVersion); }
+        this.fillFields(o, i, n);
+      });
+    },
+
+    /** Change header/footer content programmatically (undoable). */
+    setHF(kind, html) {
+      if (App.editor.hfActive) this.exitHF(true);
+      App.history.before();
+      App.doc[kind] = html;
+      this._hfVersion++;
+      this.renderSheets();
+      App.history.commit();
+    },
+
+    pageNumber(pos) {
+      const ar = App.doc.settings.dir === 'rtl';
+      const fld = '<span class="fld-page" contenteditable="false">1</span>';
+      if (pos === 'remove') {
+        ['header', 'footer'].forEach((k) => {
+          const d = document.createElement('div');
+          d.innerHTML = App.doc[k] || '';
+          d.querySelectorAll('.fld-page,.fld-pages').forEach((f) => f.remove());
+          d.querySelectorAll('p').forEach((p) => { if (!p.textContent.trim().replace(/^(الصفحة|من|Page|of|\s)+$/g, '') && !p.querySelector('img')) p.remove(); });
+          this.setHF(k, d.innerHTML.trim());
+        });
+        return;
+      }
+      const [where, align] = pos.split('-');
+      let inner = fld;
+      if (align === 'total') {
+        inner = (ar ? 'الصفحة ' : 'Page ') + fld + (ar ? ' من ' : ' of ') + '<span class="fld-pages" contenteditable="false">1</span>';
+      }
+      const a = align === 'total' ? 'center' : align;
+      this.setHF(where === 'top' ? 'header' : 'footer', `<p style="text-align:${a}">${inner}</p>`);
+    },
+
+    /* ---------------- zoom & view ---------------- */
+    /** Width of the comments column beside the page (0 when there is none). */
+    markupWidth() { return App.comments ? App.comments.marginWidth() : 0; },
+    applyZoom() {
+      const g = this.g;
+      if (!g) return;
+      const web = this.view === 'web';
+      const z = web ? 1 : this.zoom;
+      docroot.style.transform = z === 1 ? '' : `scale(${z})`;
+      // the comments column sits beside the page: left of right-to-left documents, right of left-to-right ones
+      const mw = web ? 0 : this.markupWidth();
+      const left = mw && App.comments.side() === 'left';
+      docroot.style.left = left ? mw * z + 'px' : '0px';
+      const w = (web ? docroot.offsetWidth : g.PW + mw) * z;
+      zoomer.style.width = w + 'px';
+      const h = Math.max(docroot.offsetHeight, App.comments ? App.comments.bottom() : 0);
+      zoomer.style.height = h * z + 'px';
+      if (App.comments) {
+        const C = App.comments;
+        let x;
+        if (web) { const fl = parseFloat(flow.style.left) || 32, fw = parseFloat(flow.style.width) || 0; x = C.side() === 'left' ? 32 : fl + fw + C.GAP; }
+        else x = left ? 0 : (g.PW + C.GAP) * z;
+        C.place(x, z);
+      }
+      this.drawRuler();
+      App.emit('zoom', z);
+    },
+    setZoom(z) {
+      z = U.clamp(Math.round(z * 100) / 100, 0.1, 5);
+      if (z === this.zoom) return;
+      const ws = workspace, old = this.zoom;
+      const cy = ws.scrollTop + ws.clientHeight / 2 - zoomer.offsetTop;
+      const cx = ws.scrollLeft + ws.clientWidth / 2 - zoomer.offsetLeft;
+      this.zoom = z;
+      this.applyZoom();
+      ws.scrollTop = (cy * z) / old + zoomer.offsetTop - ws.clientHeight / 2;
+      ws.scrollLeft = (cx * z) / old + zoomer.offsetLeft - ws.clientWidth / 2;
+      App.prefs.set('zoom', z);
+    },
+    fit(mode) {
+      const g = this.g;
+      const aw = workspace.clientWidth - 48, ah = workspace.clientHeight - 40;
+      const pw = g.PW + this.markupWidth();
+      this.setZoom(mode === 'page' ? Math.min(aw / pw, ah / g.PH) : aw / pw);
+    },
+    onWheel(e) {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      e.preventDefault();
+      const f = Math.abs(e.deltaY) >= 40 ? (e.deltaY < 0 ? 1.1 : 1 / 1.1) : Math.exp(-e.deltaY * 0.01);
+      this.setZoom(this.zoom * f);
+    },
+    setView(v) {
+      if (App.editor.hfActive) this.exitHF(true);
+      this.view = v;
+      document.body.classList.toggle('view-web', v === 'web');
+      this.applySettings();
+      App.emit('selection', App.state);
+    },
+    toggleRuler() {
+      this.rulerVisible = !this.rulerVisible;
+      App.prefs.set('ruler', this.rulerVisible);
+      this.drawRuler();
+      App.emit('selection', App.state);
+    },
+
+    /* ---------------- coordinates & navigation ---------------- */
+    toDoc(x, y) {
+      const r = docroot.getBoundingClientRect();
+      const z = this.view === 'web' ? 1 : this.zoom;
+      return { x: (x - r.left) / z, y: (y - r.top) / z };
+    },
+    pageOfRange(r) {
+      if (!r || this.view === 'web' || !this.g) return 1;
+      const rect = Sel.rectOf(r);
+      const y = this.toDoc(rect.left, rect.top + rect.height / 2).y;
+      return U.clamp(Math.floor(y / this.g.STEP) + 1, 1, this.pages);
+    },
+    currentPage() {
+      if (!this.g) return 1;
+      const r = Sel.range();
+      if (r && document.activeElement === App.editor.activeRoot()) return this.pageOfRange(r);
+      // otherwise: the page in the middle of the viewport
+      if (this.view === 'web') return 1;
+      const ws = workspace.getBoundingClientRect();
+      const y = this.toDoc(0, ws.top + ws.height / 3).y;
+      return U.clamp(Math.floor(y / this.g.STEP) + 1, 1, this.pages);
+    },
+    scrollToPage(n) {
+      n = U.clamp(n | 0, 1, this.pages);
+      const z = this.view === 'web' ? 1 : this.zoom;
+      workspace.scrollTop = zoomer.offsetTop + (n - 1) * this.g.STEP * z - 12;
+    },
+    scrollToElement(el, select) {
+      const y = this.toDoc(0, el.getBoundingClientRect().top).y;
+      const z = this.view === 'web' ? 1 : this.zoom;
+      workspace.scrollTop = zoomer.offsetTop + y * z - 60;
+      if (select !== false && App.editor.el.contains(el)) { App.editor.el.focus({ preventScroll: true }); Sel.caretStart(el); }
+    },
+    /** Keep a range visible (used by Find). */
+    reveal(r) {
+      const rect = Sel.rectOf(r), ws = workspace.getBoundingClientRect();
+      if (rect.top < ws.top + 40 || rect.bottom > ws.bottom - 40) workspace.scrollTop += rect.top - ws.top - ws.height / 3;
+    },
+
+    /* ---------------- mouse ---------------- */
+    onDblClick(e) {
+      if (this.view !== 'print') return;
+      const ed = App.editor;
+      if (ed.hfActive) { if (!e.target.closest('.hf')) this.exitHF(); return; }
+      const p = this.toDoc(e.clientX, e.clientY), g = this.g;
+      const i = Math.floor(p.y / g.STEP);
+      if (i < 0 || i >= this.pages) return;
+      const y = p.y - i * g.STEP;
+      if (y < g.MT) this.enterHF('header', i);
+      else if (y > g.PH - g.MB && y <= g.PH) this.enterHF('footer', i);
+    },
+    onMouseDown(e) {
+      if (e.button !== 0 || this.view !== 'print') return;
+      const ed = App.editor;
+      if (ed.hfActive) { if (!e.target.closest('.hf') && !e.target.closest('.img-overlay')) e.preventDefault(); return; }
+      if (e.target.closest('#editor') || e.target.closest('.img-overlay') || !e.target.closest('.sheet')) return;
+      e.preventDefault();
+      const fr = flow.getBoundingClientRect(), er = editor.getBoundingClientRect();
+      ed.el.focus({ preventScroll: true });
+      if (e.clientY >= er.bottom - 1) { Sel.caretEnd(ed.el); return; }
+      const r = Sel.caretRangeFromPoint(U.clamp(e.clientX, fr.left + 1, fr.right - 1), e.clientY);
+      if (r && ed.el.contains(r.startContainer)) Sel.select(r);
+    },
+
+    /* ---------------- ruler ---------------- */
+    drawRuler() {
+      const show = this.rulerVisible && this.view === 'print' && !document.body.classList.contains('focus-mode');
+      rulerEl.hidden = !show;
+      if (!show || !this.g || !sheets.firstChild) return;
+      const dpr = window.devicePixelRatio || 1;
+      const W = rulerEl.clientWidth, H = rulerEl.clientHeight || 22;
+      if (!W) return;
+      if (rulerCanvas.width !== Math.round(W * dpr) || rulerCanvas.height !== Math.round(H * dpr)) {
+        rulerCanvas.width = Math.round(W * dpr); rulerCanvas.height = Math.round(H * dpr);
+        rulerCanvas.style.width = W + 'px'; rulerCanvas.style.height = H + 'px';
+      }
+      const ctx = rulerCanvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const cs = getComputedStyle(document.body);
+      ctx.clearRect(0, 0, W, H);
+      const g = this.g, z = this.zoom;
+      const x0 = sheets.firstChild.getBoundingClientRect().left - rulerEl.getBoundingClientRect().left;
+      const top = 3, h = H - 6;
+      ctx.fillStyle = cs.getPropertyValue('--ruler-margin') || '#d6d6d6';
+      ctx.fillRect(x0, top, g.PW * z, h);
+      ctx.fillStyle = cs.getPropertyValue('--ruler-page') || '#fff';
+      ctx.fillRect(x0 + g.ML * z, top, g.CW * z, h);
+      const rtl = App.doc.settings.dir === 'rtl';
+      const cm = App.prefs.get('units', 'cm') === 'cm';
+      const unit = (cm ? 96 / 2.54 : 96) * z;
+      const sub = cm ? 4 : 8;
+      const origin = rtl ? x0 + (g.PW - g.MR) * z : x0 + g.ML * z;
+      const sign = rtl ? -1 : 1;
+      ctx.strokeStyle = ctx.fillStyle = cs.getPropertyValue('--ruler-ink') || '#555';
+      ctx.font = '9px -apple-system, "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 1;
+      const minI = Math.floor(((x0 - origin) / unit) * sub * sign) - sub;
+      const maxI = Math.ceil(((x0 + g.PW * z - origin) / unit) * sub * sign) + sub;
+      ctx.beginPath();
+      for (let i = Math.min(minI, maxI); i <= Math.max(minI, maxI); i++) {
+        const x = Math.round(origin + (sign * i * unit) / sub) + 0.5;
+        if (x < x0 || x > x0 + g.PW * z) continue;
+        if (i % sub === 0) {
+          if (i !== 0 && unit > 18) ctx.fillText(String(Math.abs(i / sub)), x, H / 2);
+        } else {
+          const len = i % (sub / 2) === 0 ? 5 : 2.5;
+          if (unit / sub < 3 && i % (sub / 2)) continue;
+          ctx.moveTo(x, H / 2 - len / 2);
+          ctx.lineTo(x, H / 2 + len / 2);
+        }
+      }
+      ctx.stroke();
+      // indent markers of the current paragraph
+      const st = App.state;
+      if (st && st.block && editor.contains(st.block)) {
+        const bcs = getComputedStyle(st.block);
+        const ms = parseFloat(rtl ? bcs.marginRight : bcs.marginLeft) || 0;
+        const me = parseFloat(rtl ? bcs.marginLeft : bcs.marginRight) || 0;
+        const ti = parseFloat(bcs.textIndent) || 0;
+        let liPad = 0;
+        if (st.block.tagName === 'LI') { const l = st.block.parentElement; liPad = parseFloat(rtl ? getComputedStyle(l).paddingRight : getComputedStyle(l).paddingLeft) || 0; }
+        const startX = (off) => origin + sign * off * z;
+        ctx.fillStyle = cs.getPropertyValue('--ruler-marker') || '#666';
+        const tri = (x, up) => { ctx.beginPath(); if (up) { ctx.moveTo(x - 4, H - 1); ctx.lineTo(x + 4, H - 1); ctx.lineTo(x, H - 6); } else { ctx.moveTo(x - 4, 1); ctx.lineTo(x + 4, 1); ctx.lineTo(x, 6); } ctx.closePath(); ctx.fill(); };
+        tri(startX(ms + liPad + ti), false);
+        tri(startX(ms + liPad), true);
+        tri(rtl ? x0 + g.ML * z + me * z : x0 + (g.PW - g.MR) * z - me * z, true);
+      }
+    },
+
+    /* ---------------- printing ---------------- */
+    buildPrintDOM() {
+      const g = this.g, n = this.pages;
+      const [wPt, hPt] = this.paperPt();
+      const root = U.el('div', { id: 'print-root' });
+      const kids = Array.from(editor.children);
+      const metrics = kids.map((k) => ({ top: k.offsetTop, h: k.offsetHeight, mt: parseFloat(getComputedStyle(k).marginTop) || 0 }));
+      for (let i = 0; i < n; i++) {
+        const page = U.el('div', { class: 'print-page', style: { width: `calc(${wPt}pt - 0.5px)`, height: `calc(${hPt}pt - 3px)` } });
+        const sheet = sheets.children[i].cloneNode(true);
+        sheet.style.top = '0';
+        page.appendChild(sheet);
+        const clip = U.el('div', { class: 'print-clip', style: { left: g.ML + 'px', top: g.MT + 'px', width: g.CW + 'px', height: g.CH + 'px' } });
+        const fl = U.el('div', { class: 'print-flow', style: { top: -i * g.STEP + 'px', width: g.CW + 'px' } });
+        const fc = floats.cloneNode(true);
+        fc.removeAttribute('id');
+        fl.appendChild(fc);
+        const ed = editor.cloneNode(false);
+        ed.removeAttribute('id');
+        ed.removeAttribute('contenteditable');
+        const winTop = i * g.STEP, winBot = winTop + g.CH;
+        let first = -1;
+        kids.forEach((k, idx) => {
+          const m = metrics[idx];
+          if (m.top >= winBot || m.top + m.h <= winTop - 1) return;
+          if (first < 0) first = idx;
+          ed.appendChild(k.cloneNode(true));
+        });
+        if (first > 0) ed.insertBefore(U.el('div', { style: { height: metrics[first].top - metrics[first].mt + 'px' } }), ed.firstChild);
+        fl.appendChild(ed);
+        clip.appendChild(fl);
+        page.appendChild(clip);
+        root.appendChild(page);
+      }
+      return root;
+    },
+
+    async print(opts) {
+      opts = opts || {};
+      if (App.editor.hfActive) this.exitHF(true);
+      const wasWeb = this.view === 'web';
+      if (wasWeb) this.setView('print');
+      this.paginate();
+      const g = this.g;
+      const root = this.buildPrintDOM();
+      const [wPt, hPt] = this.paperPt();
+      const style = U.el('style', { id: 'print-page-style', text: `@page { size: ${wPt}pt ${hPt}pt; margin: 0; }` });
+      document.head.appendChild(style);
+      document.body.appendChild(root);
+      document.body.classList.add('printing');
+      const cleanup = () => { root.remove(); style.remove(); document.body.classList.remove('printing'); if (wasWeb) this.setView('web'); };
+      try {
+        if (App.native.available) {
+          await App.native.call('print', { width: wPt, height: hPt, pdf: !!opts.pdf, name: App.files ? App.files.baseName() : 'document' });
+          cleanup();
+        } else {
+          if (opts.pdf) App.ui.toast(t('msg.pdfHint'));
+          await new Promise((res) => setTimeout(res, 60));
+          window.print();
+          setTimeout(cleanup, 500);
+        }
+      } catch (e) { console.error(e); cleanup(); }
+    },
+  });
+
+  /* ---------------- commands ---------------- */
+  const setPage = (fn) => {
+    App.history.before();
+    fn(App.doc.settings);
+    L.applySettings();
+    App.history.commit();
+    App.emit('change');
+  };
+  App.commands.registerAll({
+    margins: { label: 'cmd.margins', tip: 'tip.margins', icon: 'margins', run: (k) => { const m = MARGINS[k]; if (m) setPage((s) => { s.margins = { top: m[0], bottom: m[1], left: m[2], right: m[3] }; }); } },
+    orientation: { label: 'cmd.orientation', tip: 'tip.orientation', icon: 'orientation', run: (o) => setPage((s) => { s.orientation = o; }) },
+    pageSize: { label: 'cmd.size', tip: 'tip.size', icon: 'pageSize', run: (sz) => setPage((s) => { s.size = sz; }) },
+    setPageSettings: { label: 'cmd.pageSetup', icon: 'margins', run: (obj) => setPage((s) => Object.assign(s, obj)) },
+    editHeader: { label: 'cmd.editHeader', icon: 'header', run: () => L.enterHF('header', L.currentPage() - 1) },
+    editFooter: { label: 'cmd.editFooter', icon: 'footer', run: () => L.enterHF('footer', L.currentPage() - 1) },
+    removeHeader: { label: 'cmd.removeHeader', icon: 'trash', run: () => L.setHF('header', '') },
+    removeFooter: { label: 'cmd.removeFooter', icon: 'trash', run: () => L.setHF('footer', '') },
+    pageNumber: { label: 'cmd.pageNumber', tip: 'tip.pageNumber', icon: 'pageNumber', run: (pos) => L.pageNumber(pos || 'bottom-center') },
+    closeHF: { label: 'cmd.closeHF', icon: 'closeBox', run: () => L.exitHF() },
+    zoomIn: { label: 'cmd.zoomIn', icon: 'zoom', shortcut: ['Mod+Alt+=', 'Mod+Alt+Equal'], run: () => L.setZoom(L.zoom + 0.1) },
+    zoomOut: { label: 'cmd.zoomOut', icon: 'zoomOut', shortcut: 'Mod+Alt+-', run: () => L.setZoom(L.zoom - 0.1) },
+    zoom100: { label: 'cmd.zoom100', icon: 'zoom100', run: () => L.setZoom(1) },
+    zoomTo: { label: 'cmd.zoom', icon: 'zoom', run: (z) => L.setZoom(z) },
+    onePage: { label: 'cmd.onePage', icon: 'onePage', run: () => L.fit('page') },
+    pageWidth: { label: 'cmd.pageWidth', icon: 'pageWidth', run: () => L.fit('width') },
+    printLayout: { label: 'cmd.printLayout', icon: 'printLayout', run: () => L.setView('print'), active: () => L.view === 'print' },
+    webLayout: { label: 'cmd.webLayout', icon: 'webLayout', run: () => L.setView('web'), active: () => L.view === 'web' },
+    ruler: { label: 'cmd.ruler', icon: 'ruler', run: () => L.toggleRuler(), active: () => L.rulerVisible },
+    focusMode: {
+      label: 'cmd.focus', tip: 'tip.focus', icon: 'focus', shortcut: 'F11',
+      run: () => { document.body.classList.toggle('focus-mode'); L.drawRuler(); App.emit('selection', App.state); },
+      active: () => document.body.classList.contains('focus-mode'),
+    },
+    print: { label: 'cmd.print', icon: 'print', shortcut: 'Mod+P', run: () => L.print() },
+    exportPDF: { label: 'cmd.exportPDF', icon: 'pdf', run: () => L.print({ pdf: true }) },
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && document.body.classList.contains('focus-mode') && !document.querySelector('.dlg-back,.menu')) {
+      document.body.classList.remove('focus-mode');
+      L.drawRuler();
+    }
+  });
+})();

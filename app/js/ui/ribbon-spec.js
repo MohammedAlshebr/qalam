@@ -1,0 +1,222 @@
+/* Qalam — ribbon definition. THIS IS THE MAIN PLACE TO ADD BUTTONS.
+ *
+ * Tabs contain groups, groups contain controls. A control refers to a command id (see App.commands).
+ * Control types:
+ *   { cmd }                         small icon button          { cmd, label: true }  icon + text
+ *   { cmd, size: 'big' }            large button (icon above text)
+ *   { cmd, menu: fn }               dropdown (fn returns menu items); add split: true for a split button
+ *   { type: 'col', items: [...] }   vertical stack of small buttons
+ *   { type: 'rows', rows: [[...], [...]] }   rows of small buttons
+ *   { type: 'combo', cmd, width, options: fn, renderOption?: fn }
+ *   { type: 'color', cmd, palette: 'theme' | 'highlight' }
+ *   { type: 'gallery', cmd }        style gallery
+ *   { type: 'spin', cmd, label, step, unit }   numeric field
+ *   { type: 'check', cmd }          checkbox
+ *   { type: 'sep' }                 separator inside rows
+ * A group may have `launcher: 'commandId'` (the small corner button that opens a dialog).
+ * A tab may have `contextual: (state) => boolean` to only show it in some situations. */
+(function () {
+  'use strict';
+  const t = App.t;
+  const it = (id, arg, extra) => App.ui.item(id, arg, extra);
+  const ar = () => App.i18n.lang === 'ar';
+
+  const bulletMenu = () => {
+    const s = App.state || {};
+    const lib = [['disc', '●'], ['circle', '○'], ['square', '■'], ['"❖  "', '❖'], ['"➢  "', '➢'], ['"✓  "', '✓'], ['"–  "', '–']];
+    const box = App.util.el('div', { class: 'list-lib' });
+    lib.forEach(([v, ch]) => box.appendChild(App.util.el('button', { class: 'lib-item' + (s.list === 'ul' && (s.listStyle || 'disc') === v ? ' on' : ''), text: ch, onclick: () => { App.ui.closeAll(); App.commands.exec('bullets', v); } })));
+    return [{ type: 'head', label: t('list.bullets') }, { type: 'custom', el: box }];
+  };
+  const numberMenu = () => {
+    const s = App.state || {};
+    const lib = [['decimal', '1.', '2.', '3.'], ['paren-decimal', '1)', '2)', '3)'], ['arabic-indic', '١.', '٢.', '٣.'], ['arabic-alpha', 'أ.', 'ب.', 'ت.'],
+      ['arabic-abjad', 'أ.', 'ب.', 'ج.'], ['upper-roman', 'I.', 'II.', 'III.'], ['lower-alpha', 'a.', 'b.', 'c.'], ['upper-alpha', 'A.', 'B.', 'C.'], ['lower-roman', 'i.', 'ii.', 'iii.']];
+    const box = App.util.el('div', { class: 'list-lib num' });
+    lib.forEach(([v, a, b, c]) => {
+      const on = s.list === 'ol' && (s.listStyle || 'decimal') === v;
+      box.appendChild(App.util.el('button', { class: 'lib-item' + (on ? ' on' : ''), onclick: () => { App.ui.closeAll(); App.commands.exec('numbering', v === 'decimal' ? null : v); } },
+        App.util.el('span', { text: a }), App.util.el('span', { text: b }), App.util.el('span', { text: c })));
+    });
+    return [{ type: 'head', label: t('list.numbers') }, { type: 'custom', el: box }];
+  };
+  const lineSpacingMenu = () => {
+    const cur = App.format.currentLineSpacing();
+    const s = App.state || {};
+    return [1, 1.15, 1.5, 2, 2.5, 3].map((v) => ({ label: String(v), checked: Math.abs(cur - v) < 0.04, action: () => App.commands.exec('lineSpacing', v) }))
+      .concat([{ type: 'sep' }, it('paragraphDialog', null, { label: t('ls.options'), icon: null }), { type: 'sep' },
+        { label: t(s.marginTop > 0.5 ? 'ls.removeBefore' : 'ls.addBefore'), action: () => App.commands.exec('spaceBefore') },
+        { label: t(s.marginBottom > 0.5 ? 'ls.removeAfter' : 'ls.addAfter'), action: () => App.commands.exec('spaceAfter') }]);
+  };
+  const caseMenu = () => ['sentence', 'lower', 'upper', 'title', 'toggle'].map((m) => ({ label: t('case.' + m), action: () => App.commands.exec('changeCase', m) }));
+  const bordersMenu = () => [
+    { label: t('border.bottom'), icon: 'borders', action: () => App.commands.exec('borders', 'bottom') },
+    { label: t('border.top'), icon: 'borders', action: () => App.commands.exec('borders', 'top') },
+    { label: t('border.box'), icon: 'borderAll', action: () => App.commands.exec('borders', 'box') },
+    { label: t('border.none'), icon: 'borderNone', action: () => App.commands.exec('borders', 'none') },
+    { type: 'sep' }, it('hr'),
+  ];
+  const headerMenu = (kind) => () => [it(kind === 'header' ? 'editHeader' : 'editFooter'), it(kind === 'header' ? 'removeHeader' : 'removeFooter')];
+  const pageNumberMenu = () => {
+    const side = (where) => ['right', 'center', 'left'].map((a) => ({ label: t('pn.' + a), action: () => App.commands.exec('pageNumber', where + '-' + a) }));
+    return [
+      { label: t('pn.top'), icon: 'header', submenu: side('top') },
+      { label: t('pn.bottom'), icon: 'footer', submenu: side('bottom') },
+      { label: t('pn.withTotal'), icon: 'pageNumber', action: () => App.commands.exec('pageNumber', 'bottom-total') },
+      { type: 'sep' },
+      { label: t('pn.remove'), icon: 'trash', action: () => App.commands.exec('pageNumber', 'remove') },
+    ];
+  };
+  const fmtLen = (pt) => {
+    const cm = App.prefs.get('units', 'cm') === 'cm';
+    return cm ? App.util.round(App.util.ptToCm(pt), 2) + ' ' + t('unit.cm') : App.util.round(pt / 72, 2) + '"';
+  };
+  const marginsMenu = () => {
+    const m = App.doc.settings.margins;
+    return Object.keys(App.layout.MARGINS).map((k) => {
+      const v = App.layout.MARGINS[k];
+      const on = m.top === v[0] && m.bottom === v[1] && m.left === v[2] && m.right === v[3];
+      return { label: t('margins.' + k), checked: on, icon: 'margins', cls: 'two-line', action: () => App.commands.exec('margins', k), style: null,
+        sub: `${t('ps.top')} ${fmtLen(v[0])}  ${t('ps.left')} ${fmtLen(v[2])}` };
+    }).map((x) => Object.assign(x, { label: x.label + '   —   ' + x.sub })).concat([{ type: 'sep' }, it('pageSetup', null, { label: t('margins.custom'), icon: null })]);
+  };
+  const orientMenu = () => ['portrait', 'landscape'].map((o) => ({ label: t('orient.' + o), checked: App.doc.settings.orientation === o, action: () => App.commands.exec('orientation', o) }));
+  const sizeMenu = () => Object.keys(App.layout.PAPERS).map((k) => {
+    const [w, h] = App.layout.PAPERS[k];
+    return { label: `${k}   —   ${fmtLen(w)} × ${fmtLen(h)}`, checked: App.doc.settings.size === k, action: () => App.commands.exec('pageSize', k) };
+  }).concat([{ type: 'sep' }, it('pageSetup', null, { label: t('size.more'), icon: null })]);
+  const symbolMenu = () => {
+    const recent = App.prefs.get('recentSymbols', []);
+    const base = ['©', '®', '™', '€', '£', '$', '¥', '§', '±', '≠', '≤', '≥', '÷', '×', '∞', '√', '°', '…', '—', '•', '←', '→', '✓', '★', '﷼', '٪', '؟', '«', '»', 'ﷺ'];
+    const list = Array.from(new Set(recent.concat(base))).slice(0, 30);
+    const box = App.util.el('div', { class: 'sym-grid' });
+    list.forEach((ch) => box.appendChild(App.util.el('button', { class: 'sym', text: ch, onclick: () => { App.ui.closeAll(); App.commands.exec('insertSymbol', ch); } })));
+    return [{ type: 'custom', el: box }, { type: 'sep' }, it('symbol', null, { label: t('cmd.moreSymbols') })];
+  };
+  const zoomMenu = () => [50, 75, 100, 125, 150, 200].map((z) => ({ label: z + '%', checked: Math.round(App.layout.zoom * 100) === z, action: () => App.commands.exec('zoomTo', z / 100) }))
+    .concat([{ type: 'sep' }, it('pageWidth'), it('onePage')]);
+  const markupOptions = () => App.track.MODES.map((m) => ({ value: m, label: t('markup.' + m) }));
+  const acceptMenu = () => [it('acceptChange', null, { label: t('cmd.acceptNext') }), it('acceptThis'), { type: 'sep' }, it('acceptAll'), it('acceptAllStop')];
+  const rejectMenu = () => [it('rejectChange', null, { label: t('cmd.rejectNext') }), it('rejectThis'), { type: 'sep' }, it('rejectAll'), it('rejectAllStop')];
+  const sortMenu = () => [{ label: t('sort.asc'), action: () => App.commands.exec('sort', false) }, { label: t('sort.desc'), action: () => App.commands.exec('sort', true) }];
+
+  const fontOptions = () => {
+    const recent = App.format.recentFonts();
+    const fonts = App.format.getFonts();
+    const opts = [];
+    if (recent.length) {
+      opts.push({ head: ar() ? 'الخطوط المستخدمة مؤخراً' : 'Recently Used Fonts' });
+      recent.forEach((f) => opts.push({ value: f, arabic: (fonts.find((x) => x.name === f) || {}).arabic }));
+    }
+    opts.push({ head: ar() ? 'كافة الخطوط' : 'All Fonts' });
+    fonts.forEach((f) => opts.push({ value: f.name, arabic: f.arabic }));
+    return opts;
+  };
+
+  App.ribbonSpec = [
+    { id: 'home', label: 'tab.home', groups: [
+      { id: 'clipboard', label: 'grp.clipboard', items: [
+        { cmd: 'paste', size: 'big', split: true, menu: () => [it('paste'), it('pasteText')] },
+        { type: 'col', items: [{ cmd: 'cut', label: true }, { cmd: 'copy', label: true }, { cmd: 'formatPainter', label: true, desc: 'tip.formatPainterSticky' }] },
+      ] },
+      { id: 'font', label: 'grp.font', launcher: 'fontDialog', items: [
+        { type: 'rows', rows: [
+          [{ type: 'combo', cmd: 'fontName', width: 150, options: fontOptions }, { type: 'combo', cmd: 'fontSize', width: 54, options: () => App.format.SIZES.map((v) => ({ value: v })) },
+            { cmd: 'growFont' }, { cmd: 'shrinkFont' }, { type: 'sep' }, { cmd: 'changeCase', menu: caseMenu }, { cmd: 'clearFormat' }],
+          [{ cmd: 'bold' }, { cmd: 'italic' }, { cmd: 'underline' }, { cmd: 'strike' }, { cmd: 'subscript' }, { cmd: 'superscript' }, { type: 'sep' },
+            { type: 'color', cmd: 'highlight', palette: 'highlight' }, { type: 'color', cmd: 'fontColor', palette: 'theme' }],
+        ] },
+      ] },
+      { id: 'paragraph', label: 'grp.paragraph', launcher: 'paragraphDialog', items: [
+        { type: 'rows', rows: [
+          [{ cmd: 'bullets', split: true, menu: bulletMenu }, { cmd: 'numbering', split: true, menu: numberMenu }, { cmd: 'indentDec' }, { cmd: 'indentInc' },
+            { type: 'sep' }, { cmd: 'sort', menu: sortMenu }, { cmd: 'showMarks' }],
+          () => (ar() ? [{ cmd: 'alignRight' }, { cmd: 'alignCenter' }, { cmd: 'alignLeft' }, { cmd: 'justify' }] : [{ cmd: 'alignLeft' }, { cmd: 'alignCenter' }, { cmd: 'alignRight' }, { cmd: 'justify' }])
+            .concat([{ type: 'sep' }, { cmd: 'rtl' }, { cmd: 'ltr' }, { type: 'sep' }, { cmd: 'lineSpacing', menu: lineSpacingMenu }, { type: 'color', cmd: 'shading', palette: 'theme', noAuto: true }, { cmd: 'borders', split: true, menu: bordersMenu }]),
+        ] },
+      ] },
+      { id: 'styles', label: 'grp.styles', items: [{ type: 'gallery', cmd: 'style' }] },
+      { id: 'editing', label: 'grp.editing', items: [
+        { type: 'col', items: [{ cmd: 'find', label: true }, { cmd: 'replace', label: true }, { cmd: 'select', label: true, menu: () => [it('selectAll')] }] },
+      ] },
+    ] },
+
+    { id: 'insert', label: 'tab.insert', groups: [
+      { id: 'pages', label: 'grp.pages', items: [{ type: 'col', items: [{ cmd: 'blankPage', label: true }, { cmd: 'pageBreak', label: true }] }] },
+      { id: 'tables', label: 'grp.tables', items: [{ cmd: 'table', size: 'big', menu: () => [{ type: 'custom', el: App.ui.tableGrid() }, { type: 'sep' }, it('insertTable')] }] },
+      { id: 'illustrations', label: 'grp.illustrations', items: [{ cmd: 'picture', size: 'big' }] },
+      { id: 'links', label: 'grp.links', items: [{ cmd: 'link', size: 'big' }] },
+      { id: 'hf', label: 'grp.headerFooter', items: [
+        { cmd: 'header', size: 'big', menu: headerMenu('header') }, { cmd: 'footer', size: 'big', menu: headerMenu('footer') },
+        { cmd: 'pageNumber', size: 'big', menu: pageNumberMenu },
+      ] },
+      { id: 'text', label: 'grp.text', items: [{ type: 'col', items: [{ cmd: 'dateTime', label: true }, { cmd: 'hr', label: true }] }] },
+      { id: 'symbols', label: 'grp.symbols', items: [{ cmd: 'symbol', size: 'big', menu: symbolMenu }] },
+    ] },
+
+    { id: 'layout', label: 'tab.layout', groups: [
+      { id: 'pageSetup', label: 'grp.pageSetup', launcher: 'pageSetup', items: [
+        { cmd: 'margins', size: 'big', menu: marginsMenu }, { cmd: 'orientation', size: 'big', menu: orientMenu },
+        { cmd: 'pageSize', size: 'big', menu: sizeMenu }, { cmd: 'breaks', size: 'big', menu: () => [it('pageBreak'), it('blankPage')] },
+      ] },
+      { id: 'indent', label: 'grp.indent', items: [{ type: 'col', items: [{ type: 'spin', cmd: 'indentStart', step: 'len' }, { type: 'spin', cmd: 'indentEnd', step: 'len' }] }] },
+      { id: 'spacing', label: 'grp.spacing', items: [{ type: 'col', items: [{ type: 'spin', cmd: 'spaceBeforeValue', step: 6, unit: 'pt' }, { type: 'spin', cmd: 'spaceAfterValue', step: 6, unit: 'pt' }] }] },
+      { id: 'direction', label: 'para.direction', items: [{ cmd: 'rtl', size: 'big' }, { cmd: 'ltr', size: 'big' }] },
+    ] },
+
+    { id: 'review', label: 'tab.review', groups: [
+      { id: 'proofing', label: 'grp.proofing', items: [{ cmd: 'spellcheck', size: 'big' }, { cmd: 'wordCount', size: 'big' }] },
+      { id: 'speech', label: 'grp.speech', items: [{ cmd: 'readAloud', size: 'big' }] },
+      { id: 'comments', label: 'grp.comments', items: [
+        { cmd: 'newComment', size: 'big' },
+        { cmd: 'deleteComment', size: 'big', split: true, menu: () => [it('deleteComment'), it('deleteAllComments'), it('deleteResolved')] },
+        { type: 'col', items: [{ cmd: 'prevComment', label: true }, { cmd: 'nextComment', label: true }, { cmd: 'showComments', label: true }] },
+      ] },
+      { id: 'tracking', label: 'grp.tracking', items: [
+        { cmd: 'trackChanges', size: 'big' },
+        { type: 'col', items: [{ type: 'combo', cmd: 'markupMode', width: 132, readonly: true, options: markupOptions }, { cmd: 'userName', label: true }] },
+      ] },
+      { id: 'changes', label: 'grp.changes', items: [
+        { cmd: 'acceptChange', size: 'big', split: true, menu: acceptMenu },
+        { cmd: 'rejectChange', size: 'big', split: true, menu: rejectMenu },
+        { type: 'col', items: [{ cmd: 'prevChange', label: true }, { cmd: 'nextChange', label: true }] },
+      ] },
+    ] },
+
+    { id: 'view', label: 'tab.view', groups: [
+      { id: 'views', label: 'grp.views', items: [{ cmd: 'printLayout', size: 'big' }, { cmd: 'webLayout', size: 'big' }, { cmd: 'focusMode', size: 'big' }] },
+      { id: 'show', label: 'grp.show', items: [{ type: 'col', items: [{ type: 'check', cmd: 'ruler' }, { type: 'check', cmd: 'navPane' }, { type: 'check', cmd: 'showMarks' }] }] },
+      { id: 'zoom', label: 'grp.zoom', items: [{ cmd: 'zoom', size: 'big', menu: zoomMenu }, { cmd: 'zoom100', size: 'big' }, { type: 'col', items: [{ cmd: 'onePage', label: true }, { cmd: 'pageWidth', label: true }] }] },
+      { id: 'appearance', label: 'grp.appearance', items: [{ cmd: 'darkMode', size: 'big' }, { cmd: 'uiLanguage', size: 'big' }] },
+    ] },
+
+    { id: 'help', label: 'tab.help', groups: [
+      { id: 'help', label: 'grp.help', items: [{ cmd: 'shortcuts', size: 'big' }, { cmd: 'about', size: 'big' }] },
+    ] },
+
+    /* ---------- contextual tabs ---------- */
+    { id: 'hfTab', label: 'tab.headerFooter', contextual: (s) => !!s.hf, autoSelect: true, groups: [
+      { id: 'hf', label: 'grp.headerFooter', items: [{ cmd: 'header', size: 'big', menu: headerMenu('header') }, { cmd: 'footer', size: 'big', menu: headerMenu('footer') }, { cmd: 'pageNumber', size: 'big', menu: pageNumberMenu }] },
+      { id: 'insert', label: 'grp.insert', items: [{ cmd: 'dateTime', size: 'big' }, { cmd: 'picture', size: 'big' }] },
+      { id: 'close', label: 'grp.close', items: [{ cmd: 'closeHF', size: 'big' }] },
+    ] },
+    { id: 'tableTab', label: 'tab.table', contextual: (s) => !!s.inTable && !s.hf, groups: [
+      { id: 'rowsCols', label: 'grp.rowsCols', items: [
+        { cmd: 'tableDelete', size: 'big', menu: () => [it('delRow'), it('delCol'), it('delTable')] },
+        { cmd: 'rowAbove', size: 'big' }, { type: 'col', items: [{ cmd: 'rowBelow', label: true }, { cmd: 'colLeft', label: true }, { cmd: 'colRight', label: true }] },
+      ] },
+      { id: 'tableStyle', label: 'grp.tableStyle', items: [
+        { cmd: 'headerRow', size: 'big' },
+        { cmd: 'tableBorders', size: 'big', menu: () => [{ label: t('tb.all'), icon: 'borderAll', action: () => App.commands.exec('tableBorders', true) }, { label: t('tb.none'), icon: 'borderNone', action: () => App.commands.exec('tableBorders', false) }] },
+        { type: 'color', cmd: 'cellShading', palette: 'theme', size: 'big', noAuto: true },
+      ] },
+    ] },
+    { id: 'pictureTab', label: 'tab.picture', contextual: (s) => !!s.image, groups: [
+      { id: 'size', label: 'grp.size', items: [{ cmd: 'imgReset', size: 'big' }, { cmd: 'imgWidth', size: 'big', menu: () => [25, 50, 75, 100].map((p) => ({ label: p + '%', action: () => App.commands.exec('imgWidth', p) })) }] },
+      { id: 'arrange', label: 'grp.arrange', items: [
+        { type: 'rows', rows: [() => (ar() ? [{ cmd: 'alignRight' }, { cmd: 'alignCenter' }, { cmd: 'alignLeft' }] : [{ cmd: 'alignLeft' }, { cmd: 'alignCenter' }, { cmd: 'alignRight' }])] },
+        { cmd: 'imgBorder', size: 'big' }, { cmd: 'imgDelete', size: 'big' },
+      ] },
+    ] },
+  ];
+})();

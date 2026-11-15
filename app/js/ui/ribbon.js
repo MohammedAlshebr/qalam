@@ -1,0 +1,352 @@
+/* Qalam — renders the ribbon (tabs, groups, controls) from App.ribbonSpec and keeps button states in sync.
+ * Also renders the Quick Access Toolbar and the "Tell me" command search box in the title bar. */
+(function () {
+  'use strict';
+  const U = App.util, t = App.t, el = U.el;
+  const prevent = (e) => e.preventDefault();
+  const NO_SEARCH = new Set(['fontName', 'fontSize', 'style', 'zoomTo', 'insertSymbol', 'setPageSettings', 'margins', 'orientation', 'pageSize', 'indentStart', 'indentEnd', 'spaceBeforeValue', 'spaceAfterValue', 'header', 'footer', 'tableDelete', 'select', 'breaks', 'zoom']);
+  const COLOR_PREF = { fontColor: ['lastColor', '#C00000'], highlight: ['lastHighlight', '#FFFF00'], shading: ['lastShading', '#D9E2F3'], cellShading: ['lastCellShading', '#D9E2F3'] };
+
+  const R = (App.ribbon = {
+    active: 'home',
+    controls: [],
+
+    render() {
+      const tabbar = document.getElementById('tabbar');
+      const ribbon = document.getElementById('ribbon');
+      tabbar.innerHTML = '';
+      ribbon.innerHTML = '';
+      this.controls = [];
+      if (App.native.available) tabbar.appendChild(this.qat(true));
+      tabbar.appendChild(el('button', { class: 'tab tab-file', text: t('tab.file'), onmousedown: prevent, onclick: () => App.backstage.open() }));
+      App.ribbonSpec.forEach((tab) => {
+        const btn = el('button', { class: 'tab' + (tab.contextual ? ' ctx' : ''), 'data-tab': tab.id, role: 'tab', text: t(tab.label), onmousedown: prevent });
+        btn.addEventListener('click', () => this.select(tab.id));
+        btn.addEventListener('dblclick', () => this.toggleCollapse());
+        if (tab.contextual) btn.hidden = true;
+        tabbar.appendChild(btn);
+        const panel = el('div', { class: 'rpanel', 'data-tab': tab.id, role: 'tabpanel' });
+        panel.addEventListener('wheel', (e) => {
+          if (panel.scrollWidth <= panel.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+          e.preventDefault();
+          panel.scrollLeft += document.documentElement.dir === 'rtl' ? -e.deltaY : e.deltaY;
+        }, { passive: false });
+        tab.groups.forEach((g) => panel.appendChild(this.group(g)));
+        ribbon.appendChild(panel);
+      });
+      tabbar.appendChild(el('div', { class: 'tab-spacer' }));
+      const col = el('button', { class: 'tab-collapse', html: App.icon('chevUp'), onmousedown: prevent, onclick: () => this.toggleCollapse() });
+      tabbar.appendChild(col);
+      if (!App.native.available) {
+        const qat = document.getElementById('qat');
+        qat.innerHTML = '';
+        qat.appendChild(this.qat(false));
+      }
+      this.renderSearch();
+      this.select(this.active, true);
+      this.update(true);
+      this.fit();
+    },
+
+    qat(inTabbar) {
+      const box = el('div', { class: 'qat' + (inTabbar ? ' in-tabbar' : '') });
+      ['save', 'undo', 'redo'].forEach((id) => {
+        const cmd = App.commands.get(id);
+        const b = el('button', { class: 'qbtn', 'data-qat': id, html: App.icon(cmd.icon), onmousedown: prevent, onclick: () => App.commands.exec(id) });
+        this.tipify(b, cmd, {});
+        box.appendChild(b);
+      });
+      return box;
+    },
+
+    renderSearch() {
+      const host = document.getElementById('cmd-search');
+      host.innerHTML = '';
+      const input = el('input', { class: 'search-input', type: 'search', placeholder: (App.i18n.lang === 'ar' ? 'بحث عن أمر' : 'Search commands') + (App.isMac ? ' (⌥Q)' : ' (Alt+Q)'), spellcheck: 'false' });
+      host.append(el('span', { class: 'search-icon', html: App.icon('find') }), input);
+      let matches = [];
+      const show = () => {
+        const q = input.value.trim().toLowerCase();
+        if (!q) { App.ui.closeAll(); return; }
+        const seen = new Set();
+        matches = App.commands.all().filter((c) => {
+          if (NO_SEARCH.has(c.id) || !c.label || seen.has(c.label)) return false;
+          const a = t(c.label).toLowerCase(), b = (App.i18n.strings.en[c.label] || '').toLowerCase();
+          const ok = a.includes(q) || b.includes(q);
+          if (ok) seen.add(c.label);
+          return ok;
+        }).slice(0, 10);
+        App.format.STYLES.forEach((s) => {
+          const n = t('style.' + s.id);
+          if (n.toLowerCase().includes(q) || (App.i18n.strings.en['style.' + s.id] || '').toLowerCase().includes(q)) matches.push({ id: 'style', arg: s.id, label: 'style.' + s.id, icon: 'style' });
+        });
+        const items = matches.map((c) => ({ label: t(c.label), icon: c.icon, shortcut: c.shortcut ? [].concat(c.shortcut)[0] : null, action: () => { input.value = ''; App.commands.exec(c.id, c.arg); } }));
+        items.push({ type: 'sep' }, { label: (App.i18n.lang === 'ar' ? 'البحث في المستند عن "' : 'Find "') + input.value.trim() + '"', icon: 'find', action: () => { const v = input.value.trim(); input.value = ''; App.dialogs.find('find', v); } });
+        const pop = App.ui.menu(items, host, { cls: 'search-menu' });
+        pop.el.style.minWidth = host.offsetWidth + 'px';
+        setTimeout(() => input.focus(), 0);
+      };
+      input.addEventListener('input', U.debounce(show, 120));
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          const first = document.querySelector('.search-menu .mi:not(.disabled)');
+          if (first) first.click();
+        } else if (e.key === 'Escape') { input.value = ''; App.ui.closeAll(); App.editor.focus(); }
+        else if (e.key === 'ArrowDown') { const f = document.querySelector('.search-menu .mi'); if (f) { e.preventDefault(); f.focus(); } }
+      });
+      this.searchInput = input;
+    },
+
+    group(g) {
+      const body = el('div', { class: 'rgroup-body' });
+      g.items.forEach((item) => body.appendChild(this.control(item)));
+      const grp = el('div', { class: 'rgroup', 'data-group': g.id }, body, el('div', { class: 'rgroup-label', text: t(g.label) }));
+      if (g.launcher) {
+        const cmd = App.commands.get(g.launcher) || {};
+        const b = el('button', { class: 'rlauncher', html: App.icon('launcher'), onmousedown: prevent, onclick: () => App.commands.exec(g.launcher) });
+        b.dataset.tip = t(cmd.label || g.label);
+        grp.appendChild(b);
+      }
+      return grp;
+    },
+
+    control(c) {
+      if (typeof c === 'function') c = c();
+      switch (c.type) {
+        case 'col': return el('div', { class: 'rcol' }, c.items.map((i) => this.control(i)));
+        case 'rows': return el('div', { class: 'rrows' }, c.rows.map((row) => el('div', { class: 'rrow' }, (typeof row === 'function' ? row() : row).map((i) => this.control(i)))));
+        case 'sep': return el('span', { class: 'rsep' });
+        case 'combo': return this.combo(c);
+        case 'color': return this.color(c);
+        case 'gallery': return this.gallery(c);
+        case 'spin': return this.spin(c);
+        case 'check': return this.check(c);
+        default: return this.button(c);
+      }
+    },
+
+    tipify(node, cmd, c) {
+      node.dataset.tip = t(cmd.label || '');
+      if (cmd.shortcut) node.dataset.sc = App.commands.shortcutLabel([].concat(cmd.shortcut)[0]);
+      const d = (c && c.desc) || cmd.tip;
+      if (d) node.dataset.desc = t(d);
+    },
+    reg(node, c, cmd) { this.controls.push({ node, c, cmd }); },
+
+    button(c) {
+      const cmd = App.commands.get(c.cmd) || { label: c.cmd, icon: c.icon };
+      const big = c.size === 'big';
+      const label = t(cmd.label);
+      const btn = el('button', { class: 'rbtn' + (big ? ' big' : '') + (c.label ? ' labeled' : ''), 'data-cmd': c.cmd, 'aria-label': label },
+        el('span', { class: 'rbtn-icon', html: App.icon(c.icon || cmd.icon) }),
+        big || c.label ? el('span', { class: 'rbtn-label', text: label }) : null);
+      this.tipify(btn, cmd, c);
+      btn.addEventListener('mousedown', prevent);
+      if (c.menu && !c.split) {
+        btn.classList.add('dd');
+        btn.appendChild(el('span', { class: 'caret', html: App.icon('chevDown') }));
+        btn.addEventListener('click', () => App.ui.menu(c.menu(), btn));
+        this.reg(btn, c, cmd);
+        return btn;
+      }
+      btn.addEventListener('click', () => App.commands.exec(c.cmd));
+      if (c.cmd === 'formatPainter') btn.addEventListener('dblclick', () => App.commands.exec('formatPainter', true));
+      this.reg(btn, c, cmd);
+      if (c.menu && c.split) {
+        const wrap = el('div', { class: 'rsplit' + (big ? ' big' : '') });
+        const arrow = el('button', { class: 'rbtn rarrow', html: App.icon('chevDown'), 'aria-label': label, onmousedown: prevent });
+        arrow.dataset.tip = label;
+        arrow.addEventListener('click', () => App.ui.menu(c.menu(), wrap));
+        wrap.append(btn, arrow);
+        return wrap;
+      }
+      return btn;
+    },
+
+    combo(c) {
+      const cmd = App.commands.get(c.cmd);
+      const input = el('input', { class: 'rcombo-input', type: 'text', spellcheck: 'false', 'aria-label': t(cmd.label), style: { width: c.width + 'px' } });
+      const arrow = el('button', { class: 'rcombo-arrow', html: App.icon('chevDown'), tabindex: '-1', onmousedown: prevent });
+      const wrap = el('div', { class: 'rcombo', 'data-cmd': c.cmd }, input, arrow);
+      wrap.dataset.tip = t(cmd.label);
+      const apply = () => { const v = input.value.trim(); if (v) App.commands.exec(c.cmd, v); App.editor.focus(); };
+      const openList = () => {
+        const isFont = c.cmd === 'fontName';
+        const items = c.options().map((o) => (o.head ? { type: 'head', label: o.head } : {
+          label: String(o.label || o.value), checked: String(o.label || o.value) === input.value,
+          style: isFont ? `font-family:"${o.value}", system-ui; font-size:15px` : null,
+          sample: isFont && o.arabic ? 'أبجد هوز' : null, sampleStyle: isFont ? `font-family:"${o.value}"` : null,
+          action: () => { input.value = o.label || o.value; App.commands.exec(c.cmd, o.value); },
+        }));
+        const pop = App.ui.menu(items, wrap, { cls: 'combo-menu' + (isFont ? ' font-menu' : '') });
+        const cur = pop.el.querySelector('.mi.checked');
+        if (cur) cur.scrollIntoView({ block: 'center' });
+      };
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); apply(); }
+        else if (e.key === 'Escape') { e.preventDefault(); this.update(true); App.editor.focus(); }
+        else if (e.key === 'ArrowDown') { e.preventDefault(); openList(); }
+      });
+      if (c.readonly) { // a drop-down list (e.g. Display for Review)
+        input.readOnly = true;
+        wrap.classList.add('readonly');
+        input.addEventListener('mousedown', (e) => { e.preventDefault(); if (!wrap.classList.contains('open')) openList(); });
+      } else input.addEventListener('focus', () => setTimeout(() => input.select(), 0));
+      arrow.addEventListener('click', openList);
+      this.reg(input, c, cmd);
+      return wrap;
+    },
+
+    color(c) {
+      const cmd = App.commands.get(c.cmd);
+      const big = c.size === 'big';
+      const [prefKey, def] = COLOR_PREF[c.cmd] || ['last_' + c.cmd, '#FFFF00'];
+      const bar = el('span', { class: 'cbar' });
+      const setBar = () => { bar.style.background = App.prefs.get(prefKey, def); };
+      setBar();
+      App.on('pref:' + prefKey, setBar);
+      const label = t(cmd.label);
+      const main = el('button', { class: 'rbtn color-btn' + (big ? ' big' : ''), 'data-cmd': c.cmd, 'aria-label': label, onmousedown: prevent },
+        el('span', { class: 'rbtn-icon' }, el('span', { html: App.icon(cmd.icon) }), bar), big ? el('span', { class: 'rbtn-label', text: label }) : null);
+      this.tipify(main, cmd, c);
+      main.addEventListener('click', () => App.commands.exec(c.cmd, App.prefs.get(prefKey, def)));
+      const wrap = el('div', { class: 'rsplit' + (big ? ' big' : '') });
+      const arrow = el('button', { class: 'rbtn rarrow', html: App.icon('chevDown'), 'aria-label': label, onmousedown: prevent });
+      arrow.dataset.tip = label;
+      arrow.addEventListener('click', () => {
+        App.ui.popup(App.ui.colorPanel({
+          palette: c.palette,
+          auto: c.palette === 'theme' && !c.noAuto ? t('color.auto') : null,
+          none: c.palette === 'highlight' || c.noAuto ? t('color.none') : null,
+          onPick: (col) => { if (col) App.prefs.set(prefKey, col); App.commands.exec(c.cmd, col); },
+        }), wrap);
+      });
+      wrap.append(main, arrow);
+      this.reg(main, c, cmd);
+      return wrap;
+    },
+
+    gallery(c) {
+      const wrap = el('div', { class: 'rgallery' });
+      const list = el('div', { class: 'gal-list' });
+      const sample = App.i18n.lang === 'ar' ? 'أبجد هـ' : 'AaBbCc';
+      App.format.STYLES.filter((s) => s.id !== 'code').forEach((s) => {
+        const prev = el(s.tag.toLowerCase(), { class: s.cls || null, text: sample });
+        const name = t('style.' + s.id);
+        const item = el('button', { class: 'gal-item', 'data-style': s.id }, el('div', { class: 'gal-prev doc' }, prev), el('div', { class: 'gal-name', text: name }));
+        item.dataset.tip = name;
+        if (s.shortcut) item.dataset.sc = App.commands.shortcutLabel(s.shortcut);
+        item.addEventListener('mousedown', prevent);
+        item.addEventListener('click', () => App.commands.exec('style', s.id));
+        list.appendChild(item);
+      });
+      const nav = el('div', { class: 'gal-nav' },
+        el('button', { class: 'gal-scroll', html: App.icon('chevUp'), onmousedown: prevent, onclick: () => list.scrollBy({ top: -list.clientHeight, behavior: 'smooth' }) }),
+        el('button', { class: 'gal-scroll', html: App.icon('chevDown'), onmousedown: prevent, onclick: () => list.scrollBy({ top: list.clientHeight, behavior: 'smooth' }) }));
+      wrap.append(list, nav);
+      this.reg(wrap, c, App.commands.get('style'));
+      return wrap;
+    },
+
+    spin(c) {
+      const cmd = App.commands.get(c.cmd);
+      const len = c.step === 'len';
+      const cm = App.prefs.get('units', 'cm') === 'cm';
+      const unit = len ? t(cm ? 'unit.cm' : 'unit.in') : t('unit.pt');
+      const step = len ? (cm ? 0.25 : 0.1) : c.step;
+      const input = el('input', { type: 'number', class: 'rspin-input', step: String(step), min: '0' });
+      const wrap = el('label', { class: 'rspin', 'data-cmd': c.cmd }, el('span', { class: 'rspin-label', text: t(cmd.label) }), input, el('span', { class: 'rspin-unit', text: unit }));
+      const toPt = (v) => (len ? (cm ? U.cmToPt(v) : v * 72) : v);
+      input._fromPt = (pt) => (len ? U.round(cm ? U.ptToCm(pt) : pt / 72, 2) : Math.round(pt));
+      input.addEventListener('change', () => { const v = parseFloat(input.value); if (!isNaN(v)) App.commands.exec(c.cmd, Math.max(0, U.round(toPt(v), 2))); });
+      input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); input.blur(); App.editor.focus(); } });
+      this.reg(input, c, cmd);
+      return wrap;
+    },
+
+    check(c) {
+      const cmd = App.commands.get(c.cmd);
+      const box = el('input', { type: 'checkbox' });
+      const wrap = el('label', { class: 'rcheck', 'data-cmd': c.cmd }, box, el('span', { text: t(cmd.label) }));
+      box.addEventListener('change', () => { App.commands.exec(c.cmd); App.editor.focus(); });
+      this.reg(box, c, cmd);
+      return wrap;
+    },
+
+    select(id, silent) {
+      if (!App.ribbonSpec.find((x) => x.id === id)) id = 'home';
+      this.active = id;
+      document.querySelectorAll('#tabbar .tab[data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === id));
+      document.querySelectorAll('#ribbon .rpanel').forEach((p) => p.classList.toggle('active', p.dataset.tab === id));
+      if (document.body.classList.contains('ribbon-collapsed') && !silent) document.body.classList.add('ribbon-peek');
+      this.fit();
+    },
+
+    toggleCollapse() {
+      document.body.classList.toggle('ribbon-collapsed');
+      document.body.classList.remove('ribbon-peek');
+      App.prefs.set('ribbonCollapsed', document.body.classList.contains('ribbon-collapsed'));
+      App.layout.drawRuler();
+    },
+
+    /** Narrow windows: switch to compact buttons when the active tab overflows. */
+    fit() {
+      const ribbon = document.getElementById('ribbon');
+      const panel = ribbon.querySelector('.rpanel.active');
+      if (!panel) return;
+      ribbon.classList.remove('compact');
+      if (panel.scrollWidth > panel.clientWidth + 2) ribbon.classList.add('compact');
+    },
+
+    update(force) {
+      const s = App.state || {};
+      for (const { node, c, cmd } of this.controls) {
+        if (!cmd) continue;
+        if (cmd.enabled) {
+          const en = !!cmd.enabled(s);
+          node.classList.toggle('disabled', !en);
+          if ('disabled' in node && c.type !== 'gallery') node.disabled = !en;
+        }
+        switch (c.type) {
+          case 'combo':
+            if (force || document.activeElement !== node) { const v = cmd.value ? cmd.value(s) : ''; node.value = v == null ? '' : String(v); }
+            break;
+          case 'spin':
+            if (document.activeElement !== node) node.value = String(node._fromPt((cmd.value && cmd.value(s)) || 0));
+            break;
+          case 'check': node.checked = !!(cmd.active && cmd.active(s)); break;
+          case 'gallery': { const cur = cmd.value(s); node.querySelectorAll('.gal-item').forEach((i) => i.classList.toggle('on', i.dataset.style === cur)); break; }
+          default: if (cmd.active) node.classList.toggle('on', !!cmd.active(s));
+        }
+      }
+      const tabbar = document.getElementById('tabbar');
+      App.ribbonSpec.forEach((tab) => {
+        if (!tab.contextual) return;
+        const vis = !!tab.contextual(s);
+        const btn = tabbar.querySelector(`[data-tab="${tab.id}"]`);
+        if (!btn || btn.hidden === !vis) return;
+        btn.hidden = !vis;
+        if (vis && tab.autoSelect) this.select(tab.id, true);
+        if (!vis && this.active === tab.id) this.select('home', true);
+      });
+      this.updateQat();
+    },
+
+    updateQat() {
+      document.querySelectorAll('[data-qat]').forEach((b) => {
+        const c = App.commands.get(b.dataset.qat);
+        b.disabled = !!(c.enabled && !c.enabled(App.state || {}));
+      });
+    },
+  });
+
+  App.on('selection', U.rafThrottle(() => R.update()));
+  App.on('history', () => R.updateQat());
+  App.on('lang', () => R.render());
+  window.addEventListener('resize', U.debounce(() => R.fit(), 100));
+  document.addEventListener('mousedown', (e) => {
+    if (document.body.classList.contains('ribbon-peek') && !e.target.closest('#ribbon') && !e.target.closest('#tabbar') && !e.target.closest('.menu')) document.body.classList.remove('ribbon-peek');
+  });
+  App.commands.register('commandSearch', { label: 'cmd.find', shortcut: ['Alt+Q'], run: () => { if (R.searchInput) R.searchInput.focus(); } });
+})();
