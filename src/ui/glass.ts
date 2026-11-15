@@ -150,8 +150,9 @@ namespace App {
   document.documentElement.addEventListener('pointerleave', () => { if (litEl) litEl.classList.remove('lit'); litEl = null; });
 
   export const nativeGlass = {
-    /** How many panels the Mac app last drew (for checks). */
+    /** How many panels the Mac app last drew, and how many are on screen right after (for checks). */
     applied: 0,
+    visible: 0,
     get active() { return isActive(); },
     /** Update the glass on the next frame (cheap: only sent when something moved). */
     schedule(animate?: boolean) {
@@ -170,7 +171,7 @@ namespace App {
   };
 
   App.on('native:init', (m) => { supported = !!m.nativeGlass; nativeGlass.apply(); });
-  App.on('native:glassApplied', (m) => { nativeGlass.applied = m.count || 0; });
+  App.on('native:glassApplied', (m) => { nativeGlass.applied = m.count || 0; nativeGlass.visible = m.visible || 0; });
   App.on('pref:look', () => nativeGlass.apply());
   App.on('pref:theme', () => nativeGlass.schedule());
 

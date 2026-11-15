@@ -288,26 +288,26 @@ final class DocWindowController: NSWindowController, NSWindowDelegate, WKScriptM
             g.autoresizingMask = mask
             placed.append((g, NSRect(x: wf.minX + n("x"), y: wf.maxY - n("y") - n("h"), width: n("w"), height: n("h")), appears))
         }
-        let leaving = glassPanels.filter { !seen.contains($0.key) && !$0.value.isHidden }.map { $0.value }
+        // panels whose element is gone vanish at once: the page has already put something else in their place
+        for (key, v) in glassPanels where !seen.contains(key) && !v.isHidden { v.isHidden = true; v.alphaValue = 1 }
         if animate && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-            for p in placed where p.appears { p.view.frame = p.frame; p.view.alphaValue = 0; p.view.isHidden = false }
-            NSAnimationContext.runAnimationGroup({ ctx in
-                ctx.duration = 0.48
+            let appearing = placed.filter { $0.appears }, moving = placed.filter { !$0.appears }
+            for p in appearing { p.view.frame = p.frame; p.view.alphaValue = 0; p.view.isHidden = false }
+            NSAnimationContext.runAnimationGroup { ctx in          // the glass that stays flows into its new shape
+                ctx.duration = 0.38
                 ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 1.0, 0.3, 1.0)   // a soft, springy settle
                 ctx.allowsImplicitAnimation = true
-                for p in placed {
-                    if !p.appears { p.view.animator().frame = p.frame }
-                    p.view.animator().alphaValue = 1
-                }
-                for v in leaving { v.animator().alphaValue = 0 }
-            }, completionHandler: {
-                for v in leaving where v.alphaValue < 0.01 { v.isHidden = true }
-            })
+                for p in moving { p.view.animator().frame = p.frame; p.view.animator().alphaValue = 1 }
+            }
+            NSAnimationContext.runAnimationGroup { ctx in          // new glass fades in quickly
+                ctx.duration = 0.2
+                ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                for p in appearing { p.view.animator().alphaValue = 1 }
+            }
         } else {
             for p in placed { p.view.frame = p.frame; p.view.alphaValue = 1; p.view.isHidden = false }
-            for v in leaving { v.isHidden = true }
         }
-        send(["type": "glassApplied", "count": placed.count])
+        send(["type": "glassApplied", "count": placed.count, "visible": glassPanels.values.filter { !$0.isHidden }.count])
     }
 
     // MARK: JS bridge
