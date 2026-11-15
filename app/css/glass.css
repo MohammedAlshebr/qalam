@@ -12,14 +12,15 @@
   --sep: rgba(60, 60, 67, .14);
   --hover: rgba(0, 0, 0, .055); --pressed: rgba(0, 0, 0, .1); --checked: rgba(0, 122, 255, .14); --checked-border: transparent;
   --chrome-bg: transparent; --ribbon-bg: transparent; --canvas-bg: transparent; --bs-bg: transparent;
-  --menu-bg: rgba(250, 250, 252, .82); --sheet-bg: rgba(250, 250, 252, .9); --menu-border: rgba(0, 0, 0, .1); --menu-shadow: 0 18px 50px rgba(0, 0, 0, .2), 0 2px 8px rgba(0, 0, 0, .08);
+  --menu-bg: rgba(250, 250, 252, .72); --sheet-bg: rgba(250, 250, 252, .82); --menu-border: rgba(0, 0, 0, .1); --menu-shadow: 0 18px 50px rgba(0, 0, 0, .2), 0 2px 8px rgba(0, 0, 0, .08);
   --input-bg: rgba(255, 255, 255, .72); --input-border: rgba(0, 0, 0, .11);
   --btn-bg: rgba(255, 255, 255, .82); --btn-border: rgba(0, 0, 0, .07);
   --ruler-margin: rgba(0, 0, 0, .06); --ruler-page: rgba(255, 255, 255, .85); --ruler-ink: rgba(60, 60, 67, .7); --ruler-marker: rgba(60, 60, 67, .72);
   --ctx-bg: rgba(0, 122, 255, .12);
   /* the material */
-  --glass: rgba(255, 255, 255, .5);
-  --glass-strong: rgba(255, 255, 255, .72);
+  --glass: rgba(255, 255, 255, .34);
+  --glass-strong: rgba(255, 255, 255, .6);
+  --glass-lit: rgba(255, 255, 255, .5);
   --glass-blur: blur(24px) saturate(200%) brightness(1.04);
   --glass-edge: rgba(0, 0, 0, .07);
   /* a water-drop feel: a bright line along the top edge, light gathered inside the top, a darker lower edge for thickness */
@@ -46,13 +47,14 @@
   --ic-accent: rgba(235, 235, 245, .55);
   --sep: rgba(255, 255, 255, .11);
   --hover: rgba(255, 255, 255, .08); --pressed: rgba(255, 255, 255, .14); --checked: rgba(10, 132, 255, .3);
-  --menu-bg: rgba(40, 40, 44, .84); --sheet-bg: rgba(36, 36, 40, .9); --menu-border: rgba(255, 255, 255, .12); --menu-shadow: 0 18px 50px rgba(0, 0, 0, .55), 0 2px 8px rgba(0, 0, 0, .3);
+  --menu-bg: rgba(40, 40, 44, .74); --sheet-bg: rgba(36, 36, 40, .84); --menu-border: rgba(255, 255, 255, .12); --menu-shadow: 0 18px 50px rgba(0, 0, 0, .55), 0 2px 8px rgba(0, 0, 0, .3);
   --input-bg: rgba(255, 255, 255, .07); --input-border: rgba(255, 255, 255, .13);
   --btn-bg: rgba(255, 255, 255, .13); --btn-border: rgba(255, 255, 255, .09);
   --ruler-margin: rgba(255, 255, 255, .05); --ruler-page: rgba(255, 255, 255, .15); --ruler-ink: rgba(235, 235, 245, .68); --ruler-marker: rgba(235, 235, 245, .72);
   --ctx-bg: rgba(10, 132, 255, .24);
-  --glass: rgba(42, 42, 48, .5);
-  --glass-strong: rgba(38, 38, 42, .76);
+  --glass: rgba(42, 42, 48, .38);
+  --glass-strong: rgba(38, 38, 42, .66);
+  --glass-lit: rgba(255, 255, 255, .12);
   --glass-edge: rgba(0, 0, 0, .45);
   --glass-hi: inset 0 1px 0 rgba(255, 255, 255, .16), inset 0 -1px 0 rgba(255, 255, 255, .05), inset 0 0 0 .5px rgba(255, 255, 255, .08),
     inset 0 12px 22px -14px rgba(255, 255, 255, .12), inset 0 -14px 24px -16px rgba(0, 0, 0, .35);
@@ -119,14 +121,17 @@
 :root[data-look="glass"] .search-input::placeholder { color: var(--fg-muted); opacity: 1; }
 
 /* ---------------- tabs: capsules, the current one raised like a segmented control ---------------- */
-:root[data-look="glass"] #tabbar { height: 44px; align-items: center; gap: 2px; padding: 0 12px; }
+:root[data-look="glass"] #tabbar { height: 44px; align-items: center; gap: 2px; padding: 0 12px; position: relative; }
+.tab-glider { display: none; }
+:root[data-look="glass"] .tab-glider { display: block; position: absolute; z-index: 0; border-radius: 999px; background: var(--segment-on); box-shadow: var(--segment-shadow); pointer-events: none; opacity: 0; transition: opacity .2s; }
+:root[data-look="glass"] #tabbar .tab { z-index: 1; }
 :root[data-look="glass"] .tab { height: 30px; padding: 0 14px; border-radius: 999px; color: var(--fg-muted); font-size: 13px; font-weight: 500; transition: background-color .18s, color .18s, box-shadow .18s; }
 :root[data-look="glass"] .tab:hover { background: var(--hover); color: var(--fg); }
-:root[data-look="glass"] .tab.active { background: var(--segment-on); color: var(--fg); font-weight: 600; box-shadow: var(--segment-shadow); }
+:root[data-look="glass"] .tab.active { background: transparent; color: var(--fg); font-weight: 600; box-shadow: none; }   /* the pill (.tab-glider) flows under it */
 :root[data-look="glass"] .tab.active::after { display: none; }
 :root[data-look="glass"] .tab-file { color: var(--accent-text); font-weight: 600; }
 :root[data-look="glass"] .tab.ctx { background: var(--ctx-bg); color: var(--accent-text); }
-:root[data-look="glass"] .tab.ctx.active { background: var(--segment-on); color: var(--accent-text); }
+:root[data-look="glass"] .tab.ctx.active { background: transparent; color: var(--accent-text); }
 :root[data-look="glass"] .tab-collapse { width: 30px; height: 30px; margin: 0; border-radius: 999px; }
 :root[data-look="glass"] .qat.in-tabbar { height: 32px; padding: 0 3px; margin-inline-end: 8px; border-radius: 999px; gap: 0; position: relative; }
 :root[data-look="glass"] .qat.in-tabbar .qbtn { width: 30px; height: 28px; }
@@ -251,4 +256,49 @@ body.native #tabbar > #cmd-search { display: none; }
 @media (prefers-reduced-transparency: reduce) {
   :root[data-look="glass"] { --glass: rgba(246, 246, 248, .97); --menu-bg: #f6f6f8; --sheet-bg: #f6f6f8; }
   :root[data-look="glass"][data-theme="dark"] { --glass: rgba(40, 40, 44, .97); --menu-bg: #28282c; --sheet-bg: #28282c; }
+}
+
+/* ---------------- motion: light, springs and flowing glass (all off with Reduce Motion) ---------------- */
+/* light follows the pointer across glass */
+:root[data-look="glass"] :is(.rgroup, #statusbar, .qat.in-tabbar, #navpane, .bs-nav)::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 0;
+  background: radial-gradient(150px circle at var(--mx, 50%) var(--my, 50%), var(--glass-lit), transparent 70%);
+  opacity: 0; transition: opacity .4s ease;
+}
+:root[data-look="glass"] :is(.rgroup, #statusbar, .qat.in-tabbar, #navpane, .bs-nav).lit::after { opacity: 1; }
+
+@keyframes glass-pop { from { opacity: 0; transform: scale(.94) translateY(5px); } to { opacity: 1; transform: none; } }
+@keyframes glass-fade { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@keyframes glass-spring { 0% { opacity: 0; transform: scale(.9); } 55% { opacity: 1; transform: scale(1.018); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes glass-slide-in { from { opacity: 0; transform: translateX(var(--from, -28px)) scale(.97); } to { opacity: 1; transform: none; } }
+
+/* switching ribbon tabs: the groups pop in one after another (in the Mac app the real glass morphs; the contents fade in) */
+:root[data-look="glass"]:not([data-native-glass]) .rpanel.active .rgroup { animation: glass-pop .44s cubic-bezier(.2, .9, .3, 1.12) backwards; }
+:root[data-look="glass"][data-native-glass] .rpanel.active .rgroup > * { animation: glass-fade .36s ease-out backwards; }
+:root[data-look="glass"] .rpanel.active .rgroup:nth-child(2), :root[data-look="glass"] .rpanel.active .rgroup:nth-child(2) > * { animation-delay: 30ms; }
+:root[data-look="glass"] .rpanel.active .rgroup:nth-child(3), :root[data-look="glass"] .rpanel.active .rgroup:nth-child(3) > * { animation-delay: 60ms; }
+:root[data-look="glass"] .rpanel.active .rgroup:nth-child(4), :root[data-look="glass"] .rpanel.active .rgroup:nth-child(4) > * { animation-delay: 90ms; }
+:root[data-look="glass"] .rpanel.active .rgroup:nth-child(5), :root[data-look="glass"] .rpanel.active .rgroup:nth-child(5) > * { animation-delay: 120ms; }
+:root[data-look="glass"] .rpanel.active .rgroup:nth-child(6), :root[data-look="glass"] .rpanel.active .rgroup:nth-child(6) > * { animation-delay: 150ms; }
+:root[data-look="glass"] .rpanel.active .rgroup:nth-child(n+7), :root[data-look="glass"] .rpanel.active .rgroup:nth-child(n+7) > * { animation-delay: 180ms; }
+
+/* menus, dialogs, comments and the File tab spring open */
+:root[data-look="glass"] .menu { animation: glass-spring .32s cubic-bezier(.2, .9, .3, 1) backwards; transform-origin: 50% 0; }
+:root[data-look="glass"] .dlg { animation: glass-spring .38s cubic-bezier(.2, .9, .3, 1) backwards; }
+:root[data-look="glass"] .tooltip { animation: glass-fade .18s ease-out backwards; }
+:root[data-look="glass"] .cmt-card.draft { animation: glass-spring .34s cubic-bezier(.2, .9, .3, 1) backwards; }
+:root[data-look="glass"] .bs-nav { animation: glass-slide-in .42s cubic-bezier(.2, .9, .3, 1) backwards; }
+:root[data-look="glass"] [dir="rtl"] .bs-nav, :root[data-look="glass"][dir="rtl"] .bs-nav { --from: 28px; }
+:root[data-look="glass"] .bs-main > * { animation: glass-fade .4s ease-out 80ms backwards; }
+
+/* glass buttons give a little when pressed and spring back */
+:root[data-look="glass"] :is(.rbtn, .tab, .qbtn, .btn, .sb-icon, .sb-item, .tab-collapse, .bs-item, .cc-send, .gal-item, .np-item) {
+  transition: background-color .15s, color .15s, box-shadow .18s, transform .34s cubic-bezier(.3, 1.6, .5, 1);
+}
+:root[data-look="glass"] :is(.rbtn, .tab, .qbtn, .btn, .sb-icon, .sb-item, .tab-collapse, .bs-item, .cc-send, .gal-item, .np-item):active:not(:disabled) {
+  transform: scale(.93); transition-duration: .15s, .15s, .18s, .08s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-look="glass"] *, :root[data-look="glass"] *::before, :root[data-look="glass"] *::after { animation: none !important; transition-duration: .01ms !important; }
 }

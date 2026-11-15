@@ -157,7 +157,7 @@ final class DocWindowController: NSWindowController, NSWindowDelegate, WKScriptM
     /// and side panes, placed where the page reports them (src/ui/glass.ts).
     var glassLayer = NSView()
     let glassHolder = NSView()
-    var glassPanels: [NSView] = []
+    var glassPanels: [String: NSView] = [:]   // by the page's name for each element (tabs, g0, g1 …, status)
     var printCallbackId: Any?
 
     init(app: AppDelegate, index: Int, file: [String: Any]?, template: String?) {
@@ -185,7 +185,7 @@ final class DocWindowController: NSWindowController, NSWindowDelegate, WKScriptM
         let container = NSView(frame: win.contentView!.bounds)
         backdrop.frame = container.bounds
         backdrop.autoresizingMask = [.width, .height]
-        backdrop.material = .underWindowBackground
+        backdrop.material = .sidebar   // clear and vibrant: the desktop's colours come through, softened
         backdrop.blendingMode = .behindWindow
         backdrop.state = .followsWindowActiveState
         backdrop.isHidden = true
@@ -250,27 +250,51 @@ final class DocWindowController: NSWindowController, NSWindowDelegate, WKScriptM
         if #available(macOS 12.0, *) { webView.underPageBackgroundColor = glass ? .clear : nil }
     }
 
-    /// Real glass panels at the page's rectangles ({x, y, w, h, r} in page points, from the top left).
-    func setGlassPanels(_ rects: [[String: Any]]) {
+    /// Real glass panels at the page's rectangles ({id, x, y, w, h, r} in page points, from the top left). When the page
+    /// says the change came from switching tabs or panes, the glass flows into its new shape like liquid.
+    func setGlassPanels(_ rects: [[String: Any]], animate: Bool) {
         guard #available(macOS 26.0, *) else { return }
-        while glassPanels.count < rects.count {
-            let g = NSGlassEffectView()
-            g.autoresizingMask = [.minYMargin]   // stays pinned to the top between updates, like the page's layout
-            glassHolder.addSubview(g)
-            glassPanels.append(g)
-        }
         let wf = webView.frame
-        var shown = 0
-        for (i, v) in glassPanels.enumerated() {
-            guard i < rects.count, let g = v as? NSGlassEffectView else { v.isHidden = true; continue }
-            let r = rects[i]
+        var placed: [(view: NSGlassEffectView, frame: NSRect, appears: Bool)] = []
+        var seen = Set<String>()
+        for (i, r) in rects.enumerated() {
             func n(_ k: String) -> CGFloat { CGFloat((r[k] as? NSNumber)?.doubleValue ?? 0) }
-            g.frame = NSRect(x: wf.minX + n("x"), y: wf.maxY - n("y") - n("h"), width: n("w"), height: n("h"))
+            let id = (r["id"] as? String) ?? "panel\(i)"
+            seen.insert(id)
+            var appears = false
+            let g: NSGlassEffectView
+            if let existing = glassPanels[id] as? NSGlassEffectView { g = existing } else {
+                g = NSGlassEffectView()
+                g.style = .clear                       // the clear variant: see-through, with strong lensing at the edges
+                g.autoresizingMask = [.minYMargin]     // stays pinned to the top between updates, like the page's layout
+                glassHolder.addSubview(g)
+                glassPanels[id] = g
+                appears = true
+            }
+            if g.isHidden || g.alphaValue < 0.01 { appears = true }
             g.cornerRadius = n("r")
-            g.isHidden = false
-            shown += 1
+            placed.append((g, NSRect(x: wf.minX + n("x"), y: wf.maxY - n("y") - n("h"), width: n("w"), height: n("h")), appears))
         }
-        send(["type": "glassApplied", "count": shown])
+        let leaving = glassPanels.filter { !seen.contains($0.key) && !$0.value.isHidden }.map { $0.value }
+        if animate && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            for p in placed where p.appears { p.view.frame = p.frame; p.view.alphaValue = 0; p.view.isHidden = false }
+            NSAnimationContext.runAnimationGroup({ ctx in
+                ctx.duration = 0.48
+                ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 1.0, 0.3, 1.0)   // a soft, springy settle
+                ctx.allowsImplicitAnimation = true
+                for p in placed {
+                    if !p.appears { p.view.animator().frame = p.frame }
+                    p.view.animator().alphaValue = 1
+                }
+                for v in leaving { v.animator().alphaValue = 0 }
+            }, completionHandler: {
+                for v in leaving where v.alphaValue < 0.01 { v.isHidden = true }
+            })
+        } else {
+            for p in placed { p.view.frame = p.frame; p.view.alphaValue = 1; p.view.isHidden = false }
+            for v in leaving { v.isHidden = true }
+        }
+        send(["type": "glassApplied", "count": placed.count])
     }
 
     // MARK: JS bridge
@@ -313,7 +337,7 @@ final class DocWindowController: NSWindowController, NSWindowDelegate, WKScriptM
             send(initMsg)
             if index == 0 { runTestHookIfRequested() }
         case "glass":
-            setGlassPanels((m["rects"] as? [[String: Any]]) ?? [])
+            setGlassPanels((m["rects"] as? [[String: Any]]) ?? [], animate: (m["animate"] as? Bool) ?? false)
         case "look":
             applyLook(glass: (m["look"] as? String) == "glass", dark: (m["dark"] as? Bool) ?? false)
         case "lang":
