@@ -35,8 +35,9 @@ python3 -m http.server 8765 --directory app
 | **الصفحات** | صفحات حقيقية بتخطيط الطباعة (A4، Letter، …) · هوامش واتجاه عمودي/أفقي · انتقال الأسطر بين الصفحات تلقائياً · فواصل صفحات · تقسيم الجداول بين الصفحات · رأس وتذييل وأرقام صفحات «الصفحة X من Y» · مسطرة · تكبير/تصغير · تخطيط ويب · وضع التركيز |
 | **التنسيق** | الخط والحجم واللون والتمييز · غامق/مائل/تسطير/يتوسطه خط/مرتفع/منخفض · تغيير حالة الأحرف · نسخ التنسيق · مسح التنسيق · المحاذاة · التباعد · المسافة البادئة · التظليل والحدود · قوائم نقطية ومرقمة متعددة المستويات |
 | **الأنماط** | عادي، بلا تباعد، العنوان، عنوان فرعي، عنوان 1–4، اقتباس، اقتباس مكثف |
-| **الإدراج** | جداول (منتقي الشبكة)، صور (سحب وإفلات/لصق، مع مقابض لتغيير الحجم)، ارتباطات، رموز، تاريخ ووقت، خط أفقي، صفحة فارغة |
-| **الأشكال** | إدراج ← الأشكال: أكثر من 140 شكلاً بتصنيفات Word (خطوط وموصلات وأسهم، مستطيلات، أشكال أساسية، أسهم كتلية، أشكال المعادلات، مخطط انسيابي، نجوم وشعارات، وسائل شرح) ومربع نص · ارسم بالسحب (مع Shift لشكل متناسق) أو بنقرة واحدة · تحريك وتغيير الحجم وتدوير ومقابض صفراء لتعديل الشكل · كتابة نص داخل أي شكل · تبويب «تنسيق الشكل»: أنماط سريعة، تعبئة، مخطط، وزن، خطوط متقطعة، أسهم، ظل، محاذاة النص · التفاف النص (أمام النص، خلف النص، على السطر مع النص) · إحضار للأمام/إرسال للخلف، محاذاة، قلب وتدوير، الارتفاع والعرض · يُحفظ في ملفات Word ويُقرأ منها |
+| **الإدراج** | جداول (منتقي الشبكة)، صور (من الملف أو بالسحب والإفلات أو اللصق)، ارتباطات، رموز، تاريخ ووقت، خط أفقي، صفحة فارغة |
+| **الصور** | تبويب «تنسيق الصورة» مثل Word: تصحيحات (السطوع والتباين)، اللون (التشبع وإعادة التلوين: تدرّج رمادي، بني داكن، باهت، أبيض وأسود)، الشفافية، تغيير الصورة، إعادة تعيين الصورة · أنماط الصور (12 نمطاً: إطارات، ظلال، زوايا مستديرة، بيضاوي، انعكاس، حواف ناعمة) وحد الصورة وتأثيراتها · اقتصاص بسحب المقابض السوداء · **التفاف النص** كما في Word: على السطر مع النص، مربع، ضيق، خلال، أعلى وأسفل، خلف النص، أمام النص — من زر «خيارات التخطيط» بجانب الصورة أو من الشريط أو القائمة المختصرة أو قائمة «تنسيق» في شريط قوائم الماك؛ يلتف النص على الجانب الأعرض وتتحرك الصورة مع فقرتها · الموضع (على السطر أو 9 مواضع في الصفحة) · إحضار للأمام/إرسال للخلف، محاذاة، تدوير وقلب، الارتفاع والعرض مع الحفاظ على النسبة · نص بديل · كل ذلك يُحفظ في ملفات Word ويُقرأ منها |
+| **الأشكال** | إدراج ← الأشكال: أكثر من 140 شكلاً بتصنيفات Word (خطوط وموصلات وأسهم، مستطيلات، أشكال أساسية، أسهم كتلية، أشكال المعادلات، مخطط انسيابي، نجوم وشعارات، وسائل شرح) ومربع نص · ارسم بالسحب (مع Shift لشكل متناسق) أو بنقرة واحدة · تحريك وتغيير الحجم وتدوير ومقابض صفراء لتعديل الشكل · كتابة نص داخل أي شكل · تبويب «تنسيق الشكل»: أنماط سريعة، تعبئة، مخطط، وزن، خطوط متقطعة، أسهم، ظل، محاذاة النص · التفاف النص بخياراته السبعة كما في الصور · إحضار للأمام/إرسال للخلف، محاذاة، قلب وتدوير، الارتفاع والعرض · يُحفظ في ملفات Word ويُقرأ منها |
 | **المراجعة** | تعقب التغييرات (⇧⌘E): الإضافات تظهر بخط تحتها والمحذوفات يتوسطها خط، بلون لكل مؤلف مع اسمه وتاريخ التغيير، وأشرطة تغيير في الهامش · قبول/رفض (هذا التغيير، أو الكل، أو الانتقال إلى التالي) · التغيير السابق/التالي · طرق العرض: علامات بسيطة، كافة العلامات، بلا علامات، الأصلي · تعليقات (⌥⌘A) في عمود بجانب الصفحة مع الردود وحل سلسلة المحادثة وإعادة فتحها وحذفها · كل ذلك يُحفظ في ملفات Word ويُقرأ منها |
 | **الملفات** | حفظ/فتح ‎.docx · ‏‎.html · ‏‎.txt / ‎.md · تصدير PDF · طباعة مطابقة للشاشة · قوالب (رسالة رسمية، تقرير، سيرة ذاتية) · المستندات الأخيرة · حفظ تلقائي واسترداد |
 | **أخرى** | تراجع/إعادة · بحث واستبدال · جزء التنقل (العناوين) · عدد الكلمات · قراءة بصوت عالٍ · بحث عن الأوامر (⌥Q) · الوضع الداكن · واجهة إنجليزية |
@@ -59,8 +60,18 @@ The interface is Arabic by default; switch to English from **View › English** 
 **Shapes:** Insert › Shapes offers 140+ shapes in Word's categories (lines and connectors, rectangles, basic shapes, block arrows,
 equation shapes, flowchart, stars and banners, callouts) plus Text Box. Drag to draw (Shift keeps proportions) or click for a
 default size; move, resize, rotate and use the yellow handles; type text into any shape. The Shape Format tab has quick styles,
-fill, outline, weight, dashes, arrows, shadow, text alignment, wrapping (In Front of Text, Behind Text, In Line with Text),
+fill, outline, weight, dashes, arrows, shadow, text alignment, wrapping (the same seven options as pictures, below),
 order, align, rotate/flip and size. Shapes are saved to and read from Word files (as Word's own shape types).
+
+**Pictures:** insert from Insert › Pictures, or drag and drop / paste. As in Word, a selected picture gets the Picture Format
+tab: Corrections (brightness/contrast), Color (saturation; recolor to grayscale, sepia, washout, black and white),
+Transparency, Change Picture, Reset Picture; Picture Styles (12 presets: frames, shadows, rounded, oval, reflected, soft
+edges), Picture Border and Picture Effects; Alt Text; Position (in line, or one of 9 spots on the page), Wrap Text, Bring
+Forward/Send Backward, Align, Rotate; Crop (drag the black handles, Esc or Enter to finish) and exact Height/Width (aspect
+ratio kept). Text wrapping works like Word's: In Line with Text, Square, Tight, Through, Top and Bottom, Behind Text,
+In Front of Text. Pick it from the Layout Options button beside the picture, the ribbon, the right-click menu, or
+Format › Wrap Text in the Mac menu bar. Text flows around the picture on its wider side and the picture moves with its
+paragraph. Cropping, corrections, styles, wrapping and position are saved to and read from Word files.
 
 **Review:** Track Changes (⇧⌘E) keeps insertions and deletions with author, date and a color per author; Accept/Reject
 (this change, all, or move to next), Previous/Next, and four views (Simple Markup, All Markup, No Markup, Original).
@@ -83,7 +94,8 @@ app/
   js/editor/              editor.js (editing surface) · format.js (formatting, styles, lists, fonts)
                           layout.js (pages, pagination, zoom, header/footer, ruler, print) · tables.js · images.js
                           track.js (Track Changes, accept/reject, current user) · comments.js (comments + side column)
-                          shape-defs.js (★ the shape library) · shapes.js (drawing, handles, shape text, Shape Format)
+                          shape-defs.js (★ the shape library) · shapes.js (drawing, handles, shape text, Shape Format,
+                          wrapping, stacking order) · pictures.js (Picture Format: crop, corrections, styles, position)
                           selection.js · sanitize.js (paste cleanup) · doc-styles.js (document CSS)
   js/io/                  zip.js · docx.js (Word import/export) · files.js (formats registry, open/save, autosave)
   js/ui/                  ribbon-spec.js (★ the ribbon definition) · ribbon.js · components.js (menus, dialogs…)
@@ -132,7 +144,8 @@ The Mac app can run a script and take a snapshot, then quit — handy for automa
 ```bash
 QALAM_TEST_JS=test.js QALAM_TEST_OUT=result.txt QALAM_TEST_PNG=shot.png ./Qalam.app/Contents/MacOS/Qalam
 ```
-`test.js` is the body of an async function, e.g. `return App.layout.pages;`.
+`test.js` is the body of an async function, e.g. `return App.layout.pages;`. A test run gets private in-memory storage
+and never restores windows or saves settings, so it can't touch your preferences or unsaved-document recovery.
 
 ---
 
@@ -142,13 +155,27 @@ paragraph mark (or table, page break) is flagged on the element with `data-tc="i
 Comment anchors are `<span class="cmt" data-cid="…">`; the comment text, replies and resolved state live in `App.doc.comments`.
 Export maps them to `<w:ins>`/`<w:del>`, `comments.xml` and `commentsExtended.xml` (replies, resolved).
 
+### How pictures and shapes are stored
+Both are `<span class="shape" data-shape="…" contenteditable="false">` at the start of their anchor paragraph (a picture holds
+`.pic-box > img`). The `data-*` attributes are the source of truth and the drawing is rebuilt from them when a file loads:
+`data-wrap` (inline · square · tight · through · topBottom · behind · front), `data-z` (stacking order: one order for
+everything above the text, another for Behind Text), `data-distl/r/t/b` (distance from text), and for pictures `data-crop`
+(left,top,right,bottom fractions), `data-bright` · `data-contrast` · `data-sat` · `data-recolor` · `data-transp` and
+`data-pgeo` (rect · round · oval · diag). Text wrapping is done in `layout.js`: the text flow gets exclusion floats beside
+each wrapped object (`pg-ex` on the left, `pg-exr` on the right), recomputed until the layout is stable. Word export uses
+DrawingML (`wp:inline`/`wp:anchor` with `wrapSquare`/`wrapTight`/`wrapThrough`/`wrapTopAndBottom`/`wrapNone`).
+
 ### Version control
 The project is a git repository (branch `main`). `Qalam.app` is build output and is not committed — run `./build-mac.sh`.
 
 ## Not in this first version (ideas for next steps)
-Text flowing around shapes (Square/Tight wrapping) · grouping shapes · freeform drawing · gradient fills and 3-D effects ·
-Footnotes · columns · text wrapping around pictures · merged table cells · draggable ruler indents · table of contents ·
+Tight and Through wrap around the object's box (no Edit Wrap Points) · objects inside table cells don't push text aside, and
+pictures in headers/footers are in line only · Remove Background, Artistic Effects, Compress Pictures and Crop to Shape ·
+grouping shapes · freeform drawing · gradient fills and 3-D effects · LibreOffice draws an oval or rounded picture that is
+also cropped or recolored as a plain shape (Word shows it correctly) ·
+Footnotes · columns · merged table cells · draggable ruler indents · table of contents ·
 equations · Track Changes for formatting (bold, styles…) and table rows/columns (whole inserted tables are tracked) ·
 moves are tracked as a deletion plus an insertion · comments are not printed and cannot be added in headers/footers ·
 Word-level `.docx` fidelity for every feature (current export/import covers paragraph styles, character formatting, lists,
-tables, images, links, page breaks, header/footer with page numbers, page setup, tracked changes and comments).
+tables, pictures and shapes with their wrapping, links, page breaks, header/footer with page numbers, page setup, tracked
+changes and comments).

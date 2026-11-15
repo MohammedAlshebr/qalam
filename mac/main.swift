@@ -33,6 +33,10 @@ let STRINGS: [String: [String: String]] = [
         "shapes": "الأشكال", "textBox": "مربع نص", "shLine": "خط", "shArrow": "سهم: خط", "shRect": "مستطيل", "shRoundRect": "مستطيل: زوايا مستديرة",
         "shOval": "شكل بيضاوي", "shTriangle": "مثلث", "shRightArrow": "سهم: لليمين", "shStar": "نجمة: 5 نقاط", "shCallout": "وسيلة شرح",
         "shMore": "مزيد من الأشكال…",
+        "wrapText": "التفاف النص", "wrapInline": "على السطر مع النص", "wrapSquare": "مربع", "wrapTight": "ضيق", "wrapThrough": "خلال",
+        "wrapTopBottom": "أعلى وأسفل", "wrapBehind": "خلف النص", "wrapFront": "أمام النص", "arrange": "ترتيب",
+        "bringFront": "إحضار إلى المقدمة", "bringForward": "إحضار للأمام", "sendBackward": "إرسال للخلف", "sendBack": "إرسال إلى الخلفية",
+        "crop": "اقتصاص الصورة",
     ],
     "en": [
         "about": "About Qalam", "settings": "Settings…", "services": "Services", "hide": "Hide Qalam", "hideOthers": "Hide Others",
@@ -56,10 +60,17 @@ let STRINGS: [String: [String: String]] = [
         "shapes": "Shapes", "textBox": "Text Box", "shLine": "Line", "shArrow": "Line Arrow", "shRect": "Rectangle", "shRoundRect": "Rounded Rectangle",
         "shOval": "Oval", "shTriangle": "Triangle", "shRightArrow": "Arrow: Right", "shStar": "Star: 5 Points", "shCallout": "Speech Bubble",
         "shMore": "More Shapes…",
+        "wrapText": "Wrap Text", "wrapInline": "In Line with Text", "wrapSquare": "Square", "wrapTight": "Tight", "wrapThrough": "Through",
+        "wrapTopBottom": "Top and Bottom", "wrapBehind": "Behind Text", "wrapFront": "In Front of Text", "arrange": "Arrange",
+        "bringFront": "Bring to Front", "bringForward": "Bring Forward", "sendBackward": "Send Backward", "sendBack": "Send to Back",
+        "crop": "Crop Picture",
     ],
 ]
 
 var uiLang: String = UserDefaults.standard.string(forKey: "uiLang") ?? "ar"
+/// Developer test runs (QALAM_TEST_JS, see runTestHookIfRequested) leave no trace: private in-memory web storage, no saved settings.
+let isTestRun = ProcessInfo.processInfo.environment["QALAM_TEST_JS"] != nil
+func saveLang(_ l: String) { uiLang = l; if !isTestRun { UserDefaults.standard.set(l, forKey: "uiLang") } }
 func T(_ key: String) -> String { STRINGS[uiLang]?[key] ?? STRINGS["en"]?[key] ?? key }
 
 let accentBlue = NSColor(srgbRed: 0x2B / 255.0, green: 0x57 / 255.0, blue: 0x9A / 255.0, alpha: 1)
@@ -131,6 +142,7 @@ final class DocWindowController: NSWindowController, NSWindowDelegate, WKScriptM
         win.isReleasedWhenClosed = false
 
         let cfg = WKWebViewConfiguration()
+        if isTestRun { cfg.websiteDataStore = .nonPersistent() }   // never touch the user's settings or recovery data
         let resources = Bundle.main.resourceURL!.appendingPathComponent("app")
         cfg.setURLSchemeHandler(AppSchemeHandler(root: resources), forURLScheme: "qalam")
         cfg.userContentController.add(WeakHandler(self), name: "qalam")
@@ -145,7 +157,7 @@ final class DocWindowController: NSWindowController, NSWindowDelegate, WKScriptM
         if #available(macOS 13.3, *) { webView.isInspectable = true }
         win.contentView = webView
 
-        if index == 0 {
+        if index == 0 && !isTestRun {
             win.setFrameAutosaveName("QalamDocumentWindow")
             if !win.setFrameUsingName("QalamDocumentWindow") { win.center() }
         }
@@ -185,14 +197,14 @@ final class DocWindowController: NSWindowController, NSWindowDelegate, WKScriptM
         let id = m["id"]
         switch cmd {
         case "ready":
-            if let l = m["lang"] as? String, l != uiLang { uiLang = l; UserDefaults.standard.set(l, forKey: "uiLang"); app?.buildMenu() }
+            if let l = m["lang"] as? String, l != uiLang { saveLang(l); app?.buildMenu() }
             var initMsg: [String: Any] = ["type": "init", "windowIndex": index, "userName": NSFullUserName()]
             if let f = initialFile { initMsg["file"] = f }
             if let t = template { initMsg["template"] = t }
             send(initMsg)
             if index == 0 { runTestHookIfRequested() }
         case "lang":
-            if let l = m["lang"] as? String { uiLang = l; UserDefaults.standard.set(l, forKey: "uiLang"); app?.buildMenu() }
+            if let l = m["lang"] as? String { saveLang(l); app?.buildMenu() }
         case "title":
             let title = (m["title"] as? String) ?? ""
             dirty = (m["dirty"] as? Bool) ?? false
@@ -551,6 +563,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         main.addItem(appItem)
 
         recentMenu.delegate = self
+        // the Open Recent menu is reused when the menu bar is rebuilt (language switch): detach it from the old menu bar first,
+        // or AppKit throws "Menu to be set as submenu is already a submenu of some menu"
+        recentMenu.supermenu?.items.first(where: { $0.submenu === recentMenu })?.submenu = nil
         let recentItem = NSMenuItem(title: T("openRecent"), action: nil, keyEquivalent: "")
         recentItem.submenu = recentMenu
         main.addItem(submenu("file", [
@@ -602,7 +617,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             js("font", "fontDialog", "d"), js("paragraph", "paragraphDialog"), .separator(),
             js("bold", "bold", "b"), js("italic", "italic", "i"), js("underline", "underline", "u"), .separator(),
             js("alignRight", "alignRight", "r"), js("center", "alignCenter", "e"), js("alignLeft", "alignLeft", "l"), js("justify", "justify", "j"), .separator(),
-            js("rtl", "rtl"), js("ltr", "ltr"),
+            js("rtl", "rtl"), js("ltr", "ltr"), .separator(),
+            // pictures, shapes and text boxes (does nothing unless one is selected), like Word's Format › Wrap Text / Arrange
+            submenu("wrapText", [
+                js("wrapInline", "shapeWrap", arg: "inline"), .separator(),
+                js("wrapSquare", "shapeWrap", arg: "square"), js("wrapTight", "shapeWrap", arg: "tight"), js("wrapThrough", "shapeWrap", arg: "through"),
+                js("wrapTopBottom", "shapeWrap", arg: "topBottom"), js("wrapBehind", "shapeWrap", arg: "behind"), js("wrapFront", "shapeWrap", arg: "front"),
+            ]),
+            submenu("arrange", [
+                js("bringFront", "bringFront"), js("bringForward", "bringForward"), js("sendBackward", "sendBackward"), js("sendBack", "sendBack"),
+            ]),
+            js("crop", "picCrop"),
         ]))
         main.addItem(submenu("review", [
             js("trackChanges", "trackChanges", "e", [.command, .shift]), .separator(),
@@ -635,6 +660,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 }
 
+if isTestRun { UserDefaults.standard.register(defaults: ["ApplePersistenceIgnoreState": true]) }   // test runs: no window restoration, no "reopen windows?" prompt
 let application = NSApplication.shared
 let delegate = AppDelegate()
 application.delegate = delegate
