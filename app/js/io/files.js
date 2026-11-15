@@ -119,7 +119,9 @@ ${doc.html}
       return { html: html || '<p><br></p>', header: '', footer: '', settings, title: '' };
     },
     async save() {
-      const text = (E().el.querySelector('ins, del') ? App.review.finalText(E().el) : E().el.innerText).replace(/\n{3,}/g, '\n\n');
+      const c = E().el.cloneNode(true);
+      c.querySelectorAll('.shape').forEach((s) => s.remove()); // shapes have no place in plain text
+      const text = App.review.finalText(c).replace(/\n{3,}/g, '\n\n');
       return new Blob(['﻿' + text], { type: 'text/plain;charset=utf-8' });
     },
   });
@@ -165,6 +167,7 @@ ${doc.html}
       App.doc.title = meta.title || (meta.fileName ? meta.fileName.replace(/\.[^.]+$/, '') : t('app.untitled', { n: App.doc.untitledN }));
       E().setHTML(data.html);
       App.layout.applySettings();
+      if (App.shapes) { App.shapes.exitText(true); App.shapes.deselect(); App.shapes.fixImported(); }
       App.history.reset();
       E().el.focus({ preventScroll: true });
       App.sel.caretStart(E().el.firstElementChild || E().el);

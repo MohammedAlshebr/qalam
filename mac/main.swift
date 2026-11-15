@@ -30,6 +30,9 @@ let STRINGS: [String: [String: String]] = [
         "showComments": "إظهار التعليقات أو إخفاؤها", "trackChanges": "تعقب التغييرات", "acceptAll": "قبول كافة التغييرات",
         "rejectAll": "رفض كافة التغييرات", "nextChange": "التغيير التالي", "prevChange": "التغيير السابق",
         "acceptChange": "قبول والانتقال إلى التالي", "rejectChange": "رفض والانتقال إلى التالي", "userName": "تغيير اسم المستخدم…",
+        "shapes": "الأشكال", "textBox": "مربع نص", "shLine": "خط", "shArrow": "سهم: خط", "shRect": "مستطيل", "shRoundRect": "مستطيل: زوايا مستديرة",
+        "shOval": "شكل بيضاوي", "shTriangle": "مثلث", "shRightArrow": "سهم: لليمين", "shStar": "نجمة: 5 نقاط", "shCallout": "وسيلة شرح",
+        "shMore": "مزيد من الأشكال…",
     ],
     "en": [
         "about": "About Qalam", "settings": "Settings…", "services": "Services", "hide": "Hide Qalam", "hideOthers": "Hide Others",
@@ -50,6 +53,9 @@ let STRINGS: [String: [String: String]] = [
         "showComments": "Show or Hide Comments", "trackChanges": "Track Changes", "acceptAll": "Accept All Changes",
         "rejectAll": "Reject All Changes", "nextChange": "Next Change", "prevChange": "Previous Change",
         "acceptChange": "Accept and Move to Next", "rejectChange": "Reject and Move to Next", "userName": "Change User Name…",
+        "shapes": "Shapes", "textBox": "Text Box", "shLine": "Line", "shArrow": "Line Arrow", "shRect": "Rectangle", "shRoundRect": "Rounded Rectangle",
+        "shOval": "Oval", "shTriangle": "Triangle", "shRightArrow": "Arrow: Right", "shStar": "Star: 5 Points", "shCallout": "Speech Bubble",
+        "shMore": "More Shapes…",
     ],
 ]
 
@@ -578,7 +584,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             ]),
         ]))
         main.addItem(submenu("insert", [
-            js("table", "insertTable"), js("picture", "picture"), js("link", "link", "k"),
+            js("table", "insertTable"), js("picture", "picture"),
+            submenu("shapes", [
+                js("shLine", "shapes", arg: "line"), js("shArrow", "shapes", arg: "lineArrow"), .separator(),
+                js("shRect", "shapes", arg: "rect"), js("shRoundRect", "shapes", arg: "roundRect"), js("shOval", "shapes", arg: "ellipse"),
+                js("shTriangle", "shapes", arg: "triangle"), js("shRightArrow", "shapes", arg: "rightArrow"), js("shStar", "shapes", arg: "star5"),
+                js("shCallout", "shapes", arg: "wedgeRoundRectCallout"), .separator(), js("shMore", "showShapes"),
+            ]),
+            js("textBox", "textBox"),
+            js("link", "link", "k"),
             js("pageBreak", "pageBreak", "\r"), .separator(),
             js("symbol", "symbol"), js("date", "dateTime"), .separator(),
             js("header", "editHeader"), js("footer", "editFooter"), js("pageNumber", "pageNumber", arg: "bottom-center"), .separator(),

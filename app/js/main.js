@@ -12,6 +12,7 @@
     App.editor.init();
     App.track.init();
     App.comments.init();
+    App.shapes.init();
     App.layout.applySettings();
     App.images.init();
     App.ui.initTooltips();

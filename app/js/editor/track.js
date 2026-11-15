@@ -228,7 +228,7 @@
     busy: 0,
 
     /** Track the edit being made now? (not in header/footer) */
-    active() { return !!App.doc.track && !E().hfActive && !T.busy; },
+    active() { return !!App.doc.track && !E().hfActive && !E().shapeText && !T.busy; },
     isIns: (n) => !!n && n.nodeType === 1 && n.tagName === 'INS',
     isDel: (n) => !!n && n.nodeType === 1 && n.tagName === 'DEL',
     isObj: (n) => !!n && n.nodeType === 1 && n.matches(OBJ_SEL),

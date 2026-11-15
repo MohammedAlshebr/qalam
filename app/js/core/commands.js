@@ -18,6 +18,7 @@
   'use strict';
   const cmds = {};
   const keymap = {}; // normalized combo -> [{id, arg}]
+  const guards = []; // (id, state) => false blocks a command in the current situation
 
   const KEY_ALIASES = {
     '=': 'Equal', '+': 'Equal', '-': 'Minus', '[': 'BracketLeft', ']': 'BracketRight', ',': 'Comma',
@@ -80,10 +81,15 @@
     registerAll(map) { Object.keys(map).forEach((id) => Commands.register(id, map[id])); },
     get: (id) => cmds[id],
     all: () => Object.values(cmds),
+    /** Register a rule that can block commands, e.g. paragraph commands while editing text in a shape. */
+    guard(fn) { guards.push(fn); },
+    blocked: (id, s) => guards.some((g) => !g(id, s || App.state || {})),
+    /** Is the command available now? (its own enabled() and the guards) */
+    available(id, s) { const c = cmds[id]; s = s || App.state || {}; return !!c && (!c.enabled || !!c.enabled(s)) && !Commands.blocked(id, s); },
     exec(id, arg) {
       const c = cmds[id];
       if (!c) { console.warn('Unknown command', id); return; }
-      if (c.enabled && !c.enabled(App.state || {})) return;
+      if (!Commands.available(id)) return;
       try { return c.run(arg); } catch (e) { console.error('Command failed:', id, e); }
     },
     bindKey(combo, id, arg) {
@@ -98,7 +104,7 @@
       for (const { id, arg } of list) {
         const c = cmds[id];
         if (!c) continue;
-        if (c.enabled && !c.enabled(App.state || {})) continue;
+        if (!Commands.available(id)) continue;
         e.preventDefault();
         e.stopPropagation();
         Commands.exec(id, arg);

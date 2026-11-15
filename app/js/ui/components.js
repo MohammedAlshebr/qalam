@@ -71,7 +71,7 @@
       const s = App.state || {};
       return Object.assign({
         label: t(c.label || cmdId), icon: c.icon, shortcut: c.shortcut ? [].concat(c.shortcut)[0] : null,
-        checked: c.active ? !!c.active(s) : undefined, disabled: c.enabled ? !c.enabled(s) : false,
+        checked: c.active ? !!c.active(s) : undefined, disabled: c.id ? !App.commands.available(cmdId, s) : false,
         action: () => App.commands.exec(cmdId, arg),
       }, extra || {});
     },
@@ -293,8 +293,18 @@
       const s = App.state || {};
       const it = UI.item;
       const items = [it('cut'), it('copy'), it('paste'), { type: 'sep' }];
-      // review: the tracked change / comment under the mouse
       const root = App.editor.el;
+      // a shape under the mouse: its own menu
+      const shp = target && target.closest && target.closest('.shape');
+      if (shp && root.contains(shp) && App.shapes.editing !== shp) {
+        App.shapes.select(shp);
+        items.push(it('shapeText'), it('changeShape', null, { submenu: () => [{ type: 'custom', el: App.shapes.gallery((id) => App.commands.exec('changeShape', id)) }] }), { type: 'sep' },
+          it('bringFront'), it('sendBack'), { label: t('cmd.shapeWrap'), icon: 'wrapText', submenu: () => ['inline', 'front', 'behind'].map((k) => ({ label: t('wrap.' + k), checked: App.shapes.wrap(shp) === k, action: () => App.commands.exec('shapeWrap', k) })) },
+          { type: 'sep' }, it('deleteShape'));
+        UI.menu(items, { x, y });
+        return;
+      }
+      // review: the tracked change / comment under the mouse
       const chg = target && target.closest && root.contains(target) ? target.closest('ins, del, [data-tc]') : null;
       if (chg && root.contains(chg)) {
         const pick = () => { const r = document.createRange(); if (chg.tagName === 'INS' || chg.tagName === 'DEL') r.selectNodeContents(chg); else { r.selectNodeContents(chg); r.collapse(false); } App.sel.select(r); };

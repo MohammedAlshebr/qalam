@@ -4,8 +4,9 @@
   'use strict';
   const U = App.util, t = App.t, el = U.el;
   const prevent = (e) => e.preventDefault();
-  const NO_SEARCH = new Set(['fontName', 'fontSize', 'style', 'zoomTo', 'insertSymbol', 'setPageSettings', 'margins', 'orientation', 'pageSize', 'indentStart', 'indentEnd', 'spaceBeforeValue', 'spaceAfterValue', 'header', 'footer', 'tableDelete', 'select', 'breaks', 'zoom']);
-  const COLOR_PREF = { fontColor: ['lastColor', '#C00000'], highlight: ['lastHighlight', '#FFFF00'], shading: ['lastShading', '#D9E2F3'], cellShading: ['lastCellShading', '#D9E2F3'] };
+  const NO_SEARCH = new Set(['fontName', 'fontSize', 'style', 'zoomTo', 'insertSymbol', 'setPageSettings', 'margins', 'orientation', 'pageSize', 'indentStart', 'indentEnd', 'spaceBeforeValue', 'spaceAfterValue', 'header', 'footer', 'tableDelete', 'select', 'breaks', 'zoom',
+    'markupMode', 'showShapes', 'changeShape', 'shapeStyle', 'shapeOutlineOpts', 'shapeEffects', 'shapeRotate', 'shapeWeight', 'shapeDash', 'shapeArrows', 'shapeVAlign', 'shapeWrap', 'shapeAlign', 'shapeHeight', 'shapeWidth']);
+  const COLOR_PREF = { fontColor: ['lastColor', '#C00000'], highlight: ['lastHighlight', '#FFFF00'], shading: ['lastShading', '#D9E2F3'], cellShading: ['lastCellShading', '#D9E2F3'], shapeFill: ['lastShapeFill', '#4472C4'], shapeOutline: ['lastShapeOutline', '#2F528F'] };
 
   const R = (App.ribbon = {
     active: 'home',
@@ -207,8 +208,8 @@
       setBar();
       App.on('pref:' + prefKey, setBar);
       const label = t(cmd.label);
-      const main = el('button', { class: 'rbtn color-btn' + (big ? ' big' : ''), 'data-cmd': c.cmd, 'aria-label': label, onmousedown: prevent },
-        el('span', { class: 'rbtn-icon' }, el('span', { html: App.icon(cmd.icon) }), bar), big ? el('span', { class: 'rbtn-label', text: label }) : null);
+      const main = el('button', { class: 'rbtn color-btn' + (big ? ' big' : '') + (c.label ? ' labeled' : ''), 'data-cmd': c.cmd, 'aria-label': label, onmousedown: prevent },
+        el('span', { class: 'rbtn-icon' }, el('span', { html: App.icon(cmd.icon) }), bar), big || c.label ? el('span', { class: 'rbtn-label', text: label }) : null);
       this.tipify(main, cmd, c);
       main.addEventListener('click', () => App.commands.exec(c.cmd, App.prefs.get(prefKey, def)));
       const wrap = el('div', { class: 'rsplit' + (big ? ' big' : '') });
@@ -303,8 +304,8 @@
       const s = App.state || {};
       for (const { node, c, cmd } of this.controls) {
         if (!cmd) continue;
-        if (cmd.enabled) {
-          const en = !!cmd.enabled(s);
+        {
+          const en = App.commands.available(cmd.id, s);
           node.classList.toggle('disabled', !en);
           if ('disabled' in node && c.type !== 'gallery') node.disabled = !en;
         }

@@ -88,6 +88,7 @@
 
     restore(s) {
       if (App.editor.hfActive) App.layout.exitHF(true);
+      if (App.shapes) { App.shapes.exitText(true); App.shapes.deselect(); }
       App.doc.settings = JSON.parse(s.settings);
       App.doc.header = s.header;
       App.doc.footer = s.footer;

@@ -383,6 +383,7 @@
 
     /* ---- paragraph formatting ---- */
     align(a) {
+      if (App.shapes && App.shapes.current() && App.shapes.alignText(a === 'justify' ? 'justify' : a)) return; // text inside a shape
       eachBlock((b) => {
         b.style.removeProperty('text-align');
         const cs = getComputedStyle(b);
@@ -391,6 +392,7 @@
       });
     },
     setDir(d) {
+      if (App.shapes && App.shapes.current() && App.shapes.setTextDir(d)) return;
       E().change(() => {
         const targets = new Set();
         Sel.blocks().forEach((b) => targets.add(b.tagName === 'LI' ? b.parentElement : b));

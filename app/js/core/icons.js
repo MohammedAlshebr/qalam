@@ -130,6 +130,20 @@
     more: '<circle class="f" cx="4.5" cy="10" r="1.4"/><circle class="f" cx="10" cy="10" r="1.4"/><circle class="f" cx="15.5" cy="10" r="1.4"/>',
     send: '<path d="M3 9.6L17 3.5l-4.2 13.2-3.1-5.4z"/><path d="M9.7 11.3L17 3.5"/>',
     reopen: '<path d="M4 10a6 6 0 1 0 2-4.5"/><path d="M4 3.5V6h2.5"/>',
+    // shapes
+    shapes: '<rect x="2.5" y="9.5" width="7.5" height="7.5"/><circle class="a" cx="12.8" cy="6.6" r="4"/><path d="M14 11.2l3.6 6.1h-7.2z"/>',
+    textBox: '<rect x="2.5" y="3" width="15" height="14" rx="0.5"/>' + T(10, 14.3, 10, 'A', sans + ' font-weight="700" text-anchor="middle"'),
+    changeShape: '<rect x="2.5" y="2.5" width="9" height="9"/><circle cx="12.5" cy="12.5" r="4.5" opacity=".55"/><path class="a" d="M8 17.5l.4-2 5.4-5.4 1.6 1.6-5.4 5.4z"/>',
+    editText: T(8, 15, 13, 'A', sans + ' font-weight="600" text-anchor="middle"') + '<path class="a" d="M15.5 3.5v13M14 3.5h3M14 16.5h3"/>',
+    quickStyles: '<rect x="2.5" y="2.5" width="15" height="15" rx="2"/><path class="af" d="M2.5 11h15v4.5a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2z"/>',
+    lineWeight: '<path d="M3 4.5h14" stroke-width="1"/><path d="M3 9.5h14" stroke-width="2"/><path d="M3 15h14" stroke-width="3.4"/>',
+    effects: '<path class="af" opacity=".45" d="M6.5 6.5h11v11h-11z"/><rect class="w" x="2.5" y="2.5" width="11" height="11"/>',
+    valign: '<path d="M3 3.5h14M3 16.5h14"/><path class="a" d="M10 6.5v7M7.8 8.7L10 6.5l2.2 2.2M7.8 11.3L10 13.5l2.2-2.2"/>',
+    wrapText: '<rect class="af" x="7" y="7" width="6" height="6"/><path d="M2.5 3.8h15M2.5 7.5h2.8M2.5 10h2.8M2.5 12.5h2.8M14.7 7.5h2.8M14.7 10h2.8M14.7 12.5h2.8M2.5 16.2h15"/>',
+    bringForward: '<rect x="7.5" y="7.5" width="10" height="10"/><rect class="af" x="2.5" y="2.5" width="10" height="10"/>',
+    sendBackward: '<rect class="af" x="2.5" y="2.5" width="10" height="10"/><rect class="w" x="7.5" y="7.5" width="10" height="10"/>',
+    alignObj: '<path d="M3 2.5v15"/><rect class="af" x="5" y="4.5" width="11" height="4"/><rect x="5" y="11.5" width="7" height="4"/>',
+    rotate: '<path d="M15.6 10.5a5.6 5.6 0 1 1-1.8-4.4"/><path d="M14.6 2.8v3.6H11"/>',
   });
 
   /* Letter glyph icons. Arabic UI uses Arabic letters like Arabic MS Word: غ (bold), م (italic), ت (underline). */

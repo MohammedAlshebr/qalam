@@ -29,7 +29,9 @@
     _depth: 0,
     _pendingSize: null,
 
-    activeRoot() { return this.hfActive || this.el; },
+    shapeText: null, // the text box of a shape while its text is being edited
+
+    activeRoot() { return this.hfActive || this.shapeText || this.el; },
 
     init() {
       const el = (this.el = document.getElementById('editor'));
@@ -123,6 +125,7 @@
       const mod = App.isMac ? e.metaKey : e.ctrlKey;
       if (e.key === 'Shift' && e.ctrlKey && !e.altKey && !e.metaKey) { this._dirKey = e.code; return; }
       this._dirKey = null;
+      if (App.shapes && App.shapes.handleKey(e)) return;
       if (App.images && App.images.handleKey(e)) return;
       if (e.key === 'Tab' && !mod && !e.altKey) return this.onTab(e);
       if (e.key === 'Enter' && !e.shiftKey && !mod && !e.altKey) return this.onEnter(e);
@@ -215,6 +218,8 @@
       const images = Array.from(cd.files || []).filter((f) => /^image\//.test(f.type));
       const textOnly = this._pasteTextOnly;
       this._pasteTextOnly = false;
+      if (html && !textOnly && App.shapes && !this.shapeText && App.shapes.pasteHTML(html)) return; // copied shapes
+      if (App.shapes && App.shapes.selected) App.shapes.deselect(true); // paste next to a selected shape, never over it
       if (images.length && !html && App.images) { App.images.insertFiles(images); return; }
       this.change(() => {
         if (html && !textOnly) this.insertFragment(App.sanitize.html(html));
@@ -225,6 +230,15 @@
     onCopy(e, cut) {
       const r = Sel.get();
       if (!r || r.collapsed) return;
+      if (cut && App.shapes && App.shapes.selected) { // cut a selected shape: copy it, then really remove it
+        const sh = App.shapes.selected, c = sh.cloneNode(true);
+        c.classList.remove('sel');
+        e.preventDefault();
+        e.clipboardData.setData('text/html', '<meta charset="utf-8">' + c.outerHTML);
+        e.clipboardData.setData('text/plain', (App.shapes.textOf(sh) || { textContent: '' }).textContent);
+        App.shapes.remove(sh);
+        return;
+      }
       let frag = r.cloneContents();
       // keep inline formatting of the common ancestor chain (e.g. copying part of a bold word)
       let n = r.commonAncestorContainer;
@@ -321,7 +335,7 @@
     },
 
     formatState() {
-      const st = { hf: !!this.hfActive, image: App.images ? App.images.selected : null };
+      const st = { hf: !!this.hfActive, image: App.images ? App.images.selected : null, shape: App.shapes ? App.shapes.current() : null, shapeText: !!this.shapeText };
       const r = Sel.range();
       if (!r) return Object.assign({}, App.state || {}, st);
       let node = r.startContainer;
@@ -357,7 +371,7 @@
 
     /* ---------------- content helpers ---------------- */
     isEmptyBlock(b) {
-      return !b.textContent.replace(/[​\n]/g, '').length && !b.querySelector('img,hr,table,.page-break');
+      return !b.textContent.replace(/[​\n]/g, '').length && !b.querySelector('img,hr,table,.page-break,.shape');
     },
 
     /** Convert block content to inline nodes separated by <br> (used when pasting blocks into a cell/list item). */
@@ -439,7 +453,7 @@
       // a split can leave a paragraph holding only an empty text node: give it a line break so it keeps its height
       [block, last, after].forEach((b) => {
         if (!b.isConnected || !/^(P|H[1-6]|LI|TD|TH|PRE|BLOCKQUOTE)$/.test(b.tagName)) return;
-        if (!b.textContent.length && !b.querySelector('img,br,table,hr,ul,ol,.page-break,.fld-page,.fld-pages')) { b.textContent = ''; b.appendChild(document.createElement('br')); }
+        if (!b.textContent.length && !b.querySelector('img,br,table,hr,ul,ol,.page-break,.fld-page,.fld-pages,.shape')) { b.textContent = ''; b.appendChild(document.createElement('br')); }
       });
       Sel.caret(caret.node, caret.offset);
       if (caret.node.lastChild && caret.offset === caret.node.childNodes.length && caret.node.lastChild.nodeName === 'BR') Sel.caret(caret.node, caret.offset - 1);
@@ -515,7 +529,7 @@
         b.after(c);
         c.after(after);
         if (b.getAttribute('dir') && !c.getAttribute('dir') && /^(UL|OL|TABLE)$/.test(c.tagName)) c.setAttribute('dir', b.getAttribute('dir'));
-        const empty = (x) => !x.textContent.replace(/[\u200B\s]/g, '').length && !x.querySelector('img,table,hr,ul,ol,.page-break');
+        const empty = (x) => !x.textContent.replace(/[\u200B\s]/g, '').length && !x.querySelector('img,table,hr,ul,ol,.page-break,.shape');
         if (empty(b)) b.remove();
         if (empty(after)) after.remove();
       }
@@ -549,6 +563,6 @@
       this.normalize();
     },
     text() { return this.el.innerText || ''; },
-    isBlank() { return !this.text().trim() && !this.el.querySelector('img,table,hr'); },
+    isBlank() { return !this.text().trim() && !this.el.querySelector('img,table,hr,.shape'); },
   });
 })();

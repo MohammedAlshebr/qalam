@@ -193,6 +193,8 @@
       c.querySelectorAll('.q-mark').forEach((n) => n.remove());
       c.querySelectorAll('.q-selected').forEach((n) => { n.classList.remove('q-selected'); if (!n.className) n.removeAttribute('class'); });
       c.querySelectorAll('.cmt-on').forEach((n) => n.classList.remove('cmt-on'));
+      c.querySelectorAll('.shape.sel, .shape.editing').forEach((n) => n.classList.remove('sel', 'editing'));
+      c.querySelectorAll('.shape-text[contenteditable]').forEach((n) => n.removeAttribute('contenteditable'));
       c.querySelectorAll('ins[title], del[title], a[title]').forEach((n) => n.removeAttribute('title')); // hover tooltips
     },
     clearArtifacts() { this.stripArtifacts(editor); },
@@ -447,7 +449,7 @@
 
     /* ---------------- mouse ---------------- */
     onDblClick(e) {
-      if (this.view !== 'print') return;
+      if (this.view !== 'print' || (e.target.closest && e.target.closest('.shape, .shape-ui'))) return;
       const ed = App.editor;
       if (ed.hfActive) { if (!e.target.closest('.hf')) this.exitHF(); return; }
       const p = this.toDoc(e.clientX, e.clientY), g = this.g;
@@ -543,6 +545,7 @@
       const g = this.g, n = this.pages;
       const [wPt, hPt] = this.paperPt();
       const root = U.el('div', { id: 'print-root' });
+      const shapes = App.shapes ? App.shapes.floating() : []; // printed unclipped, above/below the text of their page
       const kids = Array.from(editor.children);
       const metrics = kids.map((k) => ({ top: k.offsetTop, h: k.offsetHeight, mt: parseFloat(getComputedStyle(k).marginTop) || 0 }));
       for (let i = 0; i < n; i++) {
@@ -550,6 +553,18 @@
         const sheet = sheets.children[i].cloneNode(true);
         sheet.style.top = '0';
         page.appendChild(sheet);
+        const layer = (behind) => {
+          const lay = U.el('div', { class: 'print-shapes doc' });
+          shapes.forEach((s) => {
+            if (s.behind !== behind || s.bottom < i * g.STEP || s.top > i * g.STEP + g.PH) return;
+            const c = s.el.cloneNode(true);
+            c.classList.remove('sel', 'editing');
+            Object.assign(c.style, { left: s.box.x + 'px', top: s.box.y - i * g.STEP + 'px' });
+            lay.appendChild(c);
+          });
+          return lay;
+        };
+        page.appendChild(layer(true));
         const clip = U.el('div', { class: 'print-clip', style: { left: g.ML + 'px', top: g.MT + 'px', width: g.CW + 'px', height: g.CH + 'px' } });
         const fl = U.el('div', { class: 'print-flow', style: { top: -i * g.STEP + 'px', width: g.CW + 'px' } });
         const fc = floats.cloneNode(true);
@@ -570,6 +585,7 @@
         fl.appendChild(ed);
         clip.appendChild(fl);
         page.appendChild(clip);
+        page.appendChild(layer(false));
         root.appendChild(page);
       }
       return root;

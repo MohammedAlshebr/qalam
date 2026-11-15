@@ -81,6 +81,11 @@
         dst.appendChild(pb);
         continue;
       }
+      if (tag === 'SPAN' && /(^|\s)shape(\s|$)/.test(n.getAttribute('class') || '') && n.getAttribute('data-shape') && App.shapes) {
+        const sh = App.shapes.rebuild(n); // Qalam shape: rebuilt from its (checked) settings, never trusted as markup
+        if (sh) dst.appendChild(sh);
+        continue;
+      }
       if (ctx.review && (tag === 'INS' || tag === 'DEL') && n.hasAttribute('data-a')) {
         const rv = document.createElement(tag.toLowerCase());
         rv.setAttribute('data-a', n.getAttribute('data-a').slice(0, 200));

@@ -45,6 +45,17 @@
 .doc .fld-page, .doc .fld-pages { white-space: nowrap; }
 .doc ins { text-decoration: underline; color: var(--tc, #c42b1c); }
 .doc del { text-decoration: line-through; color: var(--tc, #c42b1c); }
+/* shapes (Insert › Shapes): floating shapes are positioned relative to their paragraph */
+.doc :is(p,h1,h2,h3,h4,h5,h6,li,pre,blockquote):has(.shape) { position: relative; }
+.doc .shape { position: absolute; display: block; box-sizing: border-box; transform-origin: 50% 50%; line-height: normal; white-space: normal;
+  text-indent: 0; text-align: start; font-weight: 400; font-style: normal; text-decoration: none; letter-spacing: normal; }
+.doc .shape[data-wrap="inline"] { position: relative; display: inline-block; vertical-align: bottom; left: 0 !important; top: 0 !important; }
+.doc .shape > svg { position: absolute; left: 0; top: 0; overflow: visible; }
+.doc .shape > .shape-text { position: absolute; display: flex; flex-direction: column; justify-content: center; box-sizing: border-box;
+  padding: 4.8px 9.6px; overflow: hidden; white-space: pre-wrap; overflow-wrap: break-word; line-height: 1.2; outline: none; }
+.doc .shape[data-valign="top"] > .shape-text { justify-content: flex-start; }
+.doc .shape[data-valign="bottom"] > .shape-text { justify-content: flex-end; }
+.doc .shape.sh-shadow > svg { filter: drop-shadow(2px 3px 2.5px rgba(0,0,0,.35)); }
 `;
 
   /* Extra on-screen-only rules (formatting marks, field shading...). */
@@ -80,6 +91,10 @@
 .doc.no-cmts span.cmt { background: none; border-bottom: none; }
 ::highlight(qalam-cmt-draft) { background-color: rgba(255, 170, 0, .5); }
 @media print { .doc span.cmt { background: none !important; border-bottom: none !important; } }
+.doc .shape { cursor: move; user-select: none; -webkit-user-select: none; }
+.doc .shape.editing { cursor: text; }
+.doc .shape.editing > .shape-text { user-select: text; -webkit-user-select: text; cursor: text; }
+.doc .shape:not(.editing)::selection, .doc .shape:not(.editing) *::selection { background: transparent; }
 `;
 
   const style = document.createElement('style');
