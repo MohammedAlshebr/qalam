@@ -41,7 +41,7 @@ python3 -m http.server 8765 --directory app
 | **الأشكال** | إدراج ← الأشكال: أكثر من 140 شكلاً بتصنيفات Word (خطوط وموصلات وأسهم، مستطيلات، أشكال أساسية، أسهم كتلية، أشكال المعادلات، مخطط انسيابي، نجوم وشعارات، وسائل شرح) ومربع نص · ارسم بالسحب (مع Shift لشكل متناسق) أو بنقرة واحدة · تحريك وتغيير الحجم وتدوير ومقابض صفراء لتعديل الشكل · كتابة نص داخل أي شكل · تبويب «تنسيق الشكل»: أنماط سريعة، تعبئة، مخطط، وزن، خطوط متقطعة، أسهم، ظل، محاذاة النص · التفاف النص بخياراته السبعة كما في الصور · إحضار للأمام/إرسال للخلف، محاذاة، قلب وتدوير، الارتفاع والعرض · يُحفظ في ملفات Word ويُقرأ منها |
 | **المراجعة** | تعقب التغييرات (⇧⌘E): الإضافات تظهر بخط تحتها والمحذوفات يتوسطها خط، بلون لكل مؤلف مع اسمه وتاريخ التغيير، وأشرطة تغيير في الهامش · قبول/رفض (هذا التغيير، أو الكل، أو الانتقال إلى التالي) · التغيير السابق/التالي · طرق العرض: علامات بسيطة، كافة العلامات، بلا علامات، الأصلي · تعليقات (⌥⌘A) في عمود بجانب الصفحة مع الردود وحل سلسلة المحادثة وإعادة فتحها وحذفها · كل ذلك يُحفظ في ملفات Word ويُقرأ منها |
 | **الملفات** | حفظ/فتح ‎.docx · ‏‎.html · ‏‎.txt / ‎.md · تصدير PDF · طباعة مطابقة للشاشة · قوالب (رسالة رسمية، تقرير، سيرة ذاتية) · المستندات الأخيرة · حفظ تلقائي واسترداد |
-| **أخرى** | تراجع/إعادة · بحث واستبدال · جزء التنقل (العناوين) · عدد الكلمات · قراءة بصوت عالٍ · بحث عن الأوامر (⌥Q) · الوضع الداكن · واجهة إنجليزية |
+| **أخرى** | تراجع/إعادة · بحث واستبدال · جزء التنقل (العناوين) · عدد الكلمات · قراءة بصوت عالٍ · بحث عن الأوامر (⌥Q) · الوضع الداكن · مظهر «الزجاج السائل» الاختياري (عرض ← الزجاج السائل) بطبقات زجاجية شفافة مثل أحدث macOS، والمظهر الأصلي يبقى الافتراضي · واجهة إنجليزية |
 
 ### اختصارات مفيدة
 `⌘S` حفظ · `⌘O` فتح · `⌘P` طباعة · `⌘Z / ⇧⌘Z` تراجع/إعادة · `⌘B ⌘I ⌘U` غامق/مائل/تسطير · `⌘F` بحث · `⌘H` استبدال ·
@@ -75,6 +75,11 @@ In Front of Text. Pick it from the Layout Options button beside the picture, the
 Format › Wrap Text in the Mac menu bar. Text flows around the picture on its wider side and the picture moves with its
 paragraph. Cropping, corrections, styles, wrapping and position are saved to and read from Word files.
 
+**Liquid Glass:** an optional look after Apple's latest macOS design: tabs as capsules, every ribbon group a floating glass
+card, glass menus, dialogs and status bar, Apple's system font and blue, in light and dark. In the Mac app the window
+itself turns to real macOS glass, so your desktop shows through, frosted. Turn it on from **View › Liquid Glass** (also in
+the Mac menu bar) or **File › Options › Look**; the original look stays the default.
+
 **Review:** Track Changes (⇧⌘E) keeps insertions and deletions with author, date and a color per author; Accept/Reject
 (this change, all, or move to next), Previous/Next, and four views (Simple Markup, All Markup, No Markup, Original).
 Comments (⌥⌘A) appear in a column beside the page, with replies, resolve/reopen and delete. Both are saved to and read from
@@ -105,6 +110,7 @@ src/                      TypeScript sources (compiled to app/js/ — that folde
 app/
   index.html              page skeleton + script load order
   css/ui.css              interface styles (logical properties → mirrors for RTL automatically)
+  css/glass.css           the optional Liquid Glass look (everything under :root[data-look="glass"])
 mac/                      main.swift (native shell) · Info.plist · make_icon.swift
 tsconfig.json             TypeScript settings
 build-mac.sh              compiles the TypeScript and builds Qalam.app

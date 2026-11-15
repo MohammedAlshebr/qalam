@@ -206,7 +206,7 @@ namespace App {
       { id: 'views', label: 'grp.views', items: [{ cmd: 'printLayout', size: 'big' }, { cmd: 'webLayout', size: 'big' }, { cmd: 'focusMode', size: 'big' }] },
       { id: 'show', label: 'grp.show', items: [{ type: 'col', items: [{ type: 'check', cmd: 'ruler' }, { type: 'check', cmd: 'navPane' }, { type: 'check', cmd: 'showMarks' }] }] },
       { id: 'zoom', label: 'grp.zoom', items: [{ cmd: 'zoom', size: 'big', menu: zoomMenu }, { cmd: 'zoom100', size: 'big' }, { type: 'col', items: [{ cmd: 'onePage', label: true }, { cmd: 'pageWidth', label: true }] }] },
-      { id: 'appearance', label: 'grp.appearance', items: [{ cmd: 'darkMode', size: 'big' }, { cmd: 'uiLanguage', size: 'big' }] },
+      { id: 'appearance', label: 'grp.appearance', items: [{ cmd: 'darkMode', size: 'big' }, { cmd: 'liquidGlass', size: 'big' }, { cmd: 'uiLanguage', size: 'big' }] },
     ] },
 
     { id: 'help', label: 'tab.help', groups: [

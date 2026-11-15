@@ -23,7 +23,7 @@ let STRINGS: [String: [String: String]] = [
         "insert": "إدراج", "table": "جدول…", "picture": "صورة…", "link": "ارتباط…", "pageBreak": "فاصل صفحات", "symbol": "رمز…",
         "date": "التاريخ والوقت…", "header": "رأس الصفحة", "footer": "تذييل الصفحة", "pageNumber": "رقم الصفحة", "view": "عرض",
         "printLayout": "تخطيط الطباعة", "webLayout": "تخطيط ويب", "focus": "وضع التركيز", "zoomIn": "تكبير", "zoomOut": "تصغير",
-        "actualSize": "الحجم الفعلي", "ruler": "المسطرة", "navPane": "جزء التنقل", "darkMode": "الوضع الداكن",
+        "actualSize": "الحجم الفعلي", "ruler": "المسطرة", "navPane": "جزء التنقل", "darkMode": "الوضع الداكن", "liquidGlass": "الزجاج السائل",
         "language": "English Interface", "window": "نافذة", "minimize": "تصغير", "zoom": "تكبير النافذة",
         "front": "إحضار الكل إلى الأمام", "help": "تعليمات", "shortcuts": "اختصارات لوحة المفاتيح",
         "review": "مراجعة", "newComment": "تعليق جديد", "nextComment": "التعليق التالي", "prevComment": "التعليق السابق",
@@ -51,7 +51,7 @@ let STRINGS: [String: [String: String]] = [
         "picture": "Picture…", "link": "Link…", "pageBreak": "Page Break", "symbol": "Symbol…", "date": "Date & Time…", "header": "Header",
         "footer": "Footer", "pageNumber": "Page Number", "view": "View", "printLayout": "Print Layout", "webLayout": "Web Layout",
         "focus": "Focus Mode", "zoomIn": "Zoom In", "zoomOut": "Zoom Out", "actualSize": "Actual Size", "ruler": "Ruler",
-        "navPane": "Navigation Pane", "darkMode": "Dark Mode", "language": "الواجهة العربية", "window": "Window", "minimize": "Minimize",
+        "navPane": "Navigation Pane", "darkMode": "Dark Mode", "liquidGlass": "Liquid Glass", "language": "الواجهة العربية", "window": "Window", "minimize": "Minimize",
         "zoom": "Zoom", "front": "Bring All to Front", "help": "Help", "shortcuts": "Keyboard Shortcuts",
         "review": "Review", "newComment": "New Comment", "nextComment": "Next Comment", "prevComment": "Previous Comment",
         "showComments": "Show or Hide Comments", "trackChanges": "Track Changes", "acceptAll": "Accept All Changes",
@@ -151,6 +151,8 @@ final class DocWindowController: NSWindowController, NSWindowDelegate, WKScriptM
     var pristine = true
     var path: String?
     var allowClose = false
+    /// Liquid Glass look: the real macOS material (the desktop behind the window, frosted) under a transparent page.
+    let backdrop = NSVisualEffectView()
     var printCallbackId: Any?
 
     init(app: AppDelegate, index: Int, file: [String: Any]?, template: String?) {
@@ -175,15 +177,31 @@ final class DocWindowController: NSWindowController, NSWindowDelegate, WKScriptM
         cfg.setURLSchemeHandler(AppSchemeHandler(root: resources), forURLScheme: "qalam")
         cfg.userContentController.add(WeakHandler(self), name: "qalam")
         cfg.preferences.javaScriptCanOpenWindowsAutomatically = false
-        webView = WKWebView(frame: win.contentView!.bounds, configuration: cfg)
-        webView.autoresizingMask = [.width, .height]
+        let container = NSView(frame: win.contentView!.bounds)
+        backdrop.frame = container.bounds
+        backdrop.autoresizingMask = [.width, .height]
+        backdrop.material = .underWindowBackground
+        backdrop.blendingMode = .behindWindow
+        backdrop.state = .followsWindowActiveState
+        backdrop.isHidden = true
+        container.addSubview(backdrop)
+        webView = WKWebView(frame: container.bounds, configuration: cfg)
         webView.appearance = NSAppearance(named: .aqua)
         webView.navigationDelegate = self
         webView.uiDelegate = self
         webView.allowsMagnification = false
         webView.allowsBackForwardNavigationGestures = false
         if #available(macOS 13.3, *) { webView.isInspectable = true }
-        win.contentView = webView
+        container.addSubview(webView)
+        win.contentView = container
+        // the page always starts below the title bar (in the Liquid Glass look the backdrop also runs under it)
+        webView.translatesAutoresizingMaskIntoConstraints = false
+        var pins = [webView.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+                    webView.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+                    webView.bottomAnchor.constraint(equalTo: container.bottomAnchor)]
+        if let guide = win.contentLayoutGuide as? NSLayoutGuide { pins.append(webView.topAnchor.constraint(equalTo: guide.topAnchor)) }
+        else { pins.append(webView.topAnchor.constraint(equalTo: container.topAnchor)) }
+        NSLayoutConstraint.activate(pins)
 
         if index == 0 && !isTestRun {
             win.setFrameAutosaveName("QalamDocumentWindow")
@@ -192,6 +210,28 @@ final class DocWindowController: NSWindowController, NSWindowDelegate, WKScriptM
         webView.load(URLRequest(url: URL(string: "qalam://app/index.html")!))
     }
     required init?(coder: NSCoder) { fatalError() }
+
+    /// Original look: the blue window. Liquid Glass: a clear window whose page lets the frosted desktop show through.
+    func applyLook(glass: Bool, dark: Bool) {
+        guard let win = window else { return }
+        backdrop.isHidden = !glass
+        if glass {
+            win.styleMask.insert(.fullSizeContentView)
+            win.isOpaque = false
+            win.backgroundColor = .clear
+            win.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+        } else {
+            win.styleMask.remove(.fullSizeContentView)
+            win.isOpaque = true
+            win.backgroundColor = accentBlue
+            win.appearance = NSAppearance(named: .darkAqua) // white title text on the blue title bar
+        }
+        // WKWebView has no public switch for its background on macOS; "drawsBackground" is the long-standing key for it
+        if webView.responds(to: NSSelectorFromString("_setDrawsBackground:")) || webView.responds(to: NSSelectorFromString("setDrawsBackground:")) {
+            webView.setValue(!glass, forKey: "drawsBackground")
+        }
+        if #available(macOS 12.0, *) { webView.underPageBackgroundColor = glass ? .clear : nil }
+    }
 
     // MARK: JS bridge
     func send(_ obj: [String: Any]) {
@@ -231,6 +271,8 @@ final class DocWindowController: NSWindowController, NSWindowDelegate, WKScriptM
             if let t = template { initMsg["template"] = t }
             send(initMsg)
             if index == 0 { runTestHookIfRequested() }
+        case "look":
+            applyLook(glass: (m["look"] as? String) == "glass", dark: (m["dark"] as? Bool) ?? false)
         case "lang":
             if let l = m["lang"] as? String { saveLang(l); app?.buildMenu() }
         case "title":
@@ -669,7 +711,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         main.addItem(submenu("view", [
             js("printLayout", "printLayout"), js("webLayout", "webLayout"), js("focus", "focusMode"), .separator(),
             js("zoomIn", "zoomIn", "="), js("zoomOut", "zoomOut", "-"), js("actualSize", "zoom100", "0"), .separator(),
-            js("ruler", "ruler"), js("navPane", "navPane"), js("darkMode", "darkMode"), .separator(),
+            js("ruler", "ruler"), js("navPane", "navPane"), js("darkMode", "darkMode"), js("liquidGlass", "liquidGlass"), .separator(),
             js("language", "uiLanguage"),
         ]))
         let windowMenu = NSMenu(title: T("window"))

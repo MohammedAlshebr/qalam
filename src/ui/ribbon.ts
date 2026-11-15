@@ -16,6 +16,8 @@ namespace App {
     render() {
       const tabbar = document.getElementById('tabbar');
       const ribbon = document.getElementById('ribbon');
+      const search = document.getElementById('cmd-search');
+      if (search && tabbar.contains(search)) document.querySelector('#titlebar .tb-end').appendChild(search);   // keep it across re-renders
       tabbar.innerHTML = '';
       ribbon.innerHTML = '';
       this.controls = [];
@@ -37,6 +39,8 @@ namespace App {
         ribbon.appendChild(panel);
       });
       tabbar.appendChild(el('div', { class: 'tab-spacer' }));
+      // the Mac app has no title bar of its own: its command search sits at the end of the tab row (shown in the Liquid Glass look)
+      if (App.native.available && search) tabbar.appendChild(search);
       const col = el('button', { class: 'tab-collapse', html: App.icon('chevUp'), onmousedown: prevent, onclick: () => this.toggleCollapse() });
       tabbar.appendChild(col);
       if (!App.native.available) {

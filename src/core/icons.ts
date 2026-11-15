@@ -70,6 +70,7 @@ namespace App {
     onePage: '<rect x="2" y="2" width="16" height="16" rx="1.5" opacity=".4"/><rect x="6.5" y="4" width="7" height="12" rx=".8"/>',
     pageWidth: '<rect x="4" y="2.5" width="12" height="15" rx="1"/><path class="a" d="M2 10h16M4 8l-2 2 2 2M16 8l2 2-2 2"/>',
     moon: '<path d="M15.5 12.5A6.5 6.5 0 0 1 7.5 4.5a6.5 6.5 0 1 0 8 8z"/>',
+    glass: '<path d="M10 2.5c3.1 3.7 5 6.5 5 9.1a5 5 0 0 1-10 0c0-2.6 1.9-5.4 5-9.1z"/><path class="a" d="M7.4 11.9a2.7 2.7 0 0 0 2.3 2.6"/>',
     sun: '<circle cx="10" cy="10" r="3.5"/><path d="M10 2v2M10 16v2M2 10h2M16 10h2M4.3 4.3l1.4 1.4M14.3 14.3l1.4 1.4M4.3 15.7l1.4-1.4M14.3 5.7l1.4-1.4"/>',
     globe: '<circle cx="10" cy="10" r="7"/><path d="M3 10h14M10 3c2.2 2 3.2 4.3 3.2 7s-1 5-3.2 7c-2.2-2-3.2-4.3-3.2-7s1-5 3.2-7z"/>',
     keyboard: '<rect x="1.5" y="5" width="17" height="10" rx="1.5"/><path d="M4.5 8h1M7.5 8h1M10.5 8h1M13.5 8h1M4.5 11h1M14.5 11h1M7.5 11.5h5"/>',
