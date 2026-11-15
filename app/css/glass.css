@@ -20,12 +20,16 @@
   /* the material */
   --glass: rgba(255, 255, 255, .5);
   --glass-strong: rgba(255, 255, 255, .72);
-  --glass-blur: blur(28px) saturate(190%);
+  --glass-blur: blur(24px) saturate(200%) brightness(1.04);
   --glass-edge: rgba(0, 0, 0, .07);
-  --glass-hi: inset 0 1px 0 rgba(255, 255, 255, .9), inset 0 0 0 .5px rgba(255, 255, 255, .6);
+  /* a water-drop feel: a bright line along the top edge, light gathered inside the top, a darker lower edge for thickness */
+  --glass-hi: inset 0 1px 0 rgba(255, 255, 255, .95), inset 0 -1px 0 rgba(255, 255, 255, .4), inset 0 0 0 .5px rgba(255, 255, 255, .55),
+    inset 0 12px 22px -14px rgba(255, 255, 255, .85), inset 0 -14px 24px -16px rgba(0, 0, 0, .1);
+  --glass-gloss: radial-gradient(130% 80% at 18% -12%, rgba(255, 255, 255, .6), rgba(255, 255, 255, 0) 52%),
+    linear-gradient(180deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, 0) 42%, rgba(255, 255, 255, .07));
   --glass-shadow: 0 8px 28px rgba(0, 0, 0, .09), 0 1px 3px rgba(0, 0, 0, .07);
   --rim: linear-gradient(140deg, rgba(255, 255, 255, .95), rgba(255, 255, 255, .25) 28%, rgba(255, 255, 255, 0) 55%, rgba(255, 255, 255, .45) 100%);
-  --segment-on: rgba(255, 255, 255, .96);
+  --segment-on: linear-gradient(180deg, #fff, rgba(255, 255, 255, .9));
   --segment-shadow: 0 1px 2px rgba(0, 0, 0, .12), 0 3px 10px rgba(0, 0, 0, .06), inset 0 0 0 .5px rgba(0, 0, 0, .04);
   --field: rgba(118, 118, 128, .12);
   --icon-paper: #fff;
@@ -50,10 +54,13 @@
   --glass: rgba(42, 42, 48, .5);
   --glass-strong: rgba(38, 38, 42, .76);
   --glass-edge: rgba(0, 0, 0, .45);
-  --glass-hi: inset 0 1px 0 rgba(255, 255, 255, .13), inset 0 0 0 .5px rgba(255, 255, 255, .09);
+  --glass-hi: inset 0 1px 0 rgba(255, 255, 255, .16), inset 0 -1px 0 rgba(255, 255, 255, .05), inset 0 0 0 .5px rgba(255, 255, 255, .08),
+    inset 0 12px 22px -14px rgba(255, 255, 255, .12), inset 0 -14px 24px -16px rgba(0, 0, 0, .35);
+  --glass-gloss: radial-gradient(130% 80% at 18% -12%, rgba(255, 255, 255, .14), rgba(255, 255, 255, 0) 52%),
+    linear-gradient(180deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, 0) 42%);
   --glass-shadow: 0 8px 28px rgba(0, 0, 0, .32), 0 1px 3px rgba(0, 0, 0, .3);
   --rim: linear-gradient(140deg, rgba(255, 255, 255, .34), rgba(255, 255, 255, .08) 30%, rgba(255, 255, 255, 0) 55%, rgba(255, 255, 255, .14) 100%);
-  --segment-on: rgba(255, 255, 255, .17);
+  --segment-on: linear-gradient(180deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, .13));
   --segment-shadow: 0 1px 2px rgba(0, 0, 0, .35), inset 0 0 0 .5px rgba(255, 255, 255, .1), inset 0 1px 0 rgba(255, 255, 255, .1);
   --field: rgba(118, 118, 128, .24);
   --icon-paper: #3a3a40;
@@ -75,7 +82,7 @@
 :root[data-look="glass"] :is(#titlebar, #statusbar, #navpane),
 :root[data-look="glass"] :is(.rgroup, .cmt-card, .bs-nav, .lo-btn, .menu, .tooltip, .dlg),
 :root[data-look="glass"] .qat.in-tabbar {
-  background: var(--glass);
+  background: var(--glass-gloss), var(--glass);
   -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
   border: .5px solid var(--glass-edge);
   box-shadow: var(--glass-hi), var(--glass-shadow);
@@ -87,8 +94,19 @@
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
-:root[data-look="glass"] :is(.menu, .tooltip) { background: var(--menu-bg); }
-:root[data-look="glass"] .dlg { background: var(--sheet-bg); }
+:root[data-look="glass"] :is(.menu, .tooltip) { background: var(--glass-gloss), var(--menu-bg); }
+:root[data-look="glass"] .dlg { background: var(--glass-gloss), var(--sheet-bg); }
+
+/* Mac app on macOS 26+: Apple's real Liquid Glass is drawn behind these (src/ui/glass.ts), so the page leaves them clear */
+:root[data-look="glass"][data-native-glass] :is(#statusbar, #navpane),
+:root[data-look="glass"][data-native-glass] body:not(.ribbon-peek) .rgroup,
+:root[data-look="glass"][data-native-glass] :is(.bs-nav, .qat.in-tabbar),
+:root[data-look="glass"][data-native-glass] body.native #tabbar > #cmd-search {
+  background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; border-color: transparent; box-shadow: none;
+}
+:root[data-look="glass"][data-native-glass] :is(#statusbar, #navpane)::before,
+:root[data-look="glass"][data-native-glass] body:not(.ribbon-peek) .rgroup::before,
+:root[data-look="glass"][data-native-glass] .bs-nav::before { display: none; }
 
 /* ---------------- title bar (browser) ---------------- */
 :root[data-look="glass"] #titlebar { height: 46px; padding: 0 12px; color: var(--fg); border-width: 0 0 .5px; border-radius: 0; box-shadow: none; }
@@ -203,7 +221,7 @@ body.native #tabbar > #cmd-search { display: none; }
 /* ---------------- File tab (backstage): a glass sidebar beside the content ---------------- */
 :root[data-look="glass"] #backstage { background: var(--wallpaper) fixed; }
 :root[data-look="glass"] body.native #backstage { background: transparent; }
-:root[data-look="glass"] body.native #backstage { -webkit-backdrop-filter: blur(1px); backdrop-filter: blur(1px); }
+:root[data-look="glass"] body.native:has(#backstage:not([hidden])) #app { visibility: hidden; }   /* the page is transparent: don't show the editor through it */
 :root[data-look="glass"] .bs-nav { margin: 10px; margin-inline-end: 0; border-radius: 22px; color: var(--fg); position: relative; }
 :root[data-look="glass"] .bs-nav > * { position: relative; z-index: 1; }
 :root[data-look="glass"] :is(.bs-back, .bs-item) { color: var(--fg); }

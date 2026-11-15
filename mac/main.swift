@@ -153,6 +153,11 @@ final class DocWindowController: NSWindowController, NSWindowDelegate, WKScriptM
     var allowClose = false
     /// Liquid Glass look: the real macOS material (the desktop behind the window, frosted) under a transparent page.
     let backdrop = NSVisualEffectView()
+    /// …and on macOS 26+ real Liquid Glass panels (NSGlassEffectView) behind the page's tab row, ribbon groups, status bar
+    /// and side panes, placed where the page reports them (src/ui/glass.ts).
+    var glassLayer = NSView()
+    let glassHolder = NSView()
+    var glassPanels: [NSView] = []
     var printCallbackId: Any?
 
     init(app: AppDelegate, index: Int, file: [String: Any]?, template: String?) {
@@ -185,6 +190,17 @@ final class DocWindowController: NSWindowController, NSWindowDelegate, WKScriptM
         backdrop.state = .followsWindowActiveState
         backdrop.isHidden = true
         container.addSubview(backdrop)
+        if #available(macOS 26.0, *) {
+            let merge = NSGlassEffectContainerView(frame: container.bounds)   // renders the panels together, efficiently
+            merge.contentView = glassHolder
+            glassLayer = merge
+        } else { glassLayer.addSubview(glassHolder) }
+        glassLayer.frame = container.bounds
+        glassLayer.autoresizingMask = [.width, .height]
+        glassHolder.frame = glassLayer.bounds
+        glassHolder.autoresizingMask = [.width, .height]
+        glassLayer.isHidden = true
+        container.addSubview(glassLayer)
         webView = WKWebView(frame: container.bounds, configuration: cfg)
         webView.appearance = NSAppearance(named: .aqua)
         webView.navigationDelegate = self
@@ -215,6 +231,7 @@ final class DocWindowController: NSWindowController, NSWindowDelegate, WKScriptM
     func applyLook(glass: Bool, dark: Bool) {
         guard let win = window else { return }
         backdrop.isHidden = !glass
+        glassLayer.isHidden = !glass
         if glass {
             win.styleMask.insert(.fullSizeContentView)
             win.isOpaque = false
@@ -231,6 +248,29 @@ final class DocWindowController: NSWindowController, NSWindowDelegate, WKScriptM
             webView.setValue(!glass, forKey: "drawsBackground")
         }
         if #available(macOS 12.0, *) { webView.underPageBackgroundColor = glass ? .clear : nil }
+    }
+
+    /// Real glass panels at the page's rectangles ({x, y, w, h, r} in page points, from the top left).
+    func setGlassPanels(_ rects: [[String: Any]]) {
+        guard #available(macOS 26.0, *) else { return }
+        while glassPanels.count < rects.count {
+            let g = NSGlassEffectView()
+            g.autoresizingMask = [.minYMargin]   // stays pinned to the top between updates, like the page's layout
+            glassHolder.addSubview(g)
+            glassPanels.append(g)
+        }
+        let wf = webView.frame
+        var shown = 0
+        for (i, v) in glassPanels.enumerated() {
+            guard i < rects.count, let g = v as? NSGlassEffectView else { v.isHidden = true; continue }
+            let r = rects[i]
+            func n(_ k: String) -> CGFloat { CGFloat((r[k] as? NSNumber)?.doubleValue ?? 0) }
+            g.frame = NSRect(x: wf.minX + n("x"), y: wf.maxY - n("y") - n("h"), width: n("w"), height: n("h"))
+            g.cornerRadius = n("r")
+            g.isHidden = false
+            shown += 1
+        }
+        send(["type": "glassApplied", "count": shown])
     }
 
     // MARK: JS bridge
@@ -267,10 +307,13 @@ final class DocWindowController: NSWindowController, NSWindowDelegate, WKScriptM
         case "ready":
             if let l = m["lang"] as? String, l != uiLang { saveLang(l); app?.buildMenu() }
             var initMsg: [String: Any] = ["type": "init", "windowIndex": index, "userName": NSFullUserName()]
+            if #available(macOS 26.0, *) { initMsg["nativeGlass"] = true }   // real Liquid Glass panels are available
             if let f = initialFile { initMsg["file"] = f }
             if let t = template { initMsg["template"] = t }
             send(initMsg)
             if index == 0 { runTestHookIfRequested() }
+        case "glass":
+            setGlassPanels((m["rects"] as? [[String: Any]]) ?? [])
         case "look":
             applyLook(glass: (m["look"] as? String) == "glass", dark: (m["dark"] as? Bool) ?? false)
         case "lang":

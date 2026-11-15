@@ -77,8 +77,10 @@ paragraph. Cropping, corrections, styles, wrapping and position are saved to and
 
 **Liquid Glass:** an optional look after Apple's latest macOS design: tabs as capsules, every ribbon group a floating glass
 card, glass menus, dialogs and status bar, Apple's system font and blue, in light and dark. In the Mac app the window
-itself turns to real macOS glass, so your desktop shows through, frosted. Turn it on from **View › Liquid Glass** (also in
-the Mac menu bar) or **File › Options › Look**; the original look stays the default.
+itself turns to real macOS glass, so your desktop shows through, frosted, and on macOS 26 or later the tab row, ribbon
+groups, status bar and side panes are Apple's own Liquid Glass material (NSGlassEffectView, placed behind the page by
+`src/ui/glass.ts`). Turn it on from **View › Liquid Glass** (also in the Mac menu bar) or **File › Options › Look**; the
+original look stays the default.
 
 **Review:** Track Changes (⇧⌘E) keeps insertions and deletions with author, date and a color per author; Accept/Reject
 (this change, all, or move to next), Previous/Next, and four views (Simple Markup, All Markup, No Markup, Original).
@@ -106,6 +108,7 @@ src/                      TypeScript sources (compiled to app/js/ — that folde
   io/                     zip.ts · docx.ts (Word import/export) · files.ts (formats registry, open/save, autosave)
   ui/                     ribbon-spec.ts (★ the ribbon definition) · ribbon.ts · components.ts (menus, dialogs…)
                           dialogs.ts · panes.ts (status bar, navigation pane) · backstage.ts (File tab, templates)
+                          glass.ts (tells the Mac app where to draw real Liquid Glass)
   main.ts · globals.d.ts  start-up · declarations for browser APIs and the Mac bridge
 app/
   index.html              page skeleton + script load order
