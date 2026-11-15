@@ -27,6 +27,9 @@
 ينتج `windows/dist/Qalam-Setup-1.0.0-x64.exe` و`-arm64.exe` (و`Qalam-Setup-1.0.0.exe` الذي يختار المعمارية بنفسه).
 بلا شهادة خاصة بك يُنشئ السكربت شهادة ذاتية التوقيع في `windows/certs/` ويعيد استخدامها — احتفظ بهذا المجلد سرّاً ولا ترفعه.
 لشهادة صادرة عن جهة موثوقة: `WIN_CSC_LINK=cert.pfx WIN_CSC_KEY_PASSWORD=… ./build-windows.sh`.
+مع الشهادة ذاتية التوقيع يعرض ويندوز تحذير SmartScreen عند تشغيل المثبّت بعد تنزيله: اختر «مزيد من المعلومات» (More info) ثم «تشغيل على أي حال» (Run anyway).
+لتجنّبه على أجهزتك انقل المثبّت بذاكرة USB، أو افتح خصائص الملف المنزَّل وفعّل «إلغاء الحظر» (Unblock). وعلى أجهزة Windows 11 التي فُعّل فيها
+«التحكم الذكي في التطبيقات» (Smart App Control) يُمنع تشغيله تماماً. ولا يختفي التحذير عند الآخرين إلا بشهادة من جهة موثوقة، وبعد أن تكتسب سمعة لدى Microsoft.
 
 ### في المتصفح
 حوّل كود TypeScript أولاً بالأمر `tsc` (أو `tsc --watch` ليُعاد التحويل عند كل حفظ)، ثم افتح الملف `app/index.html` في Safari أو Chrome. أو شغّل خادماً محلياً:
@@ -73,10 +76,17 @@ the right one). `--x64` builds x64 only. The app, uninstaller and installer are 
 - *Certificate:* pass your own with `WIN_CSC_LINK=/path/cert.pfx WIN_CSC_KEY_PASSWORD=… ./build-windows.sh`. Without one,
   the script makes a self-signed certificate once in `windows/certs/` (key in `Qalam-CodeSigning.pfx`, password in
   `password.txt` — keep the folder private and back it up; it is git-ignored) and reuses it.
-- *Self-signed means "Unknown publisher":* Windows SmartScreen warns about it. To trust it on your own PCs, install
-  `windows/certs/Qalam-CodeSigning.cer` into *Trusted Root Certification Authorities* and *Trusted Publishers*
-  (as administrator: `certutil -addstore Root Qalam-CodeSigning.cer` and `certutil -addstore TrustedPublisher Qalam-CodeSigning.cer`).
-  For public distribution use a certificate from a CA (OV/EV, or Azure Trusted Signing).
+- *Self-signed means Windows doesn't know the publisher.* A downloaded installer gets SmartScreen's "Windows protected
+  your PC" screen (click *More info › Run anyway*). On a PC with Smart App Control turned on (some new Windows 11
+  installs) it is blocked outright, with no Run anyway option. Trusting `windows/certs/Qalam-CodeSigning.cer` on a PC
+  (as administrator: `certutil -addstore Root Qalam-CodeSigning.cer` and `certutil -addstore TrustedPublisher Qalam-CodeSigning.cer`)
+  makes Windows show "Qalam" as the publisher, but it is no fix for SmartScreen, which judges reputation online.
+- *On your own PCs*, skip SmartScreen by copying the installer over on a USB stick, or by unblocking the download
+  (right-click › Properties › tick *Unblock*): SmartScreen only checks files marked as downloaded from the internet.
+  Once installed, Qalam opens without the warning.
+- *For other people*, sign with a certificate from a certificate authority (`WIN_CSC_LINK`) or Microsoft Artifact Signing
+  (formerly Trusted Signing). Even then SmartScreen warns until the certificate builds up reputation from downloads
+  (EV certificates no longer skip this). An MSIX package published in the Microsoft Store is re-signed by Microsoft and doesn't warn.
 - The installer lets you pick the folder, adds Start-menu and desktop shortcuts, and offers Qalam for .docx, .html, .txt and .md.
 
 The interface is Arabic by default; switch to English from **View › English** (عرض ← English) or **File › Options**.
