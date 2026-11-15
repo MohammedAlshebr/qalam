@@ -4,7 +4,7 @@
  * start of its anchor paragraph. Floating shapes ("In Front of Text" — Word's default — and "Behind Text") are
  * positioned absolutely relative to that paragraph, so they move with the text; "In Line with Text" shapes
  * sit in the line like a picture. The look is drawn as SVG from App.shapeDefs; settings are data-* attributes:
- *   data-shape  type (see shape-defs.js)    data-wrap  front | behind | inline
+ *   data-shape  type (see shape-defs.js)    data-wrap  inline | square | tight | through | topBottom | behind | front
  *   data-fill / data-line  colour or none   data-lw    outline width (px)   data-dash  solid | dot | dash …
  *   data-rot    degrees                     data-flip  h | v | hv            data-adj   yellow-handle values
  *   data-arrows none | end | start | both (lines)   data-valign  top | middle | bottom   data-z  stacking order
@@ -31,6 +31,8 @@
     dashdot: (w) => `${w * 4} ${w * 3} ${w} ${w * 3}`,
     longdash: (w) => `${w * 8} ${w * 3}`,
   };
+  const WRAPS = ['inline', 'square', 'tight', 'through', 'topBottom', 'behind', 'front'];
+  const TEXT_WRAPS = new Set(['square', 'tight', 'through', 'topBottom']); // text flows around these
   const THEME = [['#4472C4', '#2F528F'], ['#ED7D31', '#AE5A21'], ['#A5A5A5', '#787878'], ['#FFC000', '#BC8C00'], ['#5B9BD5', '#41719C'], ['#70AD47', '#507E32'], ['#000000', '#000000']];
 
   /** Lighten (amt > 0) or darken (amt < 0) a #RRGGBB colour. */
@@ -47,7 +49,7 @@
     editing: null,
     drawType: null,
     ui: null,
-    shade, THEME, DEF_FILL, DEF_LINE, DEF_LW,
+    shade, THEME, WRAPS, TEXT_WRAPS, DEF_FILL, DEF_LINE, DEF_LW,
 
     init() {
       const docroot = document.getElementById('docroot');
@@ -64,6 +66,7 @@
     /* ---------------- model ---------------- */
     defOf: (sh) => D().get(sh.dataset.shape) || D().get('rect'),
     isLine: (sh) => S.defOf(sh).kind === 'line',
+    isPicture: (sh) => !!sh && sh.dataset.shape === 'picture',
     size: (sh) => ({ w: parseFloat(sh.style.width) || 0, h: parseFloat(sh.style.height) || 0 }),
     adj(sh) {
       const d = S.defOf(sh), a = (sh.dataset.adj || '').split(',').map((x) => (x === '' ? NaN : +x));
@@ -80,6 +83,7 @@
     /* ---------------- drawing the SVG ---------------- */
     render(sh) {
       const def = S.defOf(sh);
+      if (def.picture && App.pictures) { App.pictures.render(sh); S.place3d(sh); return; }
       const { w, h } = S.size(sh);
       const fill = sh.dataset.fill || 'none', line = sh.dataset.line || 'none';
       const lw = num(sh.dataset.lw, DEF_LW);
@@ -110,16 +114,20 @@
       tmp.innerHTML = svg;
       const old = sh.querySelector(':scope > svg');
       if (old) old.replaceWith(tmp.firstChild); else sh.insertBefore(tmp.firstChild, sh.firstChild);
-      const r = S.rot(sh);
-      sh.style.transform = r ? `rotate(${U.round(r, 2)}deg)` : '';
-      const z = num(sh.dataset.z, 1);
-      sh.style.zIndex = S.wrap(sh) === 'behind' ? String(-1000 + z) : S.wrap(sh) === 'inline' ? '' : String(10 + z);
+      S.place3d(sh);
       sh.classList.toggle('sh-shadow', sh.dataset.shadow === '1');
       const tx = S.textOf(sh);
       if (tx) {
         const box = def.text ? def.text(Math.max(1, w), Math.max(1, h), S.adj(sh)) : [0, 0, w, h];
         Object.assign(tx.style, { left: U.round(box[0], 2) + 'px', top: U.round(box[1], 2) + 'px', width: U.round(Math.max(0, box[2] - box[0]), 2) + 'px', height: U.round(Math.max(0, box[3] - box[1]), 2) + 'px' });
       }
+    },
+    /** Rotation and stacking order. */
+    place3d(sh) {
+      const r = S.rot(sh);
+      sh.style.transform = r ? `rotate(${U.round(r, 2)}deg)` : '';
+      const z = num(sh.dataset.z, 1);
+      sh.style.zIndex = S.wrap(sh) === 'behind' ? String(-1000 + z) : S.wrap(sh) === 'inline' ? '' : String(10 + z);
     },
     /** Line/connector path with the ends pulled in under arrow heads. */
     linePath(def, w, h, s0, s1) {
@@ -193,6 +201,40 @@
       const o = S.origin(sh);
       return { x: o.x + (parseFloat(sh.style.left) || 0), y: o.y + (parseFloat(sh.style.top) || 0), w, h };
     },
+    /** Bounding box of the (possibly rotated) shape, in document px. */
+    bounds(sh) {
+      const b = S.box(sh), r = S.rot(sh);
+      if (!r) return b;
+      const cs = [[-b.w / 2, -b.h / 2], [b.w / 2, -b.h / 2], [b.w / 2, b.h / 2], [-b.w / 2, b.h / 2]].map(([x, y]) => rot2(x, y, r));
+      const xs = cs.map((c) => c[0]), ys = cs.map((c) => c[1]), cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+      return { x: cx + Math.min(...xs), y: cy + Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+    },
+    /** Areas that text must flow around, in the coordinates of the text column (used by the page layout).
+     *  Square/Tight/Through: text on the side with more room ("largest side"); Top and Bottom: none beside. */
+    exclusions() {
+      const g = L().g;
+      if (!g || L().view !== 'print' || !E().el) return [];
+      const out = [];
+      const fr = document.getElementById('flow').getBoundingClientRect(), o = S.toDoc(fr.left, fr.top); // floats live in the text column box
+      for (const sh of S.all()) {
+        const wrap = S.wrap(sh);
+        if (!TEXT_WRAPS.has(wrap) || sh.closest('td, th') || sh.closest('.shape-text')) continue;
+        const b = S.bounds(sh);
+        if (!b.w && !b.h) continue;
+        const dL = num(sh.dataset.distl, 12), dR = num(sh.dataset.distr, 12), dT = num(sh.dataset.distt, 0), dB = num(sh.dataset.distb, 0);
+        const top = b.y - o.y - dT, bottom = b.y + b.h - o.y + dB, left = b.x - o.x - dL, right = b.x + b.w - o.x + dR;
+        let side = 'left', w = Infinity;
+        if (wrap !== 'topBottom') {
+          const roomL = left, roomR = g.CW - right;
+          if (Math.max(roomL, roomR) >= 36) { if (roomR >= roomL) w = Math.max(0, right); else { side = 'right'; w = Math.max(0, g.CW - left); } }
+        }
+        for (let k = Math.max(0, Math.floor(top / g.STEP)); k * g.STEP < bottom && k < 5000; k++) {
+          const t0 = Math.max(top, k * g.STEP), t1 = Math.min(bottom, k * g.STEP + g.CH);
+          if (t1 - t0 > 0.5) out.push({ side, top: U.round(t0, 2), bottom: U.round(t1, 2), w: w === Infinity ? w : U.round(w, 2) });
+        }
+      }
+      return out.sort((a, b) => a.top - b.top || (a.side < b.side ? -1 : 1));
+    },
     setBox(sh, b) {
       sh.style.width = U.round(Math.max(0, b.w), 2) + 'px';
       sh.style.height = U.round(Math.max(0, b.h), 2) + 'px';
@@ -236,6 +278,7 @@
     select(sh) {
       if (!sh || !sh.isConnected) return;
       if (S.editing) S.exitText(true);
+      if (App.pictures && App.pictures.cropping && App.pictures.cropping !== sh) App.pictures.endCrop();
       if (App.images && App.images.selected) App.images.deselect();
       S.selected = sh;
       S.all().forEach((x) => x.classList.toggle('sel', x === sh));
@@ -249,9 +292,10 @@
     deselect(caret) {
       const sh = S.selected;
       if (!sh) return;
+      if (App.pictures && App.pictures.cropping) App.pictures.endCrop();
       S.selected = null;
       sh.classList.remove('sel');
-      if (!S.editing) S.hideUI();
+      if (!S.editing) S.hideUI(); else S.caretState();
       if (caret && sh.isConnected) { const r = document.createRange(); r.setStartAfter(sh); r.collapse(true); Sel.select(r); }
       E().updateState();
     },
@@ -277,12 +321,15 @@
     updateUI() {
       const sh = S.current();
       if (!sh || !sh.isConnected || !E().el.contains(sh)) { if (S.selected && !S.selected.isConnected) S.selected = null; if (S.editing && !S.editing.isConnected) S.exitText(true); S.hideUI(); return; }
+      S.caretState();
       const ui = S.ui || (S.ui = S.makeUI());
       const b = S.box(sh), line = S.isLine(sh), fl = S.flips(sh);
       ui.hidden = false;
+      const cropping = !!App.pictures && App.pictures.cropping === sh;
       ui.classList.toggle('line', line);
       ui.classList.toggle('editing', sh === S.editing);
       ui.classList.toggle('inline', S.wrap(sh) === 'inline');
+      ui.classList.toggle('crop', cropping);
       Object.assign(ui.style, { left: b.x + 'px', top: b.y + 'px', width: b.w + 'px', height: b.h + 'px', transform: S.rot(sh) ? `rotate(${S.rot(sh)}deg)` : '' });
       ui.style.setProperty('--hs', U.round(10 / zoomOf(), 2) + 'px');
       if (line) {
@@ -290,6 +337,15 @@
         Object.assign(s.style, { left: (fl.h ? b.w : 0) + 'px', top: (fl.v ? b.h : 0) + 'px' });
         Object.assign(e.style, { left: (fl.h ? 0 : b.w) + 'px', top: (fl.v ? 0 : b.h) + 'px' });
       }
+      // crop: show the whole picture dimmed behind the kept part
+      let ghost = ui.querySelector('.crop-ghost');
+      if (cropping) {
+        if (!ghost) { ghost = el('div', { class: 'crop-ghost' }, el('img', { alt: '', draggable: 'false' })); ui.insertBefore(ghost, ui.firstChild); }
+        const [cl, ct, cr, cb] = App.pictures.crop(sh), iw = b.w / Math.max(0.02, 1 - cl - cr), ih = b.h / Math.max(0.02, 1 - ct - cb);
+        ghost.firstChild.src = (App.pictures.imgOf(sh) || {}).src || '';
+        Object.assign(ghost.style, { left: -cl * iw + 'px', top: -ct * ih + 'px', width: iw + 'px', height: ih + 'px' });
+      } else if (ghost) ghost.remove();
+      S.placeLayoutButton(sh, !cropping && sh !== S.editing && !line);
       const adjBox = ui.querySelector('.sh-adjs');
       adjBox.innerHTML = '';
       const def = S.defOf(sh);
@@ -303,13 +359,31 @@
         });
       }
     },
-    hideUI() { if (S.ui) S.ui.hidden = true; },
+    hideUI() { if (S.ui) S.ui.hidden = true; if (S.lo) S.lo.hidden = true; S.caretState(); },
+    /** Like Word, no blinking text cursor while an object is selected (WebKit would draw one: the range around a
+     *  floating object collapses to a caret at the start of its paragraph). Typing inside a shape keeps the cursor. */
+    caretState() { E().el.classList.toggle('obj-sel', !!S.selected && S.selected.isConnected && S.selected !== S.editing); },
+    /** Word's Layout Options button, beside the top corner of the selected object. */
+    placeLayoutButton(sh, show) {
+      if (!S.lo) {
+        S.lo = el('button', { class: 'lo-btn', html: App.icon('wrapSquare'), 'aria-label': t('cmd.layoutOptions') });
+        S.lo.dataset.tip = t('cmd.layoutOptions');
+        S.lo.addEventListener('click', () => { const p = App.ui.popup(App.pictures.layoutPanel(), S.lo, {}); void p; });
+        document.getElementById('overlay').appendChild(S.lo);
+      }
+      S.lo.hidden = !show;
+      if (!show) return;
+      const b = S.bounds(sh), z = zoomOf(), size = 26 / z, gap = 8 / z;
+      const rtl = App.doc.settings.dir === 'rtl';
+      Object.assign(S.lo.style, { width: size + 'px', height: size + 'px', top: b.y + 'px', left: (rtl ? b.x - gap - size : b.x + b.w + gap) + 'px' });
+    },
 
     /* ---------------- mouse ---------------- */
     onMouseDown(e) {
       if (e.button !== 0) return;
       if (S.drawType) { e.preventDefault(); e.stopPropagation(); S.drawStart(e); return; }
       const t0 = e.target;
+      if (t0.closest && t0.closest('.lo-btn')) { e.preventDefault(); e.stopPropagation(); return; }
       const handle = t0.closest && t0.closest('.sh-h, .sh-rot, .sh-adj, .sh-end');
       if (handle && S.current()) { e.preventDefault(); e.stopPropagation(); S.dragHandle(e, handle); return; }
       const sh = t0.closest && t0.closest('.shape');
@@ -317,16 +391,18 @@
         if (S.editing === sh && t0.closest('.shape-text')) return; // placing the caret in the text being edited
         e.preventDefault();
         e.stopPropagation();
-        if (S.selected === sh && t0.closest('.shape-text') && S.textOf(sh) && S.textOf(sh).textContent.trim()) { S.enterText(sh, null, e); return; }
+        if (S.selected === sh && !S.isPicture(sh) && t0.closest('.shape-text') && S.textOf(sh) && S.textOf(sh).textContent.trim()) { S.enterText(sh, null, e); return; }
         S.select(sh);
         S.dragMove(e, sh);
         return;
       }
       if (S.editing) S.exitText(true);
+      if (App.pictures && App.pictures.cropping) App.pictures.endCrop();
       if (S.selected) S.deselect();
     },
     onDblClick(e) {
       const sh = e.target.closest && e.target.closest('.shape');
+      if (sh && S.isPicture(sh)) { e.preventDefault(); e.stopPropagation(); return; } // pictures: the Picture Format tab is already showing
       if (!sh || !E().el.contains(sh) || S.isLine(sh)) return;
       e.preventDefault();
       e.stopPropagation();
@@ -343,7 +419,7 @@
         if (!moved && Math.hypot(dx, dy) * zoomOf() < 4) return;
         if (!moved) { moved = true; App.history.before(); document.body.classList.add('shape-moving'); }
         if (ev.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }
-        if (S.wrap(sh) !== 'inline') { S.setBox(sh, { x: b0.x + dx, y: b0.y + dy, w: b0.w, h: b0.h }); S.updateUI(); }
+        if (S.wrap(sh) !== 'inline') { S.setBox(sh, { x: b0.x + dx, y: b0.y + dy, w: b0.w, h: b0.h }); S.updateUI(); if (TEXT_WRAPS.has(S.wrap(sh))) L().schedule(); }
       };
       const up = (ev) => {
         document.removeEventListener('mousemove', move);
@@ -365,6 +441,7 @@
       const sh = S.current();
       if (!sh) return;
       const b0 = S.box(sh), r0 = S.rot(sh), a0 = S.adj(sh), fl0 = S.flips(sh), def = S.defOf(sh);
+      const crop0 = App.pictures && S.isPicture(sh) ? App.pictures.crop(sh) : [0, 0, 0, 0]; // crop at the start of the drag
       const c0 = { x: b0.x + b0.w / 2, y: b0.y + b0.h / 2 };
       const kind = handle.classList.contains('sh-rot') ? 'rot' : handle.classList.contains('sh-adj') ? 'adj' : handle.classList.contains('sh-end') ? 'end' : 'size';
       const hk = handle.dataset.h || '';
@@ -380,12 +457,29 @@
           ang = ((ang % 360) + 360) % 360;
           sh.dataset.rot = String(U.round(ang, 1));
           if (!sh.dataset.rot || ang === 0) delete sh.dataset.rot;
+        } else if (kind === 'size' && App.pictures && App.pictures.cropping === sh) {
+          // crop: the picture stays where it is, only the visible part changes
+          const F = rot2(-hxs * b0.w / 2, -hys * b0.h / 2, r0);
+          const Fw = [c0.x + F[0], c0.y + F[1]];
+          const v = rot2(m.x - Fw[0], m.y - Fw[1], -r0);
+          const w = hxs ? hxs * v[0] : b0.w, h = hys ? hys * v[1] : b0.h;
+          const off = rot2(hxs * w / 2, hys * h / 2, r0);
+          const dc = rot2(Fw[0] + off[0] - c0.x, Fw[1] + off[1] - c0.y, -r0);
+          const [cl, ct, cr, cb] = crop0, iw = b0.w / Math.max(0.02, 1 - cl - cr), ih = b0.h / Math.max(0.02, 1 - ct - cb);
+          const IL = -b0.w / 2 - cl * iw, IR = IL + iw, IT = -b0.h / 2 - ct * ih, IB = IT + ih;
+          let L1 = Math.max(IL, dc[0] - Math.abs(w) / 2), R1 = Math.min(IR, dc[0] + Math.abs(w) / 2), T1 = Math.max(IT, dc[1] - Math.abs(h) / 2), B1 = Math.min(IB, dc[1] + Math.abs(h) / 2);
+          if (R1 - L1 < 8) { if (hxs > 0) R1 = L1 + 8; else L1 = R1 - 8; }
+          if (B1 - T1 < 8) { if (hys > 0) B1 = T1 + 8; else T1 = B1 - 8; }
+          sh.dataset.crop = [(L1 - IL) / iw, (T1 - IT) / ih, (IR - R1) / iw, (IB - B1) / ih].map((x) => U.round(Math.max(0, x), 4)).join(',');
+          const lc = rot2((L1 + R1) / 2, (T1 + B1) / 2, r0), nw = R1 - L1, nh = B1 - T1;
+          S.setBox(sh, { x: c0.x + lc[0] - nw / 2, y: c0.y + lc[1] - nh / 2, w: nw, h: nh });
         } else if (kind === 'size') {
           const F = rot2(-hxs * b0.w / 2, -hys * b0.h / 2, r0);
           const Fw = [c0.x + F[0], c0.y + F[1]];
           const v = rot2(m.x - Fw[0], m.y - Fw[1], -r0);
           let w = hxs ? Math.max(MIN, hxs * v[0]) : b0.w, h = hys ? Math.max(MIN, hys * v[1]) : b0.h;
-          if (ev.shiftKey && hxs && hys && b0.w && b0.h) { const k = Math.max(w / b0.w, h / b0.h); w = b0.w * k; h = b0.h * k; }
+          const keep = S.isPicture(sh) ? !ev.shiftKey : ev.shiftKey;
+          if (keep && hxs && hys && b0.w && b0.h) { const k = Math.max(w / b0.w, h / b0.h); w = b0.w * k; h = b0.h * k; }
           const off = rot2(hxs * w / 2, hys * h / 2, r0);
           const c = [Fw[0] + off[0], Fw[1] + off[1]];
           S.setBox(sh, { x: c[0] - w / 2, y: c[1] - h / 2, w, h });
@@ -421,7 +515,7 @@
     finish(sh, reanchor) {
       if (reanchor) S.reanchor(sh);
       App.history.commit();
-      if (S.wrap(sh) === 'inline') L().schedule();
+      L().schedule();
       App.emit('change');
       if (S.selected === sh) S.select(sh); else S.updateUI();
       E().updateState();
@@ -507,7 +601,7 @@
 
     /* ---------------- text inside a shape ---------------- */
     enterText(sh, ch) {
-      if (!sh || S.isLine(sh)) return;
+      if (!sh || S.isLine(sh) || S.isPicture(sh)) return;
       if (S.selected) { S.selected.classList.remove('sel'); S.selected = null; }
       if (S.editing && S.editing !== sh) S.exitText(true);
       const tx = S.ensureText(sh);
@@ -554,6 +648,7 @@
       const sh = S.selected;
       if (!sh || !sh.isConnected) return false;
       const mod = isMod(e);
+      if (App.pictures && App.pictures.cropping && (e.key === 'Escape' || e.key === 'Enter')) { e.preventDefault(); App.pictures.endCrop(); return true; }
       if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); S.remove(sh); return true; }
       if (e.key === 'Escape') { e.preventDefault(); S.deselect(true); return true; }
       if (/^Arrow/.test(e.key) && !mod && S.wrap(sh) !== 'inline') {
@@ -574,6 +669,7 @@
         S.select(list[(i + (e.shiftKey ? -1 : 1) + list.length) % list.length]);
         return true;
       }
+      if (S.isPicture(sh)) { if ((e.key.length === 1 || e.key === 'Enter') && !mod && !e.ctrlKey) { e.preventDefault(); return true; } return false; }
       if ((e.key === 'Enter' || e.key === 'F2') && !mod) { e.preventDefault(); S.enterText(sh); return true; }
       if (e.key.length === 1 && !mod && !e.ctrlKey && !S.isLine(sh)) { e.preventDefault(); S.enterText(sh, e.key); return true; }
       return false;
@@ -588,7 +684,7 @@
       fn(sh);
       S.render(sh);
       App.history.commit();
-      if (S.wrap(sh) === 'inline') L().schedule();
+      L().schedule();
       App.emit('change');
       S.updateUI();
       E().updateState();
@@ -614,22 +710,30 @@
         if (w === 'inline') { x.style.removeProperty('left'); x.style.removeProperty('top'); }
         else S.setBox(x, b);
       });
-      L().schedule();
+      L().paginate();
+      S.updateUI();
     },
     /** Stacking order. how: front | back | forward | backward | frontText | behindText */
+    /** Word keeps one stacking order for the objects above the text (every wrapping but Behind Text) and one for those
+     *  behind it; inline objects have none. */
+    layer(sh) { const w = S.wrap(sh); return w === 'inline' ? 'inline' : w === 'behind' ? 'behind' : 'above'; },
     order(how) {
       const sh = S.current();
-      if (!sh) return;
+      if (!sh || S.wrap(sh) === 'inline') return;
       S.apply((x) => {
         if (how === 'frontText') { x.dataset.wrap = 'front'; return; }
         if (how === 'behindText') { x.dataset.wrap = 'behind'; return; }
-        const list = S.all().filter((s) => s !== x && S.wrap(s) === S.wrap(x)).map((s) => num(s.dataset.z, 0)).sort((a, b) => a - b);
-        const z = num(x.dataset.z, 0);
-        if (how === 'front') x.dataset.z = String((list.length ? list[list.length - 1] : 0) + 1);
-        else if (how === 'back') x.dataset.z = String((list.length ? list[0] : 2) - 1);
-        else if (how === 'forward') { const n = list.find((v) => v >= z); x.dataset.z = String(n == null ? z + 1 : n + 1); }
-        else if (how === 'backward') { const n = list.slice().reverse().find((v) => v <= z); x.dataset.z = String(n == null ? z - 1 : n - 1); }
-        S.all().forEach((s) => s !== x && S.render(s));
+        // restack the layer bottom → top (ties keep document order) and renumber it 1…n, so z never drifts out of its layer
+        const stack = S.all().filter((s) => S.layer(s) === S.layer(x)).map((s, i) => ({ s, i, z: num(s.dataset.z, 0) }))
+          .sort((a, b) => a.z - b.z || a.i - b.i).map((o) => o.s);
+        let i = stack.indexOf(x);
+        stack.splice(i, 1);
+        if (how === 'front') i = stack.length;
+        else if (how === 'back') i = 0;
+        else if (how === 'forward') i = Math.min(stack.length, i + 1);
+        else if (how === 'backward') i = Math.max(0, i - 1);
+        stack.splice(i, 0, x);
+        stack.forEach((s, k) => { s.dataset.z = String(k + 1); if (s !== x) S.render(s); });
       });
     },
     /** Align relative to the page margins. */
@@ -653,8 +757,9 @@
     setSize(dim, px) {
       const sh = S.current();
       if (!sh || !(px >= 0)) return;
-      const b = S.box(sh);
+      const b = S.box(sh), ratio = b.w && b.h ? b.w / b.h : 1;
       if (dim === 'w') b.w = px; else b.h = px;
+      if (S.isPicture(sh) && sh.dataset.lockar !== '0') { if (dim === 'w') b.h = px / ratio; else b.w = px * ratio; }
       S.apply((x) => S.setBox(x, b));
     },
     preset(row, col) {
@@ -672,13 +777,13 @@
     /** Paragraph alignment inside a shape's text (called by the align commands). */
     alignText(a) {
       const sh = S.current();
-      if (!sh || S.isLine(sh)) return false;
+      if (!sh || S.isLine(sh) || S.isPicture(sh)) return false;
       S.apply((x) => { S.ensureText(x).style.textAlign = a; });
       return true;
     },
     setTextDir(d) {
       const sh = S.current();
-      if (!sh || S.isLine(sh)) return false;
+      if (!sh || S.isLine(sh) || S.isPicture(sh)) return false;
       S.apply((x) => { S.ensureText(x).setAttribute('dir', d); });
       return true;
     },
@@ -720,6 +825,7 @@
     /** A fresh, validated shape element from one found in pasted/loaded HTML. */
     rebuild(src) {
       const type = src.getAttribute('data-shape');
+      if (type === 'picture' && App.pictures) return App.pictures.rebuild(src);
       if (!D().get(type)) return null;
       const color = (v) => (/^#[0-9a-f]{6}$/i.test(v || '') ? v.toUpperCase() : v === 'none' ? 'none' : null);
       const sh = S.build(type, { w: parseFloat(src.style.width) || 96, h: parseFloat(src.style.height) || 0, z: num(src.getAttribute('data-z'), 1) });
@@ -728,7 +834,8 @@
       if (line) sh.dataset.line = line;
       const lw = parseFloat(src.getAttribute('data-lw'));
       if (lw > 0 && lw < 100) sh.dataset.lw = String(lw);
-      ['wrap', 'dash', 'arrows', 'valign'].forEach((k) => { const v = src.getAttribute('data-' + k); if (v && /^[a-z]{1,10}$/.test(v)) sh.dataset[k] = v; });
+      ['wrap', 'dash', 'arrows', 'valign'].forEach((k) => { const v = src.getAttribute('data-' + k); if (v && /^[a-zA-Z]{1,10}$/.test(v)) sh.dataset[k] = v; });
+      if (sh.dataset.wrap && !WRAPS.includes(sh.dataset.wrap)) sh.dataset.wrap = 'front';
       const rot = parseFloat(src.getAttribute('data-rot'));
       if (rot) sh.dataset.rot = String(U.round(rot, 2));
       const flip = src.getAttribute('data-flip');
@@ -758,6 +865,8 @@
 
     /** Imported shapes positioned relative to the page: compute their offset from the anchor paragraph. */
     fixImported() {
+      // draw every object from its data-* attributes (the source of truth): a loaded file may carry stale inline styles
+      S.all().forEach((sh) => S.render(sh));
       const g = L().g;
       if (!g) return;
       E().el.querySelectorAll('.shape[data-vrel]').forEach((sh) => {
@@ -836,6 +945,7 @@
   /* ---------------- commands ---------------- */
   const has = () => !!S.current();
   const hasBox = () => { const s = S.current(); return !!s && !S.isLine(s); };
+  const floating = () => { const s = S.current(); return !!s && S.wrap(s) !== 'inline'; };   // Word greys out Arrange for inline objects
   App.commands.registerAll({
     shapes: { label: 'cmd.shapes', tip: 'tip.shapes', icon: 'shapes', run: (type) => { if (type) S.startDraw(type); else App.commands.exec('showShapes'); } },
     textBox: { label: 'cmd.textBox', tip: 'tip.textBox', icon: 'textBox', run: () => S.startDraw('textbox') },
@@ -853,13 +963,13 @@
     shapeShadow: { label: 'cmd.shapeShadow', icon: 'effects', enabled: has, active: () => { const s = S.current(); return !!s && s.dataset.shadow === '1'; }, run: () => S.apply((x) => { if (x.dataset.shadow === '1') delete x.dataset.shadow; else x.dataset.shadow = '1'; }) },
     shapeVAlign: { label: 'cmd.shapeVAlign', icon: 'valign', enabled: hasBox, run: (v) => { if (v) S.apply((x) => { x.dataset.valign = v; }); } },
     shapeWrap: { label: 'cmd.shapeWrap', tip: 'tip.shapeWrap', icon: 'wrapText', enabled: has, run: (w) => { if (w) S.setWrap(w); } },
-    bringForward: { label: 'cmd.bringForward', icon: 'bringForward', enabled: has, run: () => S.order('forward') },
-    bringFront: { label: 'cmd.bringFront', icon: 'bringForward', enabled: has, run: () => S.order('front') },
-    bringFrontText: { label: 'cmd.bringFrontText', icon: 'bringForward', enabled: has, run: () => S.order('frontText') },
-    sendBackward: { label: 'cmd.sendBackward', icon: 'sendBackward', enabled: has, run: () => S.order('backward') },
-    sendBack: { label: 'cmd.sendBack', icon: 'sendBackward', enabled: has, run: () => S.order('back') },
-    sendBehindText: { label: 'cmd.sendBehindText', icon: 'sendBackward', enabled: has, run: () => S.order('behindText') },
-    shapeAlign: { label: 'cmd.shapeAlign', icon: 'alignObj', enabled: has, run: (w) => { if (w) S.align(w); } },
+    bringForward: { label: 'cmd.bringForward', icon: 'bringForward', enabled: floating, run: () => S.order('forward') },
+    bringFront: { label: 'cmd.bringFront', icon: 'bringForward', enabled: floating, run: () => S.order('front') },
+    bringFrontText: { label: 'cmd.bringFrontText', icon: 'bringForward', enabled: floating, run: () => S.order('frontText') },
+    sendBackward: { label: 'cmd.sendBackward', icon: 'sendBackward', enabled: floating, run: () => S.order('backward') },
+    sendBack: { label: 'cmd.sendBack', icon: 'sendBackward', enabled: floating, run: () => S.order('back') },
+    sendBehindText: { label: 'cmd.sendBehindText', icon: 'sendBackward', enabled: floating, run: () => S.order('behindText') },
+    shapeAlign: { label: 'cmd.shapeAlign', icon: 'alignObj', enabled: floating, run: (w) => { if (w) S.align(w); } },
     shapeRotate: { label: 'cmd.shapeRotate', icon: 'rotate', enabled: has, run: () => {} },
     rotateRight: { label: 'cmd.rotateRight', icon: 'rotate', enabled: has, run: () => S.rotateBy(90) },
     rotateLeft: { label: 'cmd.rotateLeft', icon: 'rotate', enabled: has, run: () => S.rotateBy(-90) },

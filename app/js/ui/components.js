@@ -298,8 +298,15 @@
       const shp = target && target.closest && target.closest('.shape');
       if (shp && root.contains(shp) && App.shapes.editing !== shp) {
         App.shapes.select(shp);
+        if (shp.dataset.shape === 'picture') {
+          items.push(it('picChange'), it('imgReset'), it('picCrop'), { type: 'sep' },
+            { label: t('cmd.shapeWrap'), icon: 'wrapSquare', submenu: () => App.shapes.WRAPS.map((k) => ({ label: t('wrap.' + k), icon: 'wrap' + k[0].toUpperCase() + k.slice(1), checked: App.shapes.wrap(shp) === k, action: () => App.commands.exec('shapeWrap', k) })) },
+            it('bringFront'), it('sendBack'), { type: 'sep' }, it('picAltText'), it('imgDelete'));
+          UI.menu(items, { x, y });
+          return;
+        }
         items.push(it('shapeText'), it('changeShape', null, { submenu: () => [{ type: 'custom', el: App.shapes.gallery((id) => App.commands.exec('changeShape', id)) }] }), { type: 'sep' },
-          it('bringFront'), it('sendBack'), { label: t('cmd.shapeWrap'), icon: 'wrapText', submenu: () => ['inline', 'front', 'behind'].map((k) => ({ label: t('wrap.' + k), checked: App.shapes.wrap(shp) === k, action: () => App.commands.exec('shapeWrap', k) })) },
+          it('bringFront'), it('sendBack'), { label: t('cmd.shapeWrap'), icon: 'wrapText', submenu: () => App.shapes.WRAPS.map((k) => ({ label: t('wrap.' + k), icon: 'wrap' + k[0].toUpperCase() + k.slice(1), checked: App.shapes.wrap(shp) === k, action: () => App.commands.exec('shapeWrap', k) })) },
           { type: 'sep' }, it('deleteShape'));
         UI.menu(items, { x, y });
         return;

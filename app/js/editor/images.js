@@ -1,4 +1,5 @@
-/* Qalam — pictures: insert (file, paste, drag & drop), select, resize with handles. */
+/* Qalam — inserting pictures (file, paste, drag & drop). In the document a picture becomes a picture object
+ * (see pictures.js); this module still selects/resizes plain images inside headers and footers. */
 (function () {
   'use strict';
   const U = App.util, Sel = App.sel;
@@ -41,7 +42,7 @@
             c.getContext('2d').drawImage(im, 0, 0, w, h);
             src = c.toDataURL(/png|gif/.test(file.type) ? 'image/png' : 'image/jpeg', 0.9);
           }
-          res({ src, w });
+          res({ src, w, h });
         };
         im.onerror = () => res(null);
         im.src = src;
@@ -52,10 +53,20 @@
       const items = [];
       for (const f of files) { const it = await I.prepare(f); if (it) items.push(it); }
       if (!items.length) return;
-      const maxW = App.layout.g ? App.layout.g.CW : 600;
+      const g = App.layout.g, maxW = g ? g.CW : 600, maxH = g ? g.CH : 900;
       E().change(() => {
-        E().insertHTML(items.map((it) => `<img src="${it.src}" style="width:${Math.round(Math.min(it.w, maxW))}px">`).join(''));
+        E().insertHTML(items.map((it) => {
+          let w = it.w, h = it.h || it.w * 0.75;
+          if (w > maxW) { h *= maxW / w; w = maxW; }
+          if (h > maxH) { w *= maxH / h; h = maxH; }
+          return `<img src="${it.src}" style="width:${Math.round(w)}px;height:${Math.round(h)}px">`;
+        }).join(''));
       });
+      // like Word: the inserted picture is selected (Picture Format tab)
+      const srcs = new Set(items.map((it) => it.src));
+      const fresh = Array.from(E().activeRoot().querySelectorAll('.shape img')).filter((im) => srcs.has(im.getAttribute('src')));
+      const last = fresh.length && fresh[fresh.length - 1].closest('.shape');
+      if (last && App.shapes) App.shapes.select(last);
     },
 
     select(img) {

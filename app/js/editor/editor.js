@@ -289,7 +289,7 @@
 
     onClick(e) {
       const img = e.target.closest && e.target.closest('img');
-      if (img && this.el.contains(img) && App.images) { App.images.select(img); return; }
+      if (img && !img.closest('.shape') && this.el.contains(img) && App.images) { App.images.select(img); return; }
       const a = e.target.closest && e.target.closest('a[href]');
       if (a && (App.isMac ? e.metaKey : e.ctrlKey)) {
         e.preventDefault();
@@ -336,6 +336,7 @@
 
     formatState() {
       const st = { hf: !!this.hfActive, image: App.images ? App.images.selected : null, shape: App.shapes ? App.shapes.current() : null, shapeText: !!this.shapeText };
+      st.picture = st.shape && st.shape.dataset.shape === 'picture' ? st.shape : null;
       const r = Sel.range();
       if (!r) return Object.assign({}, App.state || {}, st);
       let node = r.startContainer;
@@ -501,6 +502,7 @@
           run.appendChild(n);
         }
         this.fixNesting(root);
+        if (App.pictures) App.pictures.adopt(root); // loose <img> → picture objects (Word-like pictures)
         if (App.review) App.review.tidy(root);
         if (App.comments) App.comments.gc();
         if (!root.firstChild) root.innerHTML = '<p><br></p>';

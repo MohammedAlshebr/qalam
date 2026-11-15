@@ -144,6 +144,22 @@
     sendBackward: '<rect class="af" x="2.5" y="2.5" width="10" height="10"/><rect class="w" x="7.5" y="7.5" width="10" height="10"/>',
     alignObj: '<path d="M3 2.5v15"/><rect class="af" x="5" y="4.5" width="11" height="4"/><rect x="5" y="11.5" width="7" height="4"/>',
     rotate: '<path d="M15.6 10.5a5.6 5.6 0 1 1-1.8-4.4"/><path d="M14.6 2.8v3.6H11"/>',
+    // text wrapping (Layout Options) and pictures
+    wrapInline: '<path d="M2.5 4h15M2.5 8h15M2.5 16.5h4.5M13 16.5h4.5"/><rect class="af" x="7.5" y="11" width="5" height="6"/>',
+    wrapSquare: '<rect class="af" x="3" y="6" width="6.5" height="7.5"/><path d="M2.5 3.5h15M11.5 7h6M11.5 10h6M11.5 13h6M2.5 16.5h15"/>',
+    wrapTight: '<circle class="af" cx="6.5" cy="10" r="3.6"/><path d="M2.5 3.5h15M10.6 7h6.9M11.6 10h5.9M10.6 13h6.9M2.5 16.5h15"/>',
+    wrapThrough: '<path class="af" d="M3 13.8l3.6-7.6 3.6 7.6z"/><path d="M2.5 3.5h15M8.2 9h9.3M10 12.2h7.5M2.5 16.5h15"/>',
+    wrapTopBottom: '<path d="M2.5 3.5h15M2.5 6h15M2.5 14h15M2.5 16.5h15"/><rect class="af" x="6.5" y="8" width="7" height="4.4"/>',
+    wrapBehind: '<rect class="af" opacity=".5" x="5" y="5" width="10" height="10"/><path d="M2.5 4h15M2.5 8h15M2.5 12h15M2.5 16h15"/>',
+    wrapFront: '<path d="M2.5 4h15M2.5 8h15M2.5 12h15M2.5 16h15"/><rect class="af" x="5" y="5" width="10" height="10"/>',
+    picCorrections: '<circle cx="10" cy="10" r="3.6"/><path class="a" d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M4.7 15.3l1.4-1.4M13.9 6.1l1.4-1.4"/>',
+    picColor: '<path d="M10 2.8c3.1 4 5 6.6 5 9.1a5 5 0 0 1-10 0c0-2.5 1.9-5.1 5-9.1z"/><path class="af" d="M5.3 12.6a4.8 4.8 0 0 0 9.4 0z"/>',
+    picTransparency: '<rect x="3" y="3" width="14" height="14"/><path class="f" opacity=".42" d="M3 3h3.5v3.5H3zM10 3h3.5v3.5H10zM6.5 6.5H10V10H6.5zM13.5 6.5H17V10h-3.5zM3 10h3.5v3.5H3zM10 10h3.5v3.5H10zM6.5 13.5H10V17H6.5zM13.5 13.5H17V17h-3.5z"/>',
+    picChange: '<rect x="2.5" y="4" width="12" height="10" rx="1"/><path d="M2.5 11l3-3 3 3 2-2 4 4"/><path class="a" d="M17.5 11.5a4 4 0 0 1-6.6 3M17.5 11.5v-2.6M17.5 11.5h-2.6"/>',
+    picStyle: '<rect x="2.5" y="3.5" width="15" height="13" rx="1"/><rect class="w a" x="5" y="6" width="10" height="8"/><path class="a" d="M5 12.6l3-3 2 2 1.5-1.5 3.5 3"/>',
+    altText: T(10, 13.6, 7.6, 'Alt', sans + ' font-weight="700" text-anchor="middle"') + '<rect x="2.5" y="4.5" width="15" height="11" rx="2"/>',
+    crop: '<path d="M5.5 2.5v12h12"/><path d="M2.5 5.5h12v12"/>',
+    objPosition: '<rect x="3.5" y="2.5" width="13" height="15"/><rect class="af" x="5.6" y="4.6" width="5" height="4.6"/><path d="M12.4 5.6h2M12.4 8.2h2M5.6 12h8.8M5.6 14.6h8.8"/>',
   });
 
   /* Letter glyph icons. Arabic UI uses Arabic letters like Arabic MS Word: غ (bold), م (italic), ت (underline). */

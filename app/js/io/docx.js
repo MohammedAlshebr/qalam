@@ -214,7 +214,7 @@
         const instr = n.classList.contains('fld-page') ? 'PAGE' : 'NUMPAGES';
         return `<w:fldSimple w:instr=" ${instr} ">${withRev(`<w:r>${rPrXml(runProps(n, block), false)}<w:t>${esc(n.textContent || '1')}</w:t></w:r>`, revOf(n, block, o))}</w:fldSimple>`;
       }
-      if (tag === 'SPAN' && n.classList.contains('shape')) return shapeXml(n, ctx);
+      if (tag === 'SPAN' && n.classList.contains('shape')) return withRev(n.dataset.shape === 'picture' ? pictureXml(n, ctx) : shapeXml(n, ctx), revOf(n, block, o));
       if (tag === 'SPAN' && n.classList.contains('cmt')) {
         // comment anchor: range markers around the first/last piece, then the reference mark
         const inner = Array.from(n.childNodes).map(walk).join('');
@@ -277,24 +277,71 @@
     const bodyPr = line ? '<wps:bodyPr/>' : `<wps:bodyPr rot="0" vert="horz" wrap="square" lIns="91440" tIns="45720" rIns="91440" bIns="45720" anchor="${va}" anchorCtr="0"><a:noAutofit/></wps:bodyPr>`;
     const nv = line ? '<wps:cNvCnPr/>' : def.style === 'textbox' ? '<wps:cNvSpPr txBox="1"/>' : '<wps:cNvSpPr/>';
     const graphic = `<a:graphic><a:graphicData uri="${WPS}"><wps:wsp>${nv}${spPr}${txbx}${bodyPr}</wps:wsp></a:graphicData></a:graphic>`;
-    const name = esc(def.en.replace(/[:"]/g, '') + ' ' + id);
+    const name = def.en.replace(/[:"]/g, '') + ' ' + id;
+    return `<w:r><mc:AlternateContent><mc:Choice Requires="wps"><w:drawing>${drawingXml(sh, w, h, id, name, '', graphic, false)}</w:drawing></mc:Choice></mc:AlternateContent></w:r>`;
+  }
+
+  /** <wp:inline> or <wp:anchor> (position, text wrapping, stacking) around a drawing. */
+  function drawingXml(sh, w, h, id, name, descr, graphic, isPic) {
+    const S = App.shapes, emu = (px) => Math.round(px * 9525), wrap = S.wrap(sh);
     const extent = `<wp:extent cx="${emu(w)}" cy="${emu(h)}"/><wp:effectExtent l="0" t="0" r="0" b="0"/>`;
-    let drawing;
-    if (S.wrap(sh) === 'inline') drawing = `<wp:inline distT="0" distB="0" distL="0" distR="0">${extent}<wp:docPr id="${id}" name="${name}"/><wp:cNvGraphicFramePr/>${graphic}</wp:inline>`;
-    else {
-      // horizontal: from the edge of the text column where the anchor paragraph starts (Word measures from the
-      // right in right-to-left paragraphs); vertical: from the top of the anchor paragraph
-      const er = App.editor.el.getBoundingClientRect(), edX = App.layout.toDoc(er.left, er.top).x;
-      let x = S.origin(sh).x - edX + (parseFloat(sh.style.left) || 0);
-      const ap = S.anchorOf(sh);
-      if (ap && getComputedStyle(ap).direction === 'rtl') x = App.layout.g.CW - x - w;
-      const y = parseFloat(sh.style.top) || 0;
-      const z = Math.max(0, 1000 + Math.round(parseFloat(sh.dataset.z) || 0));
-      drawing = `<wp:anchor distT="0" distB="0" distL="114300" distR="114300" simplePos="0" relativeHeight="${251658240 + z * 1024}" behindDoc="${S.wrap(sh) === 'behind' ? 1 : 0}" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/>` +
-        `<wp:positionH relativeFrom="column"><wp:posOffset>${emu(x)}</wp:posOffset></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>${emu(y)}</wp:posOffset></wp:positionV>` +
-        `${extent}<wp:wrapNone/><wp:docPr id="${id}" name="${name}"/><wp:cNvGraphicFramePr/>${graphic}</wp:anchor>`;
-    }
-    return `<w:r><mc:AlternateContent><mc:Choice Requires="wps"><w:drawing>${drawing}</w:drawing></mc:Choice></mc:AlternateContent></w:r>`;
+    const docPr = `<wp:docPr id="${id}" name="${esc(name)}"${descr ? ` descr="${descr}"` : ''}/>`;
+    const frame = isPic ? '<wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr>' : '<wp:cNvGraphicFramePr/>';
+    if (wrap === 'inline') return `<wp:inline distT="0" distB="0" distL="0" distR="0">${extent}${docPr}${frame}${graphic}</wp:inline>`;
+    // horizontal: from the edge of the text column where the anchor paragraph starts (Word measures from the
+    // right in right-to-left paragraphs); vertical: from the top of the anchor paragraph
+    const er = App.editor.el.getBoundingClientRect(), edX = App.layout.toDoc(er.left, er.top).x;
+    let x = S.origin(sh).x - edX + (parseFloat(sh.style.left) || 0);
+    const ap = S.anchorOf(sh);
+    if (ap && getComputedStyle(ap).direction === 'rtl') x = App.layout.g.CW - x - w;
+    const y = parseFloat(sh.style.top) || 0;
+    // Word has one relativeHeight order for the whole document: keep Behind Text objects below the ones above the text
+    const z = Math.max(0, Math.round(parseFloat(sh.dataset.z) || 0)) + (wrap === 'behind' ? 0 : 1000);
+    const d = (k, def) => emu(sh.dataset['dist' + k] != null ? +sh.dataset['dist' + k] : def);
+    const poly = '<wp:wrapPolygon edited="0"><wp:start x="0" y="0"/><wp:lineTo x="0" y="21600"/><wp:lineTo x="21600" y="21600"/><wp:lineTo x="21600" y="0"/><wp:lineTo x="0" y="0"/></wp:wrapPolygon>';
+    const wrapX = wrap === 'square' ? '<wp:wrapSquare wrapText="largest"/>' : wrap === 'tight' ? `<wp:wrapTight wrapText="largest">${poly}</wp:wrapTight>` : wrap === 'through' ? `<wp:wrapThrough wrapText="largest">${poly}</wp:wrapThrough>` : wrap === 'topBottom' ? '<wp:wrapTopAndBottom/>' : '<wp:wrapNone/>';
+    return `<wp:anchor distT="${d('t', 0)}" distB="${d('b', 0)}" distL="${d('l', 12)}" distR="${d('r', 12)}" simplePos="0" relativeHeight="${251658240 + z * 1024}" behindDoc="${wrap === 'behind' ? 1 : 0}" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/>` +
+      `<wp:positionH relativeFrom="column"><wp:posOffset>${emu(x)}</wp:posOffset></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>${emu(y)}</wp:posOffset></wp:positionV>` +
+      `${extent}${wrapX}${docPr}${frame}${graphic}</wp:anchor>`;
+  }
+
+  /** A picture object: DrawingML picture with crop, colour adjustments, border, effects and alt text. */
+  function pictureXml(sh, ctx) {
+    const S = App.shapes, P = App.pictures;
+    const img = sh.querySelector('img'), info = img && ctx.shared.images.get(img);
+    if (!info) return '';
+    if (!info.rels) info.rels = new Map();
+    let rid = info.rels.get(ctx);
+    if (!rid) { rid = addRel(ctx, 'image', 'media/' + info.name); info.rels.set(ctx, rid); }
+    const { w, h } = S.size(sh);
+    const emu = (px) => Math.round(px * 9525), n = (v, d) => (v == null || v === '' || isNaN(+v) ? d : +v);
+    const id = ++ctx.shared.docPr, ds = sh.dataset;
+    const descr = esc(img.getAttribute('alt') || '');
+    const [cl, ct, cr, cb] = P.crop(sh);
+    const srcRect = cl || ct || cr || cb ? `<a:srcRect l="${Math.round(cl * 100000)}" t="${Math.round(ct * 100000)}" r="${Math.round(cr * 100000)}" b="${Math.round(cb * 100000)}"/>` : '';
+    let fx = '';
+    const tr = n(ds.transp, 0), br = n(ds.bright, 0), co = n(ds.contrast, 0), sat = n(ds.sat, 100);
+    if (tr) fx += `<a:alphaModFix amt="${Math.round((100 - tr) * 1000)}"/>`;
+    if (ds.recolor === 'bw') fx += '<a:biLevel thresh="50000"/>';
+    if (ds.recolor === 'sepia') fx += '<a:duotone><a:prstClr val="black"/><a:srgbClr val="D9C3A5"><a:tint val="50000"/><a:satMod val="180000"/></a:srgbClr></a:duotone>';
+    if (ds.recolor === 'gray' || (sat === 0 && !ds.recolor)) fx += '<a:grayscl/>';
+    if (ds.recolor === 'wash') fx += '<a:lum bright="70000" contrast="-70000"/>';
+    else if (br || co) fx += `<a:lum${br ? ` bright="${Math.round(br * 1000)}"` : ''}${co ? ` contrast="${Math.round(co * 1000)}"` : ''}/>`;
+    const fl = S.flips(sh), rot = S.rot(sh);
+    const xa = (rot ? ` rot="${Math.round(rot * 60000)}"` : '') + (fl.h ? ' flipH="1"' : '') + (fl.v ? ' flipV="1"' : '');
+    const geo = ds.pgeo === 'oval' ? 'ellipse' : ds.pgeo === 'round' ? 'roundRect' : ds.pgeo === 'diag' ? 'round2DiagRect' : 'rect';
+    const lc = ds.line, lw = n(ds.lw, 0);
+    const ln = lc && lc !== 'none' && lw > 0 && hex(lc) ? `<a:ln w="${emu(lw)}"><a:solidFill><a:srgbClr val="${hex(lc)}"/></a:solidFill>${DASH_X[ds.dash] ? `<a:prstDash val="${DASH_X[ds.dash]}"/>` : ''}</a:ln>` : '';
+    let eff = '';
+    if (ds.shadow === '1') eff += '<a:outerShdw blurRad="76200" dist="38100" dir="2700000" algn="tl" rotWithShape="0"><a:srgbClr val="000000"><a:alpha val="45000"/></a:srgbClr></a:outerShdw>';
+    if (ds.shadow === 'c') eff += '<a:outerShdw blurRad="114300" dist="0" dir="0" algn="ctr" rotWithShape="0"><a:srgbClr val="000000"><a:alpha val="55000"/></a:srgbClr></a:outerShdw>';
+    if (ds.reflect === '1') eff += '<a:reflection blurRad="6350" stA="38000" endPos="45000" dist="25400" dir="5400000" sy="-100000" algn="bl" rotWithShape="0"/>';
+    if (n(ds.soft, 0)) eff += `<a:softEdge rad="${emu(n(ds.soft, 0))}"/>`;
+    const spPr = `<pic:spPr><a:xfrm${xa}><a:off x="0" y="0"/><a:ext cx="${emu(w)}" cy="${emu(h)}"/></a:xfrm><a:prstGeom prst="${geo}"><a:avLst/></a:prstGeom>${ln}${eff ? `<a:effectLst>${eff}</a:effectLst>` : ''}</pic:spPr>`;
+    const pic = `<pic:pic><pic:nvPicPr><pic:cNvPr id="${id}" name="${info.name}"${descr ? ` descr="${descr}"` : ''}/><pic:cNvPicPr><a:picLocks noChangeAspect="1"/></pic:cNvPicPr></pic:nvPicPr>` +
+      `<pic:blipFill><a:blip r:embed="${rid}">${fx}</a:blip>${srcRect}<a:stretch><a:fillRect/></a:stretch></pic:blipFill>${spPr}</pic:pic>`;
+    const graphic = `<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">${pic}</a:graphicData></a:graphic>`;
+    return `<w:r><w:drawing>${drawingXml(sh, w, h, id, 'Picture ' + id, descr, graphic, true)}</w:drawing></w:r>`;
   }
 
   function pPrXml(block, src, o) {
@@ -690,8 +737,7 @@
     const nv = kid(wsp, 'cNvSpPr');
     if (type === 'rect' && nv && nv.getAttribute('txBox') === '1') type = 'textbox';
     const def = App.shapeDefs.get(type);
-    const behind = anchor.getAttribute('behindDoc') === '1';
-    const sh = App.shapes.build(type, { w, h, wrap: inline ? 'inline' : behind ? 'behind' : 'front' });
+    const sh = App.shapes.build(type, { w, h, wrap: inline ? 'inline' : 'front' });
     const av = pg && kid(pg, 'avLst');
     if (av && def.adj) {
       const names = App.shapeDefs.adjNames(type), vals = def.adj.slice();
@@ -755,35 +801,101 @@
     }
     const bodyPr = kid(wsp, 'bodyPr'), anc = bodyPr && bodyPr.getAttribute('anchor');
     if (anc && sh.querySelector('.shape-text')) sh.dataset.valign = anc === 't' ? 'top' : anc === 'b' ? 'bottom' : 'middle';
-    // position (floating shapes)
-    if (!inline) {
-      const G = ctx.geo, ph = kid(anchor, 'positionH'), pv = kid(anchor, 'positionV');
-      let x = 0;
-      if (ph) {
-        const rel = ph.getAttribute('relativeFrom') || 'column', off = kid(ph, 'posOffset'), al = kid(ph, 'align');
-        const base = rel === 'page' || rel === 'leftMargin' ? -G.ML : rel === 'rightMargin' ? G.CW : 0;
-        const span = rel === 'page' ? G.PW : rel === 'leftMargin' ? G.ML : rel === 'rightMargin' ? G.PW - G.ML - G.CW : G.CW;
-        if (off) {
-          x = base + +off.textContent / 9525;
-          if (ctx.paraRTL && rel !== 'leftMargin' && rel !== 'rightMargin') x = base + span - (x - base) - w; // measured from the right
-        } else if (al) x = base + (al.textContent === 'center' ? (span - w) / 2 : /right|outside/.test(al.textContent) ? span - w : 0);
-      }
-      sh.style.left = U.round(x, 2) + 'px';
-      sh.style.top = '0px';
-      if (pv) {
-        const rel = pv.getAttribute('relativeFrom') || 'paragraph', off = kid(pv, 'posOffset'), al = kid(pv, 'align');
-        const y = off ? +off.textContent / 9525 : 0;
-        const alignIn = (span) => (al ? (al.textContent === 'center' ? (span - h) / 2 : al.textContent === 'bottom' ? span - h : 0) : y);
-        if (rel === 'paragraph' || rel === 'line') sh.style.top = U.round(y, 2) + 'px';
-        else {
-          const py = rel === 'page' ? alignIn(G.PH) : rel === 'margin' ? G.MT + alignIn(G.CH) : rel === 'bottomMargin' ? G.PH - G.MB + y : y;
-          sh.setAttribute('data-vrel', 'page'); // resolved against the anchor's page after loading
-          sh.setAttribute('data-py', String(U.round(py, 2)));
-        }
-      }
-      const rh = +(anchor.getAttribute('relativeHeight') || 0);
-      if (rh) sh.dataset.z = String(Math.max(1, Math.round((rh - 251658240) / 1024)));
+    applyAnchor(sh, anchor, ctx, w, h); // wrapping, position, stacking
+    App.shapes.render(sh);
+    return sh;
+  }
+
+  /** Wrapping, distances, position and stacking of a floating drawing (<wp:anchor>). */
+  function applyAnchor(sh, anchor, ctx, w, h) {
+    if (anchor.localName === 'inline') { sh.dataset.wrap = 'inline'; return; }
+    const wrapEl = Array.from(anchor.children).find((c) => /^wrap/.test(c.localName));
+    const kind = wrapEl ? wrapEl.localName : 'wrapNone';
+    sh.dataset.wrap = { wrapSquare: 'square', wrapTight: 'tight', wrapThrough: 'through', wrapTopAndBottom: 'topBottom' }[kind] || (anchor.getAttribute('behindDoc') === '1' ? 'behind' : 'front');
+    ['T', 'B', 'L', 'R'].forEach((k) => { const v = anchor.getAttribute('dist' + k); if (v != null && v !== '') sh.dataset['dist' + k.toLowerCase()] = String(U.round(+v / 9525, 2)); });
+    const G = ctx.geo, ph = kid(anchor, 'positionH'), pv = kid(anchor, 'positionV');
+    let x = 0;
+    if (ph) {
+      const rel = ph.getAttribute('relativeFrom') || 'column', off = kid(ph, 'posOffset'), al = kid(ph, 'align');
+      const base = rel === 'page' || rel === 'leftMargin' ? -G.ML : rel === 'rightMargin' ? G.CW : 0;
+      const span = rel === 'page' ? G.PW : rel === 'leftMargin' ? G.ML : rel === 'rightMargin' ? G.PW - G.ML - G.CW : G.CW;
+      if (off) {
+        x = base + +off.textContent / 9525;
+        if (ctx.paraRTL && rel !== 'leftMargin' && rel !== 'rightMargin') x = base + span - (x - base) - w; // measured from the right
+      } else if (al) x = base + (al.textContent === 'center' ? (span - w) / 2 : /right|outside/.test(al.textContent) ? span - w : 0);
     }
+    sh.style.left = U.round(x, 2) + 'px';
+    sh.style.top = '0px';
+    if (pv) {
+      const rel = pv.getAttribute('relativeFrom') || 'paragraph', off = kid(pv, 'posOffset'), al = kid(pv, 'align');
+      const y = off ? +off.textContent / 9525 : 0;
+      const alignIn = (span) => (al ? (al.textContent === 'center' ? (span - h) / 2 : al.textContent === 'bottom' ? span - h : 0) : y);
+      if (rel === 'paragraph' || rel === 'line') sh.style.top = U.round(y, 2) + 'px';
+      else {
+        const py = rel === 'page' ? alignIn(G.PH) : rel === 'margin' ? G.MT + alignIn(G.CH) : rel === 'bottomMargin' ? G.PH - G.MB + y : y;
+        sh.setAttribute('data-vrel', 'page'); // resolved against the anchor's page after loading
+        sh.setAttribute('data-py', String(U.round(py, 2)));
+      }
+    }
+    // raw value here; normalizeZ keeps only the order once the whole part is converted
+    if (anchor.hasAttribute('relativeHeight')) sh.dataset.z = String(+anchor.getAttribute('relativeHeight') || 0);
+  }
+
+  /** A Qalam picture object from a <w:drawing> holding a DrawingML picture (pic:pic). */
+  async function pictureFromDrawing(c, ctx) {
+    const anchor = kid(c, 'anchor') || kid(c, 'inline');
+    const blip = c.getElementsByTagNameNS(A_NS, 'blip')[0];
+    const rid = blip && (blip.getAttributeNS(R, 'embed') || blip.getAttributeNS(R, 'link'));
+    const ext = anchor && kid(anchor, 'extent');
+    const cx = ext ? +ext.getAttribute('cx') : 0, cy = ext ? +ext.getAttribute('cy') : 0;
+    const img = rid ? await imageFromRid(rid, ctx, cx, cy) : null;
+    if (!img || !anchor || !App.pictures) return img;
+    const docPr = kid(anchor, 'docPr');
+    if (docPr && docPr.getAttribute('descr')) img.setAttribute('alt', docPr.getAttribute('descr'));
+    const w = cx / 9525, h = cy / 9525;
+    const sh = App.pictures.fromImg(img);
+    if (w > 0 && h > 0) { sh.style.width = U.round(w, 2) + 'px'; sh.style.height = U.round(h, 2) + 'px'; delete sh.dataset.autosize; }
+    sh.querySelector('.pic-box').appendChild(img);
+    const sr = c.getElementsByTagNameNS(A_NS, 'srcRect')[0];
+    if (sr) { const v = ['l', 't', 'r', 'b'].map((k) => Math.max(0, Math.min(0.98, (+(sr.getAttribute(k) || 0)) / 100000))); if (v.some((x) => x)) sh.dataset.crop = v.map((x) => U.round(x, 4)).join(','); }
+    if (blip) {
+      for (const e of Array.from(blip.children)) {
+        if (e.localName === 'lum') { const b = +(e.getAttribute('bright') || 0) / 1000, k = +(e.getAttribute('contrast') || 0) / 1000; if (b >= 60 && k <= -60) sh.dataset.recolor = 'wash'; else { if (b) sh.dataset.bright = String(Math.round(b)); if (k) sh.dataset.contrast = String(Math.round(k)); } }
+        else if (e.localName === 'grayscl') sh.dataset.recolor = 'gray';
+        else if (e.localName === 'biLevel') sh.dataset.recolor = 'bw';
+        else if (e.localName === 'duotone') sh.dataset.recolor = 'sepia';
+        else if (e.localName === 'alphaModFix') { const a = +(e.getAttribute('amt') || 100000) / 1000; if (a < 100) sh.dataset.transp = String(Math.round(100 - a)); }
+      }
+    }
+    const pic = c.getElementsByTagNameNS('http://schemas.openxmlformats.org/drawingml/2006/picture', 'pic')[0];
+    const spPr = pic && kid(pic, 'spPr');
+    if (spPr) {
+      const xfrm = kid(spPr, 'xfrm');
+      if (xfrm) {
+        const r = +(xfrm.getAttribute('rot') || 0) / 60000;
+        if (r) sh.dataset.rot = String(U.round(((r % 360) + 360) % 360, 2));
+        const f = (xfrm.getAttribute('flipH') === '1' ? 'h' : '') + (xfrm.getAttribute('flipV') === '1' ? 'v' : '');
+        if (f) sh.dataset.flip = f;
+      }
+      const pg = kid(spPr, 'prstGeom'), pr = pg && pg.getAttribute('prst');
+      if (pr === 'ellipse') sh.dataset.pgeo = 'oval'; else if (pr === 'roundRect') sh.dataset.pgeo = 'round'; else if (pr === 'round2DiagRect') sh.dataset.pgeo = 'diag';
+      const ln = kid(spPr, 'ln');
+      if (ln && !kid(ln, 'noFill')) {
+        const col = colorOf(kid(ln, 'solidFill'), ctx);
+        if (col) { sh.dataset.line = col; sh.dataset.lw = String(U.round((+(ln.getAttribute('w') || 9525)) / 9525, 2)); }
+        const pd = kid(ln, 'prstDash'), dv = pd && pd.getAttribute('val');
+        if (dv && dv !== 'solid') sh.dataset.dash = /sysDot|^dot$/.test(dv) ? 'sqdot' : /dashDot/i.test(dv) ? 'dashdot' : /lgDash/.test(dv) ? 'longdash' : 'dash';
+      }
+      const eff = kid(spPr, 'effectLst');
+      if (eff) {
+        const sd = kid(eff, 'outerShdw');
+        if (sd) sh.dataset.shadow = sd.getAttribute('algn') === 'ctr' || !+(sd.getAttribute('dist') || 0) ? 'c' : '1';
+        if (kid(eff, 'reflection')) sh.dataset.reflect = '1';
+        const se = kid(eff, 'softEdge');
+        if (se) sh.dataset.soft = String(U.round(+(se.getAttribute('rad') || 0) / 9525, 2));
+      }
+    }
+    applyAnchor(sh, anchor, ctx, w, h);
     App.shapes.render(sh);
     return sh;
   }
@@ -925,12 +1037,22 @@
     const docDir = (sect && on(kid(sect, 'bidi'))) || rtlCount * 2 >= paras.length ? 'rtl' : 'ltr';
     const geo = (() => {
       const sz = sect && kid(sect, 'pgSz'), mg = sect && kid(sect, 'pgMar'), v = (el2, n, d) => (el2 && at(el2, n) != null ? Math.abs(+at(el2, n)) / 20 : d);
-      const pw = v(sz, 'w', 595.28), ph = v(sz, 'h', 841.89), m = { t: v(mg, 'top', 72), b: v(mg, 'bottom', 72), l: v(mg, 'left', 72), r: v(mg, 'right', 72) }, px = U.ptToPx;
-      return { PW: px(pw), PH: px(ph), ML: px(m.l), MT: px(m.t), MB: px(m.b), CW: px(pw - m.l - m.r), CH: px(ph - m.t - m.b) };
+      let pw = v(sz, 'w', 595.28), ph = v(sz, 'h', 841.89);
+      const m = { t: v(mg, 'top', 72), b: v(mg, 'bottom', 72), l: v(mg, 'left', 72), r: v(mg, 'right', 72) };
+      // the page exactly as Qalam will lay it out (known paper sizes snap to their size, lengths round to whole pixels, as in
+      // App.layout.geom), so positions measured from the right in right-to-left paragraphs come back to the same spot
+      const land = pw > ph;
+      if (land) [pw, ph] = [ph, pw];
+      const key = Object.keys(App.layout.PAPERS).find((k) => { const [a, b] = App.layout.PAPERS[k]; return Math.abs(a - pw) < 3 && Math.abs(b - ph) < 3; });
+      if (key) [pw, ph] = App.layout.PAPERS[key];
+      if (land) [pw, ph] = [ph, pw];
+      const px = (n) => Math.round(U.ptToPx(n));
+      const PW = px(pw), PH = px(ph), ML = px(m.l), MR = px(m.r), MT = px(m.t), MB = px(m.b);
+      return { PW, PH, ML, MT, MB, CW: Math.max(48, PW - ML - MR), CH: Math.max(48, PH - MT - MB) };
     })();
     const ctx = { z, rels, styles, numbering, base: 'word/', docDir, defFont, defSize, geo, theme: await loadTheme(z, rels) };
     const cm = await loadComments(z, rels);
-    const anchored = anchorComments(await convertBlocks(body, ctx), cm);
+    const anchored = anchorComments(normalizeZ(await convertBlocks(body, ctx)), cm);
     const html = anchored.html;
     const setTxt = await z.text('word/settings.xml');
     const track = !!setTxt && /<w:trackRevisions(?![^>]*w:val="(?:0|false|off)")[^>]*\/?>/.test(setTxt);
@@ -967,7 +1089,7 @@
         if (!txt) continue;
         const hd = parseXML(txt).documentElement;
         const hrels = await loadRels(z, path.replace(/([^/]+)$/, '_rels/$1.rels'));
-        const out = (await convertBlocks(hd, Object.assign({}, ctx, { rels: hrels, base: path.replace(/[^/]+$/, '') }))).replace(MARK_RE, '');
+        const out = normalizeZ(await convertBlocks(hd, Object.assign({}, ctx, { rels: hrels, base: path.replace(/[^/]+$/, '') }))).replace(MARK_RE, '');
         if (kind === 'header') header = out; else footer = out;
       }
     }
@@ -975,6 +1097,17 @@
     const core = await z.text('docProps/core.xml');
     if (core) { const m = /<dc:title>([^<]*)<\/dc:title>/.exec(core); if (m) title = m[1]; }
     return { html, header, footer, settings: s, title, comments: anchored.comments, track };
+  }
+
+  /** Stacking order of the floating objects in one converted part. relativeHeight values differ wildly between
+   *  producers (Word counts up from 251658240 in steps of 1024, LibreOffice from 0), so keep only their order, as 1…n. */
+  function normalizeZ(html) {
+    if (!/\sdata-z="/.test(html)) return html;
+    const t = document.createElement('template');
+    t.innerHTML = html;
+    Array.from(t.content.querySelectorAll('.shape[data-z]')).map((s, i) => ({ s, i, z: +s.getAttribute('data-z') || 0 }))
+      .sort((a, b) => a.z - b.z || a.i - b.i).forEach((o, k) => o.s.setAttribute('data-z', String(k + 1)));
+    return t.innerHTML;
   }
 
   async function convertBlocks(container, ctx) {
@@ -1172,6 +1305,10 @@
         else if (n === 'drawing' && c.getElementsByTagNameNS(WPS, 'wsp')[0] && !c.getElementsByTagNameNS('http://schemas.microsoft.com/office/word/2010/wordprocessingGroup', 'wgp')[0]) {
           const shp = await shapeFromDrawing(c, c.getElementsByTagNameNS(WPS, 'wsp')[0], ctx);
           if (shp) target.appendChild(shp);
+        }
+        else if (n === 'drawing' && c.getElementsByTagNameNS('http://schemas.openxmlformats.org/drawingml/2006/picture', 'pic')[0]) {
+          const pc = await pictureFromDrawing(c, ctx);
+          if (pc) target.appendChild(pc);
         }
         else if (n === 'drawing' || n === 'pict' || n === 'object') {
           const blip = c.getElementsByTagNameNS('http://schemas.openxmlformats.org/drawingml/2006/main', 'blip')[0];

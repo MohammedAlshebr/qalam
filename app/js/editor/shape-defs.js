@@ -174,6 +174,9 @@
   const g21 = (list, w, h) => poly(list.map(([x, y]) => [(x / 21600) * w, (y / 21600) * h]));
 
   const DEFS = {
+    /* ---- pictures (not in the gallery: Insert › Pictures) ---- */
+    picture: { ar: 'صورة', en: 'Picture', prst: 'rect', picture: true, paths: (w, h) => one(poly([[0, 0], [w, 0], [w, h], [0, h]])) },
+
     /* ---- lines ---- */
     line: { ar: 'خط', en: 'Line', prst: 'line', kind: 'line', arrows: 'none' },
     lineArrow: { ar: 'سهم: خط', en: 'Line Arrow', prst: 'line', kind: 'line', arrows: 'end' },

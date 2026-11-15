@@ -5,7 +5,10 @@
  * height of a page's text area, then a full-width float covering [bottom margin + gap + top margin].
  * Lines of text cannot overlap the full-width floats, so the browser itself pushes each line that
  * doesn't fit onto the next page — real line-by-line pagination with no DOM surgery.
- * Tables (which avoid floats as a whole) and page breaks get a little extra help in paginate(). */
+ * Tables (which avoid floats as a whole) and page breaks get a little extra help in paginate().
+ * Text wrapping (pictures/shapes with Square, Tight, Through or Top and Bottom wrapping) uses the same trick:
+ * the object's area becomes an extra float in that sequence (left or right side, or full width), so lines
+ * flow beside or below it. Objects move with their paragraph, so paginate() repeats until positions settle. */
 (function () {
   'use strict';
   const U = App.util, Sel = App.sel, t = App.t;
@@ -104,8 +107,10 @@
       const g = this.g;
       this.clearArtifacts();
       let count = Math.max(this.floatCount, Math.ceil(editor.offsetHeight / g.CH) + 3, 4);
-      for (let attempt = 0; attempt < 6; attempt++) {
+      let excl = this._excl || [], pages = this.pages;
+      for (let attempt = 0; attempt < 10; attempt++) {
         const suppressed = new Set();
+        this._excl = excl;
         this.buildFloats(count, suppressed);
         const kids = editor.children;
         for (let i = 0; i < kids.length; i++) {
@@ -114,28 +119,66 @@
           else if (el.tagName === 'TABLE') this.layoutTable(el, g, suppressed);
         }
         const h = editor.offsetHeight;
-        const pages = Math.max(1, Math.floor(Math.max(0, h - 1) / g.STEP) + 1);
-        if (pages + 2 <= count) { this.pages = pages; break; }
+        pages = Math.max(1, Math.floor(Math.max(0, h - 1) / g.STEP) + 1);
+        if (pages + 2 > count) { this.clearArtifacts(); count = pages + 6; continue; }
+        // wrapped objects move with their paragraphs: recompute their areas until they stop moving
+        const next = App.shapes ? App.shapes.exclusions() : [];
+        if (sameExcl(next, excl) || attempt === 9) break;
+        excl = next;
         this.clearArtifacts();
-        count = pages + 6;
       }
+      this.pages = pages;
       this.renderSheets();
       App.emit('layout');
     },
 
     buildFloats(count, suppressed) {
-      const g = this.g;
-      const key = count + '|' + Array.from(suppressed).sort((a, b) => a - b).join(',') + '|' + g.CH + '|' + g.D;
+      const g = this.g, excl = this._excl || [];
+      const key = count + '|' + Array.from(suppressed).sort((a, b) => a - b).join(',') + '|' + g.CH + '|' + g.D + '|' + excl.map((e) => e.side + e.top.toFixed(1) + ':' + e.bottom.toFixed(1) + ':' + e.w.toFixed(1)).join(',');
       if (key === this._floatKey) return;
       this._floatKey = key;
       this.floatCount = count;
-      let html = '', sp = g.CH;
-      for (let k = 0; k < count; k++) {
-        if (suppressed.has(k)) { sp += g.D + g.CH; continue; }
-        html += `<div class="pg-sp" style="height:${sp}px"></div><div class="pg-gap" style="height:${g.D}px"></div>`;
-        sp = g.CH;
+      if (!excl.length) {
+        let html = '', sp = g.CH;
+        for (let k = 0; k < count; k++) {
+          if (suppressed.has(k)) { sp += g.D + g.CH; continue; }
+          html += `<div class="pg-sp" style="height:${sp}px"></div><div class="pg-gap" style="height:${g.D}px"></div>`;
+          sp = g.CH;
+        }
+        floats.innerHTML = html;
+        return;
       }
-      floats.innerHTML = html;
+      // Left side: page gaps (full width) and left exclusions; right side: right exclusions.
+      // Each side becomes a gap-free column of floats (zero-width spacers in between); both columns are then
+      // written in order of their top edge, which keeps every float exactly where it belongs.
+      const left = [], right = [];
+      for (let k = 0; k < count; k++) if (!suppressed.has(k)) left.push({ top: k * g.STEP + g.CH, bottom: (k + 1) * g.STEP, w: Infinity });
+      excl.forEach((e) => (e.side === 'right' ? right : left).push({ top: e.top, bottom: e.bottom, w: e.w }));
+      const column = (items, side) => {
+        const pts = Array.from(new Set(items.flatMap((x) => [x.top, x.bottom]))).sort((a, b) => a - b);
+        const segs = [];
+        for (let q = 0; q < pts.length - 1; q++) {
+          const a = pts[q], b = pts[q + 1];
+          if (b - a < 0.01) continue;
+          let w = 0;
+          for (const x of items) if (x.top <= a + 0.001 && x.bottom >= b - 0.001) w = Math.max(w, x.w);
+          if (w <= 0) continue;
+          const last = segs[segs.length - 1];
+          if (last && Math.abs(last.bottom - a) < 0.01 && last.w === w) last.bottom = b; else segs.push({ top: a, bottom: b, w });
+        }
+        const out = [];
+        let y = 0;
+        const spacer = side === 'left' ? 'pg-sp' : 'pg-spr', box = side === 'left' ? 'pg-ex' : 'pg-exr';
+        for (const sgm of segs) {
+          if (sgm.top > y + 0.01) out.push({ top: y, html: `<div class="${spacer}" style="height:${U.round(sgm.top - y, 3)}px"></div>` });
+          const h = U.round(sgm.bottom - sgm.top, 3);
+          out.push({ top: sgm.top, html: sgm.w === Infinity ? (side === 'left' ? `<div class="pg-gap" style="height:${h}px"></div>` : `<div class="${box}" style="height:${h}px;width:100%"></div>`) : `<div class="${box}" style="height:${h}px;width:${U.round(Math.min(sgm.w, g.CW), 2)}px"></div>` });
+          y = sgm.bottom;
+        }
+        return out;
+      };
+      const all = column(left, 'left').concat(column(right, 'right')).sort((a, b) => a.top - b.top);
+      floats.innerHTML = all.map((x) => x.html).join('');
     },
 
     /** A page break fills the rest of its page, so what follows starts on the next page. */
@@ -618,6 +661,15 @@
       } catch (e) { console.error(e); cleanup(); }
     },
   });
+
+  function sameExcl(a, b) {
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+      const x = a[i], y = b[i];
+      if (x.side !== y.side || Math.abs(x.top - y.top) > 0.5 || Math.abs(x.bottom - y.bottom) > 0.5 || (x.w !== y.w && Math.abs(x.w - y.w) > 0.5)) return false;
+    }
+    return true;
+  }
 
   /* ---------------- commands ---------------- */
   const setPage = (fn) => {

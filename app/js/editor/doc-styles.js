@@ -56,6 +56,9 @@
 .doc .shape[data-valign="top"] > .shape-text { justify-content: flex-start; }
 .doc .shape[data-valign="bottom"] > .shape-text { justify-content: flex-end; }
 .doc .shape.sh-shadow > svg { filter: drop-shadow(2px 3px 2.5px rgba(0,0,0,.35)); }
+.doc .shape[data-shape="picture"][data-wrap="inline"] { vertical-align: baseline; }
+.doc .shape > .pic-box { position: absolute; inset: 0; display: block; overflow: hidden; }
+.doc .shape > .pic-box > img { position: absolute; display: block; max-width: none; max-height: none; margin: 0; }
 `;
 
   /* Extra on-screen-only rules (formatting marks, field shading...). */

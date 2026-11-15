@@ -103,7 +103,17 @@
   const dashMenu = () => { const s = curShape(), d = (s && s.dataset.dash) || 'solid'; return ['solid', 'dot', 'sqdot', 'dash', 'dashdot', 'longdash'].map((k) => ({ label: t('dash.' + k), checked: d === k, action: () => App.commands.exec('shapeDash', k) })); };
   const arrowsMenu = () => { const s = curShape(), a = s ? s.dataset.arrows || App.shapes.defOf(s).arrows || 'none' : 'none'; return ['none', 'end', 'start', 'both'].map((k) => ({ label: t('arrows.' + k), checked: a === k, action: () => App.commands.exec('shapeArrows', k) })); };
   const valignMenu = () => { const s = curShape(), v = (s && s.dataset.valign) || 'middle'; return ['top', 'middle', 'bottom'].map((k) => ({ label: t('valign.' + k), checked: v === k, action: () => App.commands.exec('shapeVAlign', k) })); };
-  const wrapMenu = () => { const s = curShape(), w = s ? App.shapes.wrap(s) : ''; return ['inline', 'front', 'behind'].map((k) => ({ label: t('wrap.' + k), checked: w === k, action: () => App.commands.exec('shapeWrap', k) })); };
+  const wrapMenu = () => { const s = curShape(), w = s ? App.shapes.wrap(s) : ''; return App.shapes.WRAPS.map((k) => ({ label: t('wrap.' + k), icon: 'wrap' + k[0].toUpperCase() + k.slice(1), checked: w === k, action: () => App.commands.exec('shapeWrap', k) })); };
+  // pictures
+  const panel = (fn) => () => [{ type: 'custom', el: fn() }];
+  const picEffectsMenu = () => {
+    const s = curShape() || {}, ds = s.dataset || {};
+    return [
+      { label: t('pic.shadow'), icon: 'effects', submenu: () => [['', 'pic.none'], ['1', 'pic.shadowOuter'], ['c', 'pic.shadowCenter']].map(([v, k]) => ({ label: t(k), checked: (ds.shadow || '') === v, action: () => App.commands.exec('picShadow', v) })) },
+      { label: t('pic.reflection'), icon: 'effects', submenu: () => [['', 'pic.none'], ['1', 'pic.reflectionOn']].map(([v, k]) => ({ label: t(k), checked: (ds.reflect || '') === v, action: () => App.commands.exec('picReflect', v) })) },
+      { label: t('pic.softEdges'), icon: 'effects', submenu: () => [0, 2.5, 5, 10, 25, 50].map((pt) => ({ label: pt ? pt + ' ' + t('unit.pt') : t('pic.none'), checked: Math.abs((+ds.soft || 0) - App.util.ptToPx(pt)) < 0.5, action: () => App.commands.exec('picSoft', pt ? App.util.round(App.util.ptToPx(pt), 2) : 0) })) },
+    ];
+  };
   const alignObjMenu = () => [['left', 'right', 'center'], ['top', 'middle', 'bottom']].flatMap((grp, gi) => (gi ? [{ type: 'sep' }] : []).concat(grp.map((k) => ({ label: t('salign.' + k), action: () => App.commands.exec('shapeAlign', k) }))));
   const markupOptions = () => App.track.MODES.map((m) => ({ value: m, label: t('markup.' + m) }));
   const acceptMenu = () => [it('acceptChange', null, { label: t('cmd.acceptNext') }), it('acceptThis'), { type: 'sep' }, it('acceptAll'), it('acceptAllStop')];
@@ -221,7 +231,7 @@
         { type: 'color', cmd: 'cellShading', palette: 'theme', size: 'big', noAuto: true },
       ] },
     ] },
-    { id: 'shapeTab', label: 'tab.shape', contextual: (s) => !!s.shape, autoSelect: true, groups: [
+    { id: 'shapeTab', label: 'tab.shape', contextual: (s) => !!s.shape && !s.picture, autoSelect: true, groups: [
       { id: 'insertShapes', label: 'grp.insertShapes', items: [
         { cmd: 'shapes', size: 'big', menu: shapesMenu('draw') },
         { type: 'col', items: [{ cmd: 'changeShape', label: true, menu: shapesMenu('change') }, { cmd: 'textBox', label: true }, { cmd: 'shapeText', label: true }] },
@@ -240,12 +250,26 @@
       ] },
       { id: 'size', label: 'grp.size', items: [{ type: 'col', items: [{ type: 'spin', cmd: 'shapeHeight', step: 'len' }, { type: 'spin', cmd: 'shapeWidth', step: 'len' }] }] },
     ] },
-    { id: 'pictureTab', label: 'tab.picture', contextual: (s) => !!s.image, groups: [
-      { id: 'size', label: 'grp.size', items: [{ cmd: 'imgReset', size: 'big' }, { cmd: 'imgWidth', size: 'big', menu: () => [25, 50, 75, 100].map((p) => ({ label: p + '%', action: () => App.commands.exec('imgWidth', p) })) }] },
-      { id: 'arrange', label: 'grp.arrange', items: [
-        { type: 'rows', rows: [() => (ar() ? [{ cmd: 'alignRight' }, { cmd: 'alignCenter' }, { cmd: 'alignLeft' }] : [{ cmd: 'alignLeft' }, { cmd: 'alignCenter' }, { cmd: 'alignRight' }])] },
-        { cmd: 'imgBorder', size: 'big' }, { cmd: 'imgDelete', size: 'big' },
+    { id: 'pictureTab', label: 'tab.picture', contextual: (s) => !!s.picture || !!s.image, autoSelect: true, groups: [
+      { id: 'adjust', label: 'grp.adjust', items: [
+        { cmd: 'picCorrections', size: 'big', menu: panel(() => App.pictures.correctionsPanel()) },
+        { cmd: 'picColor', size: 'big', menu: panel(() => App.pictures.colorPanel()) },
+        { cmd: 'picTransparency', size: 'big', menu: panel(() => App.pictures.transparencyPanel()) },
+        { type: 'col', items: [{ cmd: 'picChange', label: true }, { cmd: 'imgReset', label: true }] },
       ] },
+      { id: 'picStyles', label: 'grp.picStyles', items: [
+        { cmd: 'picStyle', size: 'big', menu: panel(() => App.pictures.stylesPanel()) },
+        { type: 'col', items: [{ type: 'color', cmd: 'picBorder', palette: 'theme', noAuto: true, label: true }, { cmd: 'picEffects', label: true, menu: picEffectsMenu }, { cmd: 'shapeWeight', label: true, menu: weightMenu }] },
+      ] },
+      { id: 'access', label: 'grp.accessibility', items: [{ cmd: 'picAltText', size: 'big' }] },
+      { id: 'arrange', label: 'grp.arrange', items: [
+        { cmd: 'objPosition', size: 'big', menu: panel(() => App.pictures.positionPanel()) },
+        { cmd: 'shapeWrap', size: 'big', menu: wrapMenu },
+        { cmd: 'bringForward', size: 'big', split: true, menu: () => [it('bringForward'), it('bringFront'), it('bringFrontText')] },
+        { cmd: 'sendBackward', size: 'big', split: true, menu: () => [it('sendBackward'), it('sendBack'), it('sendBehindText')] },
+        { type: 'col', items: [{ cmd: 'shapeAlign', label: true, menu: alignObjMenu }, { cmd: 'shapeRotate', label: true, menu: () => [it('rotateRight'), it('rotateLeft'), { type: 'sep' }, it('flipV'), it('flipH')] }, { cmd: 'imgDelete', label: true }] },
+      ] },
+      { id: 'size', label: 'grp.size', items: [{ cmd: 'picCrop', size: 'big' }, { type: 'col', items: [{ type: 'spin', cmd: 'shapeHeight', step: 'len' }, { type: 'spin', cmd: 'shapeWidth', step: 'len' }] }] },
     ] },
   ];
 })();

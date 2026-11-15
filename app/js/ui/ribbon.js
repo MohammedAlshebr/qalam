@@ -5,8 +5,9 @@
   const U = App.util, t = App.t, el = U.el;
   const prevent = (e) => e.preventDefault();
   const NO_SEARCH = new Set(['fontName', 'fontSize', 'style', 'zoomTo', 'insertSymbol', 'setPageSettings', 'margins', 'orientation', 'pageSize', 'indentStart', 'indentEnd', 'spaceBeforeValue', 'spaceAfterValue', 'header', 'footer', 'tableDelete', 'select', 'breaks', 'zoom',
-    'markupMode', 'showShapes', 'changeShape', 'shapeStyle', 'shapeOutlineOpts', 'shapeEffects', 'shapeRotate', 'shapeWeight', 'shapeDash', 'shapeArrows', 'shapeVAlign', 'shapeWrap', 'shapeAlign', 'shapeHeight', 'shapeWidth']);
-  const COLOR_PREF = { fontColor: ['lastColor', '#C00000'], highlight: ['lastHighlight', '#FFFF00'], shading: ['lastShading', '#D9E2F3'], cellShading: ['lastCellShading', '#D9E2F3'], shapeFill: ['lastShapeFill', '#4472C4'], shapeOutline: ['lastShapeOutline', '#2F528F'] };
+    'markupMode', 'showShapes', 'changeShape', 'shapeStyle', 'shapeOutlineOpts', 'shapeEffects', 'shapeRotate', 'shapeWeight', 'shapeDash', 'shapeArrows', 'shapeVAlign', 'shapeWrap', 'shapeAlign', 'shapeHeight', 'shapeWidth',
+    'picCorrections', 'picColor', 'picTransparency', 'picStyle', 'picEffects', 'picShadow', 'picReflect', 'picSoft', 'objPosition', 'layoutOptions', 'imgWidth']);
+  const COLOR_PREF = { fontColor: ['lastColor', '#C00000'], highlight: ['lastHighlight', '#FFFF00'], shading: ['lastShading', '#D9E2F3'], cellShading: ['lastCellShading', '#D9E2F3'], shapeFill: ['lastShapeFill', '#4472C4'], shapeOutline: ['lastShapeOutline', '#2F528F'], picBorder: ['lastPicBorder', '#000000'] };
 
   const R = (App.ribbon = {
     active: 'home',
