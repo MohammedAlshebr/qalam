@@ -31,7 +31,7 @@
     ],
     "extraResources": [
       {
-        "from": "../app",
+        "from": "../dist/web",
         "to": "app-web",
         "filter": [
           "**/*",

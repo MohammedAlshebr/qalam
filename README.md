@@ -12,15 +12,15 @@
 ### تطبيق الماك (الطريقة الأسهل)
 انقر نقراً مزدوجاً على **`Qalam.app`** داخل هذا المجلد. يمكنك نقله إلى مجلد التطبيقات (Applications) إن أردت.
 
-بعد أي تعديل على الكود أعد بناء التطبيق (يحوّل كود TypeScript في `src/` إلى JavaScript ثم يبني التطبيق):
+بعد أي تعديل على الكود أعد بناء التطبيق (يحوّل كود TypeScript في `src/` إلى JavaScript مضغوط ثم يبني التطبيق):
 ```bash
 ./build-mac.sh
 ```
 ولتثبيته في مجلد التطبيقات (Applications) بعد البناء: `./build-mac.sh --install`
-(يتطلب أدوات المطوّر من Apple — ‏Xcode Command Line Tools — ومترجم TypeScript ‏(`tsc`)، وكلاهما مثبت على هذا الجهاز.)
+(يتطلب أدوات المطوّر من Apple — ‏Xcode Command Line Tools — و‏Node.js، وكلاهما مثبت على هذا الجهاز.)
 
 ### ويندوز
-ابنِ مُثبّت ويندوز موقَّعاً بشهادة توقيع الكود (يتطلب Node.js و`tsc`):
+ابنِ مُثبّت ويندوز موقَّعاً بشهادة توقيع الكود (يتطلب Node.js):
 ```bash
 ./build-windows.sh
 ```
@@ -37,6 +37,16 @@
 python3 -m http.server 8765 --directory app
 ```
 ثم افتح `http://localhost:8765`.
+
+### النشر على الإنترنت
+ابنِ نسخة الويب للنشر (مثل Cloudflare Pages):
+```bash
+./build-web.sh
+```
+ينتج `dist/web/`: نسخة من `app/` بكود JavaScript مضغوط (minified: بلا تعليقات ولا مسافات، وبأسماء قصيرة) وبلا ملفات `.map` التي تحمل كود TypeScript الأصلي كاملاً.
+في Cloudflare Pages: أمر البناء `bash build-web.sh` ومجلد الناتج `dist/web`، ويُنشر الموقع من جديد مع كل رفع (push) إلى `main`.
+يستخدمه `./build-mac.sh` و`./build-windows.sh` أيضاً، فتطبيقا الماك وويندوز يحملان الكود المضغوط. ولتتبّع الأخطاء ابنِ نسخة مقروءة: `QALAM_MINIFY=0 ./build-mac.sh` (ولا تنشرها).
+الضغط يصعّب قراءة الكود ولا يخفيه: لا تضع كلمات مرور أو مفاتيح API في كود الموقع.
 
 ---
 
@@ -69,8 +79,15 @@ python3 -m http.server 8765 --directory app
 `./build-mac.sh --install` also installs it in /Applications.
 In a browser: run `tsc` (or `tsc --watch`), then open `app/index.html` (or serve it: `python3 -m http.server 8765 --directory app`).
 
-**Windows:** `./build-windows.sh` builds a signed installer (needs Node.js and `tsc`; runs on this Mac): the web app in
-`app/` inside an Electron shell (`windows/main.js`, which speaks the same `App.native` bridge as the Mac app), packaged
+**Publish (web):** `./build-web.sh` compiles the TypeScript and copies `app/` to `dist/web/` with the JavaScript minified
+by esbuild (no comments or spaces, short local names) and without source maps, which would carry the full TypeScript
+source. On Cloudflare Pages: build command `bash build-web.sh`, build output directory `dist/web`; every push to `main`
+deploys. `./build-mac.sh` and `./build-windows.sh` package `dist/web/` too, so the apps ship minified code. Put
+`QALAM_MINIFY=0` before any of the three for a readable build with source maps (for debugging; don't publish it).
+Minified code is hard to read, not secret: never put passwords or API keys in the web app.
+
+**Windows:** `./build-windows.sh` builds a signed installer (needs Node.js; runs on this Mac): the web app from
+`dist/web/` (see *Publish*) inside an Electron shell (`windows/main.js`, which speaks the same `App.native` bridge as the Mac app), packaged
 with NSIS into `windows/dist/Qalam-Setup-<version>-x64.exe`, `-arm64.exe`, and `Qalam-Setup-<version>.exe` (both, picks
 the right one). `--x64` builds x64 only. The app, uninstaller and installer are Authenticode-signed (SHA-256, timestamped).
 - *Certificate:* pass your own with `WIN_CSC_LINK=/path/cert.pfx WIN_CSC_KEY_PASSWORD=… ./build-windows.sh`. Without one,
@@ -126,7 +143,8 @@ Word files. Your name comes from **Review › Change User Name** (on the Mac it 
 ## Making it better (how the code is organised)
 
 The app is written in TypeScript (in `src/`) and compiled by `tsc` to plain JavaScript in `app/js/`, the files
-`index.html` loads; there are no other build tools or dependencies. The macOS app is a small Swift program that shows the
+`index.html` loads. For publishing and for the apps, `./build-web.sh` also minifies it with esbuild (fetched by `npx`);
+there are no other build tools or dependencies. The macOS app is a small Swift program that shows the
 same web app in a native window.
 
 ```
@@ -149,8 +167,11 @@ app/
   css/ui.css              interface styles (logical properties → mirrors for RTL automatically)
   css/glass.css           the optional Liquid Glass look (everything under :root[data-look="glass"])
 mac/                      main.swift (native shell) · Info.plist · make_icon.swift
+windows/                  main.js (Electron shell) · preload.js · package.json (installer settings)
 tsconfig.json             TypeScript settings
-build-mac.sh              compiles the TypeScript and builds Qalam.app
+build-web.sh              compiles the TypeScript and builds the minified web app in dist/web/ (what gets published)
+build-mac.sh              builds Qalam.app around dist/web/
+build-windows.sh          builds the signed Windows installers around dist/web/
 ```
 
 ### TypeScript
@@ -205,6 +226,7 @@ QALAM_TEST_JS=test.js QALAM_TEST_OUT=result.txt QALAM_TEST_PNG=shot.png ./Qalam.
 `test.js` is the body of an async function, e.g. `return App.layout.pages;`. A test run gets private in-memory storage
 and never restores windows or saves settings, so it can't touch your preferences or unsaved-document recovery.
 The Windows shell has the same hook (without the snapshot): `cd windows && QALAM_TEST_JS=test.js npx electron .`
+Error messages from the minified app name short local variables; build with `QALAM_MINIFY=0 ./build-mac.sh` for readable ones.
 
 ---
 
@@ -225,7 +247,8 @@ each wrapped object (`pg-ex` on the left, `pg-exr` on the right), recomputed unt
 DrawingML (`wp:inline`/`wp:anchor` with `wrapSquare`/`wrapTight`/`wrapThrough`/`wrapTopAndBottom`/`wrapNone`).
 
 ### Version control
-The project is a git repository (branch `main`). `Qalam.app` is build output and is not committed — run `./build-mac.sh`.
+The project is a git repository (branch `main`). `Qalam.app` and `dist/` are build output and are not committed — run
+`./build-mac.sh` or `./build-web.sh`.
 
 ## Not in this first version (ideas for next steps)
 Tight and Through wrap around the object's box (no Edit Wrap Points) · objects inside table cells don't push text aside, and

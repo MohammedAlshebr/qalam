@@ -6,6 +6,8 @@ Qalam.app/
 .build/
 # JavaScript compiled from the TypeScript in src/ (run `tsc`, or ./build-mac.sh)
 app/js/
+# The minified web app for publishing and for the apps — recreate it with ./build-web.sh
+dist/
 
 # Editor and tool settings
 .idea/

@@ -1,7 +1,8 @@
 #!/bin/bash
 # Builds the signed Windows installer for Qalam (Qalam-Setup-<version>-x64.exe and -arm64.exe in windows/dist/).
-# Compiles the TypeScript in ./src to ./app/js, then packages the web app in ./app with the Electron shell in ./windows
-# as an NSIS installer, signing the app and the installer with a code-signing certificate.
+# Builds the web app with ./build-web.sh (the TypeScript in ./src compiled and minified into ./dist/web), then packages
+# it with the Electron shell in ./windows as an NSIS installer, signing the app and the installer with a code-signing
+# certificate.
 #
 # Certificate:
 #   • Your own (from a certificate authority, so Windows trusts it):
@@ -14,11 +15,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-echo "› Compiling TypeScript (src/ → app/js/) …"
-command -v tsc >/dev/null || { echo "The TypeScript compiler (tsc) is missing. Install it with:  npm install -g typescript"; exit 1; }
 command -v npm >/dev/null || { echo "Node.js (npm) is missing. Install it from https://nodejs.org"; exit 1; }
-rm -rf app/js
-tsc -p . || { echo "✗ TypeScript errors (above) — fix them and run again."; exit 1; }
+./build-web.sh
 
 # ---- code-signing certificate ----
 CERTS="windows/certs"
