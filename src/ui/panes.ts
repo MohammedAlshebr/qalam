@@ -27,7 +27,13 @@ namespace App {
         views.appendChild(b);
       });
       this.slider = el('input', { type: 'range', class: 'zoom-slider', min: '0', max: '100', step: '1', 'aria-label': t('cmd.zoom') });
+      // how far the track is filled (the Liquid Glass look draws it) and a "dragging" state for its glass knob
+      const fill = () => this.slider.style.setProperty('--fill', this.slider.value + '%');
+      this.slider.addEventListener('pointerdown', () => this.slider.classList.add('dragging'));
+      document.addEventListener('pointerup', () => this.slider.classList.remove('dragging'));
+      document.addEventListener('pointercancel', () => this.slider.classList.remove('dragging'));
       this.slider.addEventListener('input', () => {
+        fill();
         let z = sliderToZoom(+this.slider.value);
         if (Math.abs(z - 1) < 0.04) z = 1;
         App.layout.setZoom(z);
@@ -66,6 +72,7 @@ namespace App {
       if (!this.slider) return;
       const z = App.layout.zoom;
       if (document.activeElement !== this.slider) this.slider.value = String(zoomToSlider(z));
+      this.slider.style.setProperty('--fill', this.slider.value + '%');
       this.zoomLabel.textContent = Math.round(z * 100) + '%';
     },
     updateAll() { this.updatePage(); this.updateWords(); this.updateMisc(); this.updateZoom(); },
