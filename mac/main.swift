@@ -113,6 +113,34 @@ final class WeakHandler: NSObject, WKScriptMessageHandler {
 
 // MARK: - Document window
 
+/// Qalam's window. Its title bar is transparent (it shows the blue window background), and AppKit then ignores double-clicks
+/// on it, so this handles them like any other Mac window, with the action chosen in System Settings › Desktop & Dock
+/// ("Double-click a window's title bar to"): Zoom or Fill, Minimise, or Do Nothing.
+final class QalamWindow: NSWindow {
+    /// A double-click on the empty part of the title bar (not on the close / minimise / zoom buttons)?
+    func isTitleBarDoubleClick(_ event: NSEvent) -> Bool {
+        guard event.type == .leftMouseDown, event.clickCount == 2, let frameView = contentView?.superview else { return false }
+        let p = event.locationInWindow
+        guard p.y > contentLayoutRect.maxY, p.y <= frame.height else { return false }
+        var hit = frameView.hitTest(frameView.convert(p, from: nil))
+        while let v = hit { if v is NSControl { return false }; hit = v.superview }
+        return true
+    }
+    func performTitleBarDoubleClickAction() {
+        let d = UserDefaults.standard
+        switch d.string(forKey: "AppleActionOnDoubleClick") {
+        case "None"?: break
+        case "Minimize"?: performMiniaturize(nil)
+        case nil where d.bool(forKey: "AppleMiniaturizeOnDoubleClick"): performMiniaturize(nil)
+        default: performZoom(nil)   // "Maximize" (Zoom) and "Fill"
+        }
+    }
+    override func sendEvent(_ event: NSEvent) {
+        if isTitleBarDoubleClick(event) { performTitleBarDoubleClickAction(); return }
+        super.sendEvent(event)
+    }
+}
+
 final class DocWindowController: NSWindowController, NSWindowDelegate, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
     weak var app: AppDelegate?
     var webView: WKWebView!
@@ -130,7 +158,7 @@ final class DocWindowController: NSWindowController, NSWindowDelegate, WKScriptM
         self.index = index
         self.initialFile = file
         self.template = template
-        let win = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1320, height: 880),
+        let win = QalamWindow(contentRect: NSRect(x: 0, y: 0, width: 1320, height: 880),
                            styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         super.init(window: win)
         win.titlebarAppearsTransparent = true
