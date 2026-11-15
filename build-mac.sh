@@ -1,7 +1,8 @@
 #!/bin/bash
 # Builds Qalam.app (the native macOS app): compiles the TypeScript in ./src to ./app/js, then bundles the web app
 # in ./app with the Swift shell in ./mac.
-# Usage:  ./build-mac.sh        (run again after changing anything in src/, app/ or mac/)
+# Usage:  ./build-mac.sh             build Qalam.app here (run again after changing anything in src/, app/ or mac/)
+#         ./build-mac.sh --install   …and install it in /Applications (replaces an older copy there)
 set -euo pipefail
 cd "$(dirname "$0")"
 APP="Qalam.app"
@@ -30,3 +31,15 @@ codesign --force --deep --sign - "$APP" >/dev/null 2>&1 || true
 rm -rf "$BUILD"
 touch "$APP"
 echo "✓ Done: $(pwd)/$APP  — double-click it to start Qalam."
+
+if [ "${1:-}" = "--install" ]; then
+  DEST="/Applications/$APP"
+  echo "› Installing to $DEST …"
+  rm -rf "$DEST"
+  ditto "$APP" "$DEST"
+  codesign -v "$DEST" || { echo "✗ The installed copy failed its signature check."; exit 1; }
+  # let Spotlight, Launchpad and "Open With" know about it
+  /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$DEST" >/dev/null 2>&1 || true
+  echo "✓ Installed: $DEST"
+  if pgrep -x Qalam >/dev/null; then echo "  Qalam is running: quit it (⌘Q) and open it again from Applications to use the new version."; fi
+fi

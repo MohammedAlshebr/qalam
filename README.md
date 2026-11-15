@@ -16,6 +16,7 @@
 ```bash
 ./build-mac.sh
 ```
+ولتثبيته في مجلد التطبيقات (Applications) بعد البناء: `./build-mac.sh --install`
 (يتطلب أدوات المطوّر من Apple — ‏Xcode Command Line Tools — ومترجم TypeScript ‏(`tsc`)، وكلاهما مثبت على هذا الجهاز.)
 
 ### في المتصفح
@@ -52,7 +53,8 @@ python3 -m http.server 8765 --directory app
 
 ## English
 
-**Run:** double-click `Qalam.app` (macOS). Rebuild after changes with `./build-mac.sh` (it compiles the TypeScript too).
+**Run:** double-click `Qalam.app` (macOS). Rebuild after changes with `./build-mac.sh` (it compiles the TypeScript too);
+`./build-mac.sh --install` also installs it in /Applications.
 In a browser: run `tsc` (or `tsc --watch`), then open `app/index.html` (or serve it: `python3 -m http.server 8765 --directory app`).
 
 The interface is Arabic by default; switch to English from **View › English** (عرض ← English) or **File › Options**.
