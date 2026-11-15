@@ -1,0 +1,98 @@
+{
+  "name": "qalam",
+  "productName": "Qalam",
+  "version": "1.0.0",
+  "description": "Qalam — an Arabic-first word processor",
+  "author": "Qalam",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --x64 --arm64"
+  },
+  "devDependencies": {
+    "electron": "37.10.3",
+    "electron-builder": "26.0.12"
+  },
+  "build": {
+    "appId": "com.qalam.app",
+    "productName": "Qalam",
+    "copyright": "Qalam",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "package.json",
+      "build/icon.png"
+    ],
+    "extraResources": [
+      {
+        "from": "../app",
+        "to": "app-web",
+        "filter": [
+          "**/*",
+          "!**/.DS_Store"
+        ]
+      }
+    ],
+    "fileAssociations": [
+      {
+        "ext": "docx",
+        "name": "Qalam.Document",
+        "description": "Word Document",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "html",
+          "htm"
+        ],
+        "name": "Qalam.Html",
+        "description": "Web Page",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "txt",
+          "md"
+        ],
+        "name": "Qalam.Text",
+        "description": "Text",
+        "role": "Editor"
+      }
+    ],
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        "nsis"
+      ],
+      "artifactName": "Qalam-Setup-${version}-${arch}.${ext}",
+      "signtoolOptions": {
+        "signingHashAlgorithms": [
+          "sha256"
+        ],
+        "rfc3161TimeStampServer": "http://timestamp.digicert.com",
+        "publisherName": "Qalam"
+      }
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Qalam",
+      "installerLanguages": [
+        "ar_SA",
+        "en_US"
+      ],
+      "multiLanguageInstaller": true,
+      "deleteAppDataOnUninstall": false
+    }
+  }
+}

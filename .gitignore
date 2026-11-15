@@ -11,3 +11,9 @@ app/js/
 .idea/
 .vscode/
 .claude/
+
+# Windows build (./build-windows.sh): Electron dependencies, output, and the signing certificate (keep it private!)
+windows/node_modules/
+windows/dist/
+windows/build/icon.png
+windows/certs/

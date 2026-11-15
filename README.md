@@ -19,6 +19,15 @@
 ولتثبيته في مجلد التطبيقات (Applications) بعد البناء: `./build-mac.sh --install`
 (يتطلب أدوات المطوّر من Apple — ‏Xcode Command Line Tools — ومترجم TypeScript ‏(`tsc`)، وكلاهما مثبت على هذا الجهاز.)
 
+### ويندوز
+ابنِ مُثبّت ويندوز موقَّعاً بشهادة توقيع الكود (يتطلب Node.js و`tsc`):
+```bash
+./build-windows.sh
+```
+ينتج `windows/dist/Qalam-Setup-1.0.0-x64.exe` و`-arm64.exe` (و`Qalam-Setup-1.0.0.exe` الذي يختار المعمارية بنفسه).
+بلا شهادة خاصة بك يُنشئ السكربت شهادة ذاتية التوقيع في `windows/certs/` ويعيد استخدامها — احتفظ بهذا المجلد سرّاً ولا ترفعه.
+لشهادة صادرة عن جهة موثوقة: `WIN_CSC_LINK=cert.pfx WIN_CSC_KEY_PASSWORD=… ./build-windows.sh`.
+
 ### في المتصفح
 حوّل كود TypeScript أولاً بالأمر `tsc` (أو `tsc --watch` ليُعاد التحويل عند كل حفظ)، ثم افتح الملف `app/index.html` في Safari أو Chrome. أو شغّل خادماً محلياً:
 ```bash
@@ -56,6 +65,19 @@ python3 -m http.server 8765 --directory app
 **Run:** double-click `Qalam.app` (macOS). Rebuild after changes with `./build-mac.sh` (it compiles the TypeScript too);
 `./build-mac.sh --install` also installs it in /Applications.
 In a browser: run `tsc` (or `tsc --watch`), then open `app/index.html` (or serve it: `python3 -m http.server 8765 --directory app`).
+
+**Windows:** `./build-windows.sh` builds a signed installer (needs Node.js and `tsc`; runs on this Mac): the web app in
+`app/` inside an Electron shell (`windows/main.js`, which speaks the same `App.native` bridge as the Mac app), packaged
+with NSIS into `windows/dist/Qalam-Setup-<version>-x64.exe`, `-arm64.exe`, and `Qalam-Setup-<version>.exe` (both, picks
+the right one). `--x64` builds x64 only. The app, uninstaller and installer are Authenticode-signed (SHA-256, timestamped).
+- *Certificate:* pass your own with `WIN_CSC_LINK=/path/cert.pfx WIN_CSC_KEY_PASSWORD=… ./build-windows.sh`. Without one,
+  the script makes a self-signed certificate once in `windows/certs/` (key in `Qalam-CodeSigning.pfx`, password in
+  `password.txt` — keep the folder private and back it up; it is git-ignored) and reuses it.
+- *Self-signed means "Unknown publisher":* Windows SmartScreen warns about it. To trust it on your own PCs, install
+  `windows/certs/Qalam-CodeSigning.cer` into *Trusted Root Certification Authorities* and *Trusted Publishers*
+  (as administrator: `certutil -addstore Root Qalam-CodeSigning.cer` and `certutil -addstore TrustedPublisher Qalam-CodeSigning.cer`).
+  For public distribution use a certificate from a CA (OV/EV, or Azure Trusted Signing).
+- The installer lets you pick the folder, adds Start-menu and desktop shortcuts, and offers Qalam for .docx, .html, .txt and .md.
 
 The interface is Arabic by default; switch to English from **View › English** (عرض ← English) or **File › Options**.
 
@@ -172,6 +194,7 @@ QALAM_TEST_JS=test.js QALAM_TEST_OUT=result.txt QALAM_TEST_PNG=shot.png ./Qalam.
 ```
 `test.js` is the body of an async function, e.g. `return App.layout.pages;`. A test run gets private in-memory storage
 and never restores windows or saves settings, so it can't touch your preferences or unsaved-document recovery.
+The Windows shell has the same hook (without the snapshot): `cd windows && QALAM_TEST_JS=test.js npx electron .`
 
 ---
 
