@@ -163,7 +163,7 @@ namespace App {
         el('h2', { class: 'bs-h2', text: t('opt.general') }),
         row('opt.lang', sel('lang', 'ar', App.i18n.languages.map((l) => ({ value: l.id, label: l.name })), (v) => { App.i18n.lang = null; App.i18n.setLang(v); })),
         row('opt.theme', sel('theme', 'light', [{ value: 'light', label: t('opt.light') }, { value: 'dark', label: t('opt.dark') }])),
-        row('opt.look', sel('look', 'classic', [{ value: 'classic', label: t('opt.lookClassic') }, { value: 'glass', label: t('opt.lookGlass') }])),
+        ...(App.native.glass ? [row('opt.look', sel('look', 'classic', [{ value: 'classic', label: t('opt.lookClassic') }, { value: 'glass', label: t('opt.lookGlass') }]))] : []),
         row('opt.units', sel('units', 'cm', [{ value: 'cm', label: t('opt.cm') }, { value: 'in', label: t('opt.in') }], () => { App.ribbon.render(); App.layout.drawRuler(); })),
         row('opt.author', el('input', { class: 'inp', value: App.prefs.get('author', ''), placeholder: App.user.name(), onchange: (e) => { App.prefs.set('author', e.target.value.trim()); App.emit('user'); } })),
         row('opt.initials', el('input', { class: 'inp', value: App.prefs.get('initials', ''), placeholder: App.user.initials(), maxlength: '6', onchange: (e) => { App.prefs.set('initials', e.target.value.trim()); App.emit('user'); } })),

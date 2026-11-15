@@ -493,8 +493,8 @@ namespace App {
   }
 
   /* ---------------- theme (light / dark) and look (original / Liquid Glass) ---------------- */
-  /** 'glass' (Liquid Glass) or 'classic' (the original Word-like look, the default). */
-  export const look = () => (App.prefs.get('look', 'classic') === 'glass' ? 'glass' : 'classic');
+  /** 'glass' (Liquid Glass, only in the Mac app: see App.native.glass) or 'classic' (the original Word-like look, the default). */
+  export const look = () => (App.native.glass && App.prefs.get('look', 'classic') === 'glass' ? 'glass' : 'classic');
   function applyTheme() {
     document.documentElement.dataset.theme = App.prefs.get('theme', 'light');
     document.documentElement.dataset.look = look();
@@ -549,7 +549,9 @@ namespace App {
       },
       active: () => App.prefs.get('spellcheck', true),
     },
-    liquidGlass: { label: 'cmd.liquidGlass', tip: 'tip.liquidGlass', icon: 'glass', active: () => look() === 'glass', run: () => { App.prefs.set('look', look() === 'glass' ? 'classic' : 'glass'); App.emit('selection', App.state); } },
+    ...(App.native.glass ? {
+      liquidGlass: { label: 'cmd.liquidGlass', tip: 'tip.liquidGlass', icon: 'glass', active: () => look() === 'glass', run: () => { App.prefs.set('look', look() === 'glass' ? 'classic' : 'glass'); App.emit('selection', App.state); } },
+    } : {}),
     darkMode: { label: 'cmd.darkMode', tip: 'tip.darkMode', icon: 'moon', run: () => { App.prefs.set('theme', App.prefs.get('theme', 'light') === 'dark' ? 'light' : 'dark'); App.emit('selection', App.state); App.layout.drawRuler(); }, active: () => App.prefs.get('theme', 'light') === 'dark' },
     uiLanguage: { label: 'cmd.uiLanguage', tip: 'tip.uiLanguage', icon: 'globe', run: () => App.i18n.setLang(App.i18n.lang === 'ar' ? 'en' : 'ar') },
   });

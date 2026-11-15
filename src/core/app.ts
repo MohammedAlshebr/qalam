@@ -179,8 +179,13 @@ namespace App {
   export interface NativeMessage { type: string; [key: string]: any }
   const pending: Record<number, (result: any) => void> = {};
   let seq = 0;
+  const nativeHandler = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.qalam;
   export const native = {
-    available: !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.qalam),
+    available: !!nativeHandler,
+    /** In the Mac app, which draws real macOS glass behind the page: only there is the Liquid Glass look offered.
+     *  A browser, or the Windows app (its bridge says shell: 'windows'), could only imitate it with CSS blur,
+     *  which looks different and moves less smoothly. */
+    glass: !!nativeHandler && nativeHandler.shell !== 'windows',
     /** Which window of the Mac app this is (0 = the first one); set by the native "init" message. */
     windowIndex: 0,
     /** The Mac account's full name, used as the default author name. */

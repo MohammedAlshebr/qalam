@@ -63,7 +63,7 @@ python3 -m http.server 8765 --directory app
 | **الأشكال** | إدراج ← الأشكال: أكثر من 140 شكلاً بتصنيفات Word (خطوط وموصلات وأسهم، مستطيلات، أشكال أساسية، أسهم كتلية، أشكال المعادلات، مخطط انسيابي، نجوم وشعارات، وسائل شرح) ومربع نص · ارسم بالسحب (مع Shift لشكل متناسق) أو بنقرة واحدة · تحريك وتغيير الحجم وتدوير ومقابض صفراء لتعديل الشكل · كتابة نص داخل أي شكل · تبويب «تنسيق الشكل»: أنماط سريعة، تعبئة، مخطط، وزن، خطوط متقطعة، أسهم، ظل، محاذاة النص · التفاف النص بخياراته السبعة كما في الصور · إحضار للأمام/إرسال للخلف، محاذاة، قلب وتدوير، الارتفاع والعرض · يُحفظ في ملفات Word ويُقرأ منها |
 | **المراجعة** | تعقب التغييرات (⇧⌘E): الإضافات تظهر بخط تحتها والمحذوفات يتوسطها خط، بلون لكل مؤلف مع اسمه وتاريخ التغيير، وأشرطة تغيير في الهامش · قبول/رفض (هذا التغيير، أو الكل، أو الانتقال إلى التالي) · التغيير السابق/التالي · طرق العرض: علامات بسيطة، كافة العلامات، بلا علامات، الأصلي · تعليقات (⌥⌘A) في عمود بجانب الصفحة مع الردود وحل سلسلة المحادثة وإعادة فتحها وحذفها · كل ذلك يُحفظ في ملفات Word ويُقرأ منها |
 | **الملفات** | حفظ/فتح ‎.docx · ‏‎.html · ‏‎.txt / ‎.md · تصدير PDF · طباعة مطابقة للشاشة · قوالب (رسالة رسمية، تقرير، سيرة ذاتية) · المستندات الأخيرة · حفظ تلقائي واسترداد |
-| **أخرى** | تراجع/إعادة · بحث واستبدال · جزء التنقل (العناوين) · عدد الكلمات · قراءة بصوت عالٍ · بحث عن الأوامر (⌥Q) · الوضع الداكن · مظهر «الزجاج السائل» الاختياري (عرض ← الزجاج السائل) بطبقات زجاجية شفافة مثل أحدث macOS، والمظهر الأصلي يبقى الافتراضي · واجهة إنجليزية |
+| **أخرى** | تراجع/إعادة · بحث واستبدال · جزء التنقل (العناوين) · عدد الكلمات · قراءة بصوت عالٍ · بحث عن الأوامر (⌥Q) · الوضع الداكن · مظهر «الزجاج السائل» الاختياري في تطبيق الماك (عرض ← الزجاج السائل) بطبقات زجاجية شفافة مثل أحدث macOS، والمظهر الأصلي يبقى الافتراضي · واجهة إنجليزية |
 
 ### اختصارات مفيدة
 `⌘S` حفظ · `⌘O` فتح · `⌘P` طباعة · `⌘Z / ⇧⌘Z` تراجع/إعادة · `⌘B ⌘I ⌘U` غامق/مائل/تسطير · `⌘F` بحث · `⌘H` استبدال ·
@@ -124,14 +124,16 @@ In Front of Text. Pick it from the Layout Options button beside the picture, the
 Format › Wrap Text in the Mac menu bar. Text flows around the picture on its wider side and the picture moves with its
 paragraph. Cropping, corrections, styles, wrapping and position are saved to and read from Word files.
 
-**Liquid Glass:** an optional look after Apple's latest macOS design: tabs as capsules, every ribbon group a floating glass
-card, glass menus, dialogs and status bar, Apple's system font and blue, in light and dark. In the Mac app the window
+**Liquid Glass** (Mac app): an optional look after Apple's latest macOS design: tabs as capsules, every ribbon group a floating glass
+card, glass menus, dialogs and status bar, Apple's system font and blue, in light and dark. The window
 itself turns to real macOS glass, so your desktop shows through, frosted, and on macOS 26 or later the tab row, ribbon
 groups, status bar and side panes are Apple's own Liquid Glass material (NSGlassEffectView, placed behind the page by
 `src/ui/glass.ts`), in Apple's clear variant. It moves like liquid, too: the selection pill flows to the next tab (and up and down in the File tab and the Navigation pane),
 the glass panels morph into the new ribbon layout, menus and dialogs spring open, buttons give when pressed and light
 follows the pointer across the glass (all of it off when macOS's Reduce Motion is on). Turn it on from
 **View › Liquid Glass** (also in the Mac menu bar) or **File › Options › Look**; the original look stays the default.
+The browser and the Windows app don't offer it (`App.native.glass` is false there): they can't show the desktop behind
+their window, and imitating the glass with CSS blur looks different and moves less smoothly.
 
 **Review:** Track Changes (⇧⌘E) keeps insertions and deletions with author, date and a color per author; Accept/Reject
 (this change, all, or move to next), Previous/Next, and four views (Simple Markup, All Markup, No Markup, Original).
@@ -165,7 +167,7 @@ src/                      TypeScript sources (compiled to app/js/ — that folde
 app/
   index.html              page skeleton + script load order
   css/ui.css              interface styles (logical properties → mirrors for RTL automatically)
-  css/glass.css           the optional Liquid Glass look (everything under :root[data-look="glass"])
+  css/glass.css           the Mac app's optional Liquid Glass look (everything under :root[data-look="glass"])
 mac/                      main.swift (native shell) · Info.plist · make_icon.swift
 windows/                  main.js (Electron shell) · preload.js · package.json (installer settings)
 tsconfig.json             TypeScript settings

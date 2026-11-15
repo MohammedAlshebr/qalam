@@ -3,8 +3,8 @@
 interface Window {
   /** Script errors collected for diagnostics and automated checks (see core/app.ts). */
   __errs?: string[];
-  /** The macOS app's script message bridge (WKWebView). */
-  webkit?: { messageHandlers?: { qalam?: { postMessage(msg: unknown): void } } };
+  /** The macOS app's script message bridge (WKWebView); the Windows app provides the same one, with shell: 'windows'. */
+  webkit?: { messageHandlers?: { qalam?: { postMessage(msg: unknown): void; shell?: string } } };
 }
 
 /* Qalam's DOM queries are for HTML elements, so the query helpers default to HTMLElement (TypeScript's own default

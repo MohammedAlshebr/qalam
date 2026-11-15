@@ -1,7 +1,8 @@
 /* Qalam — the Liquid Glass look (View › Liquid Glass, or File › Options › Look), after Apple's macOS 26 design.
  * Every floating layer (tabs, ribbon groups, menus, dialogs, status bar, panes) is made of one glass material and the
- * document page stays opaque paper. In the Mac app the window itself is clear: real macOS glass (the desktop behind
- * the window, frosted) shows through the page. In a browser a soft wallpaper stands in for the desktop.
+ * document page stays opaque paper. The window itself is clear: real macOS glass (the desktop behind the window,
+ * frosted) shows through the page. So the look is offered only in the Mac app (App.native.glass), not in a browser
+ * or the Windows app, which can't see behind their windows.
  * Everything here is scoped to :root[data-look="glass"]; the original look (ui.css) is untouched. */
 
 :root[data-look="glass"] {
@@ -34,12 +35,6 @@
   --segment-shadow: 0 1px 2px rgba(0, 0, 0, .12), 0 3px 10px rgba(0, 0, 0, .06), inset 0 0 0 .5px rgba(0, 0, 0, .04);
   --field: rgba(118, 118, 128, .12);
   --icon-paper: #fff;
-  /* stands in for the desktop in a browser (the Mac app shows the real desktop, frosted) */
-  --wallpaper:
-    radial-gradient(1100px 760px at 8% 0%, rgba(120, 178, 255, .95), transparent 62%),
-    radial-gradient(900px 700px at 96% 12%, rgba(255, 170, 205, .85), transparent 58%),
-    radial-gradient(1000px 900px at 62% 104%, rgba(170, 150, 255, .9), transparent 62%),
-    linear-gradient(165deg, #d4e6ff 0%, #ebe4ff 52%, #ffe4ee 100%);
 }
 :root[data-look="glass"][data-theme="dark"] {
   --accent: #0a84ff; --accent-hover: #3d9bff; --accent-text: #57a9ff; --accent-weak: rgba(10, 132, 255, .3); --accent-dark: #0a6fd6;
@@ -66,22 +61,16 @@
   --segment-shadow: 0 1px 2px rgba(0, 0, 0, .35), inset 0 0 0 .5px rgba(255, 255, 255, .1), inset 0 1px 0 rgba(255, 255, 255, .1);
   --field: rgba(118, 118, 128, .24);
   --icon-paper: #3a3a40;
-  --wallpaper:
-    radial-gradient(1100px 760px at 8% 0%, rgba(40, 84, 190, .9), transparent 62%),
-    radial-gradient(900px 700px at 96% 12%, rgba(120, 52, 140, .8), transparent 58%),
-    radial-gradient(1000px 900px at 62% 104%, rgba(36, 92, 140, .85), transparent 62%),
-    linear-gradient(165deg, #0c1632 0%, #161a3c 52%, #251735 100%);
 }
 
 /* ---------------- the window ---------------- */
-:root[data-look="glass"] body { background: var(--wallpaper) fixed; }
-:root[data-look="glass"] body.native { background: transparent; }   /* the Mac app's real glass shows through */
+:root[data-look="glass"] body { background: transparent; }   /* the Mac app's real glass shows through */
 :root[data-look="glass"] .ic .w { fill: var(--icon-paper); }
 :root[data-look="glass"] button:focus-visible, :root[data-look="glass"] select:focus-visible { outline: 3px solid var(--accent-weak); outline-offset: 1px; }
 
 /* the glass material: translucent fill, blur of what lies behind, a hairline edge, a lit rim and a soft shadow.
  * (Separate selectors, not one :is(), so each keeps its own specificity and the rules below can refine it.) */
-:root[data-look="glass"] :is(#titlebar, #statusbar, #navpane),
+:root[data-look="glass"] :is(#statusbar, #navpane),
 :root[data-look="glass"] :is(.rgroup, .cmt-card, .bs-nav, .lo-btn, .menu, .tooltip, .dlg),
 :root[data-look="glass"] .qat.in-tabbar {
   background: var(--glass-gloss), var(--glass);
@@ -110,11 +99,9 @@
 :root[data-look="glass"][data-native-glass] body:not(.ribbon-peek) .rgroup::before,
 :root[data-look="glass"][data-native-glass] .bs-nav::before { display: none; }
 
-/* ---------------- title bar (browser) ---------------- */
-:root[data-look="glass"] #titlebar { height: 46px; padding: 0 12px; color: var(--fg); border-width: 0 0 .5px; border-radius: 0; box-shadow: none; }
+/* ---------------- quick access buttons and command search (in the tab row) ---------------- */
 :root[data-look="glass"] .qbtn { width: 32px; height: 30px; border-radius: 999px; color: var(--fg); }
 :root[data-look="glass"] .qbtn:hover:not(:disabled) { background: var(--hover); }
-:root[data-look="glass"] .tb-title { font-weight: 600; font-size: 13px; color: var(--fg); }
 :root[data-look="glass"] .cmd-search { height: 30px; border-radius: 999px; padding: 0 12px; background: var(--field); color: var(--fg); box-shadow: inset 0 .5px 1px rgba(0, 0, 0, .06); }
 :root[data-look="glass"][data-theme="dark"] .cmd-search { background: var(--field); color: var(--fg); }
 :root[data-look="glass"] .cmd-search .search-icon .ic { opacity: .55; }
@@ -252,9 +239,8 @@ body.native #tabbar > #cmd-search { display: none; }
 :root[data-look="glass"] .fs-title { border-bottom-color: var(--sep); }
 
 /* ---------------- File tab (backstage): a glass sidebar beside the content ---------------- */
-:root[data-look="glass"] #backstage { background: var(--wallpaper) fixed; }
-:root[data-look="glass"] body.native #backstage { background: transparent; }
-:root[data-look="glass"] body.native:has(#backstage:not([hidden])) #app { visibility: hidden; }   /* the page is transparent: don't show the editor through it */
+:root[data-look="glass"] #backstage { background: transparent; }
+:root[data-look="glass"] body:has(#backstage:not([hidden])) #app { visibility: hidden; }   /* the page is transparent: don't show the editor through it */
 :root[data-look="glass"] .bs-nav { margin: 10px; margin-inline-end: 0; border-radius: 22px; color: var(--fg); position: relative; }
 :root[data-look="glass"] .bs-nav > :not(.glass-glider) { position: relative; z-index: 1; }
 :root[data-look="glass"] :is(.bs-back, .bs-item) { color: var(--fg); }
