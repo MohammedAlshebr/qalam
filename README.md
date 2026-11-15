@@ -79,7 +79,7 @@ paragraph. Cropping, corrections, styles, wrapping and position are saved to and
 card, glass menus, dialogs and status bar, Apple's system font and blue, in light and dark. In the Mac app the window
 itself turns to real macOS glass, so your desktop shows through, frosted, and on macOS 26 or later the tab row, ribbon
 groups, status bar and side panes are Apple's own Liquid Glass material (NSGlassEffectView, placed behind the page by
-`src/ui/glass.ts`), in Apple's clear variant. It moves like liquid, too: the selected tab's pill flows to the next tab,
+`src/ui/glass.ts`), in Apple's clear variant. It moves like liquid, too: the selection pill flows to the next tab (and up and down in the File tab and the Navigation pane),
 the glass panels morph into the new ribbon layout, menus and dialogs spring open, buttons give when pressed and light
 follows the pointer across the glass (all of it off when macOS's Reduce Motion is on). Turn it on from
 **View › Liquid Glass** (also in the Mac menu bar) or **File › Options › Look**; the original look stays the default.

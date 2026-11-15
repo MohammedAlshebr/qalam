@@ -266,13 +266,26 @@ final class DocWindowController: NSWindowController, NSWindowDelegate, WKScriptM
             if let existing = glassPanels[id] as? NSGlassEffectView { g = existing } else {
                 g = NSGlassEffectView()
                 g.style = .clear                       // the clear variant: see-through, with strong lensing at the edges
-                g.autoresizingMask = [.minYMargin]     // stays pinned to the top between updates, like the page's layout
                 glassHolder.addSubview(g)
                 glassPanels[id] = g
                 appears = true
             }
             if g.isHidden || g.alphaValue < 0.01 { appears = true }
             g.cornerRadius = n("r")
+            g.style = (r["s"] as? String) == "regular" ? .regular : .clear
+            // which edges it hangs from, so it stays in place while the window is resized (until the page's next update)
+            var mask: NSView.AutoresizingMask = []
+            switch r["v"] as? String {
+            case "b"?: mask.insert(.maxYMargin)           // pinned to the bottom (the status bar)
+            case "f"?: mask.insert(.height)               // top and bottom (side panes)
+            default: mask.insert(.minYMargin)             // pinned to the top
+            }
+            switch r["hz"] as? String {
+            case "w"?: mask.insert(.width)
+            case "r"?: mask.insert(.minXMargin)           // pinned to the right
+            default: mask.insert(.maxXMargin)             // pinned to the left
+            }
+            g.autoresizingMask = mask
             placed.append((g, NSRect(x: wf.minX + n("x"), y: wf.maxY - n("y") - n("h"), width: n("w"), height: n("h")), appears))
         }
         let leaving = glassPanels.filter { !seen.contains($0.key) && !$0.value.isHidden }.map { $0.value }

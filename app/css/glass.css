@@ -122,12 +122,16 @@
 
 /* ---------------- tabs: capsules, the current one raised like a segmented control ---------------- */
 :root[data-look="glass"] #tabbar { height: 44px; align-items: center; gap: 2px; padding: 0 12px; position: relative; }
-.tab-glider { display: none; }
-:root[data-look="glass"] .tab-glider { display: block; position: absolute; z-index: 0; border-radius: 999px; background: var(--segment-on); box-shadow: var(--segment-shadow); pointer-events: none; opacity: 0; transition: opacity .2s; }
-:root[data-look="glass"] #tabbar .tab { z-index: 1; }
+/* the selection pill that flows between items (src/ui/glass.ts): tabs, the File tab's pages, the Navigation pane */
+.glass-glider { display: none; }
+:root[data-look="glass"] :is(#tabbar, .bs-nav, .np-list) > .glass-glider { display: block; position: absolute; z-index: 0; border-radius: 10px; background: var(--segment-on); box-shadow: var(--segment-shadow); pointer-events: none; opacity: 0; transition: opacity .2s; }
+:root[data-look="glass"] #tabbar > .glass-glider { border-radius: 999px; }
+:root[data-look="glass"] .np-list > .glass-glider { border-radius: 8px; }
+:root[data-look="glass"] :is(#tabbar .tab, .bs-nav > .bs-item, .np-list > .np-item) { position: relative; z-index: 1; }
+:root[data-look="glass"] .np-list { position: relative; }
 :root[data-look="glass"] .tab { height: 30px; padding: 0 14px; border-radius: 999px; color: var(--fg-muted); font-size: 13px; font-weight: 500; transition: background-color .18s, color .18s, box-shadow .18s; }
 :root[data-look="glass"] .tab:hover { background: var(--hover); color: var(--fg); }
-:root[data-look="glass"] .tab.active { background: transparent; color: var(--fg); font-weight: 600; box-shadow: none; }   /* the pill (.tab-glider) flows under it */
+:root[data-look="glass"] .tab.active { background: transparent; color: var(--fg); font-weight: 600; box-shadow: none; }   /* the pill (.glass-glider) flows under it */
 :root[data-look="glass"] .tab.active::after { display: none; }
 :root[data-look="glass"] .tab-file { color: var(--accent-text); font-weight: 600; }
 :root[data-look="glass"] .tab.ctx { background: var(--ctx-bg); color: var(--accent-text); }
@@ -184,7 +188,7 @@ body.native #tabbar > #cmd-search { display: none; }
 :root[data-look="glass"] #navpane > * { position: relative; z-index: 1; }
 :root[data-look="glass"] .np-list { border-top: none; }
 :root[data-look="glass"] .np-item { border-radius: 8px; }
-:root[data-look="glass"] .np-item.on { background: var(--segment-on); box-shadow: var(--segment-shadow); }
+:root[data-look="glass"] .np-item.on { background: transparent; box-shadow: none; font-weight: 600; }
 :root[data-look="glass"] .np-tab { border-bottom-color: var(--accent); }
 
 /* ---------------- menus, tooltips, toasts: highlighted rows use the accent, like macOS menus ---------------- */
@@ -228,11 +232,14 @@ body.native #tabbar > #cmd-search { display: none; }
 :root[data-look="glass"] body.native #backstage { background: transparent; }
 :root[data-look="glass"] body.native:has(#backstage:not([hidden])) #app { visibility: hidden; }   /* the page is transparent: don't show the editor through it */
 :root[data-look="glass"] .bs-nav { margin: 10px; margin-inline-end: 0; border-radius: 22px; color: var(--fg); position: relative; }
-:root[data-look="glass"] .bs-nav > * { position: relative; z-index: 1; }
+:root[data-look="glass"] .bs-nav > :not(.glass-glider) { position: relative; z-index: 1; }
 :root[data-look="glass"] :is(.bs-back, .bs-item) { color: var(--fg); }
 :root[data-look="glass"] .bs-back:hover, :root[data-look="glass"] .bs-item:hover { background: var(--hover); }
 :root[data-look="glass"] .bs-item { margin: 1px 8px; height: 36px; padding: 0 12px; border-radius: 10px; }
-:root[data-look="glass"] .bs-item.active { background: var(--segment-on); box-shadow: var(--segment-shadow); }
+:root[data-look="glass"] .bs-item.active { background: transparent; box-shadow: none; font-weight: 600; }
+:root[data-look="glass"] .bs-main { margin: 10px; padding: 30px 40px; border-radius: 26px; border: .5px solid var(--glass-edge);
+  background: var(--glass-gloss), var(--glass-strong); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-hi), var(--glass-shadow); }
+:root[data-look="glass"][data-native-glass] .bs-main { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; border-color: transparent; box-shadow: none; }
 :root[data-look="glass"] .bs-h1 { font-weight: 700; font-size: 28px; letter-spacing: -.01em; }
 :root[data-look="glass"] :is(.bs-big, .fmt-card) { border: .5px solid var(--glass-edge); border-radius: 16px; background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-hi), var(--glass-shadow); }
 :root[data-look="glass"] :is(.bs-big, .fmt-card):hover { border-color: var(--glass-edge); background: var(--glass-strong); }
@@ -287,8 +294,9 @@ body.native #tabbar > #cmd-search { display: none; }
 :root[data-look="glass"] .dlg { animation: glass-spring .38s cubic-bezier(.2, .9, .3, 1) backwards; }
 :root[data-look="glass"] .tooltip { animation: glass-fade .18s ease-out backwards; }
 :root[data-look="glass"] .cmt-card.draft { animation: glass-spring .34s cubic-bezier(.2, .9, .3, 1) backwards; }
-:root[data-look="glass"] .bs-nav { animation: glass-slide-in .42s cubic-bezier(.2, .9, .3, 1) backwards; }
-:root[data-look="glass"] [dir="rtl"] .bs-nav, :root[data-look="glass"][dir="rtl"] .bs-nav { --from: 28px; }
+:root[data-look="glass"]:not([data-native-glass]) #backstage.bs-opening .bs-nav { animation: glass-slide-in .42s cubic-bezier(.2, .9, .3, 1) backwards; }
+:root[data-look="glass"][data-native-glass] #backstage.bs-opening .bs-nav > :not(.glass-glider) { animation: glass-fade .36s ease-out backwards; }
+:root[data-look="glass"][dir="rtl"] .bs-nav { --from: 28px; }
 :root[data-look="glass"] .bs-main > * { animation: glass-fade .4s ease-out 80ms backwards; }
 
 /* glass buttons give a little when pressed and spring back */
