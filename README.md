@@ -12,14 +12,14 @@
 ### تطبيق الماك (الطريقة الأسهل)
 انقر نقراً مزدوجاً على **`Qalam.app`** داخل هذا المجلد. يمكنك نقله إلى مجلد التطبيقات (Applications) إن أردت.
 
-بعد أي تعديل على الكود أعد بناء التطبيق:
+بعد أي تعديل على الكود أعد بناء التطبيق (يحوّل كود TypeScript في `src/` إلى JavaScript ثم يبني التطبيق):
 ```bash
 ./build-mac.sh
 ```
-(يتطلب أدوات المطوّر من Apple — ‏Xcode Command Line Tools — وهي مثبتة على هذا الجهاز.)
+(يتطلب أدوات المطوّر من Apple — ‏Xcode Command Line Tools — ومترجم TypeScript ‏(`tsc`)، وكلاهما مثبت على هذا الجهاز.)
 
 ### في المتصفح
-افتح الملف `app/index.html` في Safari أو Chrome. أو شغّل خادماً محلياً:
+حوّل كود TypeScript أولاً بالأمر `tsc` (أو `tsc --watch` ليُعاد التحويل عند كل حفظ)، ثم افتح الملف `app/index.html` في Safari أو Chrome. أو شغّل خادماً محلياً:
 ```bash
 python3 -m http.server 8765 --directory app
 ```
@@ -52,8 +52,8 @@ python3 -m http.server 8765 --directory app
 
 ## English
 
-**Run:** double-click `Qalam.app` (macOS). Rebuild after changes with `./build-mac.sh`.
-Or open `app/index.html` in a browser (or serve it: `python3 -m http.server 8765 --directory app`).
+**Run:** double-click `Qalam.app` (macOS). Rebuild after changes with `./build-mac.sh` (it compiles the TypeScript too).
+In a browser: run `tsc` (or `tsc --watch`), then open `app/index.html` (or serve it: `python3 -m http.server 8765 --directory app`).
 
 The interface is Arabic by default; switch to English from **View › English** (عرض ← English) or **File › Options**.
 
@@ -82,62 +82,75 @@ Word files. Your name comes from **Review › Change User Name** (on the Mac it 
 
 ## Making it better (how the code is organised)
 
-Everything is plain HTML/CSS/JavaScript, no build step and no dependencies. The macOS app is a small Swift program that shows
-the same web app in a native window.
+The app is written in TypeScript (in `src/`) and compiled by `tsc` to plain JavaScript in `app/js/`, the files
+`index.html` loads; there are no other build tools or dependencies. The macOS app is a small Swift program that shows the
+same web app in a native window.
 
 ```
+src/                      TypeScript sources (compiled to app/js/ — that folder is build output, not in git)
+  core/                   app.ts (namespace, events, prefs, native bridge) · i18n.ts (Arabic/English strings)
+                          icons.ts (SVG icons) · commands.ts (command registry + shortcuts) · history.ts (undo/redo)
+  editor/                 editor.ts (editing surface) · format.ts (formatting, styles, lists, fonts)
+                          layout.ts (pages, pagination, zoom, header/footer, ruler, print) · tables.ts · images.ts
+                          track.ts (Track Changes, accept/reject, current user) · comments.ts (comments + side column)
+                          shape-defs.ts (★ the shape library) · shapes.ts (drawing, handles, shape text, Shape Format,
+                          wrapping, stacking order) · pictures.ts (Picture Format: crop, corrections, styles, position)
+                          selection.ts · sanitize.ts (paste cleanup) · doc-styles.ts (document CSS)
+  io/                     zip.ts · docx.ts (Word import/export) · files.ts (formats registry, open/save, autosave)
+  ui/                     ribbon-spec.ts (★ the ribbon definition) · ribbon.ts · components.ts (menus, dialogs…)
+                          dialogs.ts · panes.ts (status bar, navigation pane) · backstage.ts (File tab, templates)
+  main.ts · globals.d.ts  start-up · declarations for browser APIs and the Mac bridge
 app/
   index.html              page skeleton + script load order
   css/ui.css              interface styles (logical properties → mirrors for RTL automatically)
-  js/core/                app.js (namespace, events, prefs, native bridge) · i18n.js (Arabic/English strings)
-                          icons.js (SVG icons) · commands.js (command registry + shortcuts) · history.js (undo/redo)
-  js/editor/              editor.js (editing surface) · format.js (formatting, styles, lists, fonts)
-                          layout.js (pages, pagination, zoom, header/footer, ruler, print) · tables.js · images.js
-                          track.js (Track Changes, accept/reject, current user) · comments.js (comments + side column)
-                          shape-defs.js (★ the shape library) · shapes.js (drawing, handles, shape text, Shape Format,
-                          wrapping, stacking order) · pictures.js (Picture Format: crop, corrections, styles, position)
-                          selection.js · sanitize.js (paste cleanup) · doc-styles.js (document CSS)
-  js/io/                  zip.js · docx.js (Word import/export) · files.js (formats registry, open/save, autosave)
-  js/ui/                  ribbon-spec.js (★ the ribbon definition) · ribbon.js · components.js (menus, dialogs…)
-                          dialogs.js · panes.js (status bar, navigation pane) · backstage.js (File tab, templates)
 mac/                      main.swift (native shell) · Info.plist · make_icon.swift
-build-mac.sh              builds Qalam.app
+tsconfig.json             TypeScript settings
+build-mac.sh              compiles the TypeScript and builds Qalam.app
 ```
 
+### TypeScript
+Each file is one `namespace App { … }` block. What it `export`s becomes part of the global `App` object (e.g.
+`export const shapes = S;` is `App.shapes`), everything else stays private to the file, and the files load in the order
+listed in `index.html`. Modules call each other as `App.layout.paginate()`, and the compiler checks those calls across
+files. Run `tsc` to compile and type-check, or `tsc --watch` while you work. IntelliJ/WebStorm picks up `tsconfig.json`
+and shows errors as you type. `./build-mac.sh` refuses to build while there are type errors. The settings start
+permissive (`strict: false`, untyped parameters are allowed); the next step is to turn on `noImplicitAny` and then
+`strictNullChecks`, file by file.
+
 ### Add a button
-1. Register a command (any `js` file, e.g. `js/editor/format.js`):
-   ```js
+1. Register a command (any file in `src/`, e.g. `src/editor/format.ts`):
+   ```ts
    App.commands.register('wordArt', {
      label: 'cmd.wordArt', icon: 'style', shortcut: 'Mod+Shift+W',
      run: () => App.editor.change(() => App.editor.insertHTML('<p class="st-title">…</p>')),
    });
    ```
-2. Add the label to both languages in `js/core/i18n.js`: `'cmd.wordArt': 'نص فني'` / `'cmd.wordArt': 'WordArt'`.
-3. Put it on the ribbon in `js/ui/ribbon-spec.js`: `{ cmd: 'wordArt', size: 'big' }`.
+2. Add the label to both languages in `src/core/i18n.ts`: `'cmd.wordArt': 'نص فني'` / `'cmd.wordArt': 'WordArt'`.
+3. Put it on the ribbon in `src/ui/ribbon-spec.ts`: `{ cmd: 'wordArt', size: 'big' }`.
 
 The same command automatically works in the command search box (⌥Q) and from its keyboard shortcut.
 Wrap document changes in `App.editor.change(fn)` so undo/redo and pagination stay correct.
 
 ### Add a file format
-```js
+```ts
 App.formats.register({ id: 'rtf', ext: ['rtf'], label: 'fmt.rtf', desc: 'fmt.rtf.desc', icon: 'txt', mime: 'application/rtf',
   open: async (arrayBuffer, name) => ({ html, header: '', footer: '', settings: App.files.defaultSettings() }),
   save: async (doc) => new Blob([...]) });
 ```
 
 ### Add a shape
-Add a definition to `DEFS` in `js/editor/shape-defs.js` and its id to a category:
-```js
+Add a definition to `DEFS` in `src/editor/shape-defs.ts` and its id to a category:
+```ts
 myBadge: { ar: 'شارة', en: 'Badge', prst: 'octagon', paths: (w, h) => [{ d: `M0 0H${w}V${h}H0Z` }] },
 ```
 `paths` returns SVG path data for a w×h box; `prst` is the DrawingML preset used in Word files. Optional: `adj` (default
 adjust values), `handles` (yellow handles), `text` (where text goes inside the shape).
 
 ### Add a template
-Push an object to `App.templates` in `js/ui/backstage.js` (`{ id, label, html: { ar, en } }`).
+Push an object to `App.templates` in `src/ui/backstage.ts` (`{ id, label, html: { ar, en } }`).
 
 ### Add a language
-Add an object to `STRINGS` in `js/core/i18n.js` (missing keys fall back to English) and list it in `App.i18n.languages`.
+Add an object to `STRINGS` in `src/core/i18n.ts` (missing keys fall back to English) and list it in `App.i18n.languages`.
 
 ### Testing hook (developers)
 The Mac app can run a script and take a snapshot, then quit — handy for automated checks:
@@ -161,7 +174,7 @@ Both are `<span class="shape" data-shape="…" contenteditable="false">` at the 
 `data-wrap` (inline · square · tight · through · topBottom · behind · front), `data-z` (stacking order: one order for
 everything above the text, another for Behind Text), `data-distl/r/t/b` (distance from text), and for pictures `data-crop`
 (left,top,right,bottom fractions), `data-bright` · `data-contrast` · `data-sat` · `data-recolor` · `data-transp` and
-`data-pgeo` (rect · round · oval · diag). Text wrapping is done in `layout.js`: the text flow gets exclusion floats beside
+`data-pgeo` (rect · round · oval · diag). Text wrapping is done in `layout.ts`: the text flow gets exclusion floats beside
 each wrapped object (`pg-ex` on the left, `pg-exr` on the right), recomputed until the layout is stable. Word export uses
 DrawingML (`wp:inline`/`wp:anchor` with `wrapSquare`/`wrapTight`/`wrapThrough`/`wrapTopAndBottom`/`wrapNone`).
 

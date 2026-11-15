@@ -1,0 +1,563 @@
+/* Qalam — text & paragraph formatting commands, paragraph styles, lists, fonts and colours. */
+namespace App {
+  const U = App.util, Sel = App.sel, t = App.t;
+  const E = () => App.editor;
+  const exec = (c, v?) => App.editor.exec(c, v);
+
+  /* ---------------- fonts ---------------- */
+  const ARABIC_FONTS = ['Arial', 'Times New Roman', 'Tahoma', 'Geeza Pro', 'SF Arabic', 'Al Nile', 'Baghdad', 'Damascus', 'Al Bayan',
+    'Al Tarikh', 'DecoType Naskh', 'Diwan Kufi', 'Diwan Thuluth', 'Farah', 'KufiStandardGK', 'Mishafi', 'Mishafi Gold', 'Muna',
+    'Nadeem', 'Sana', 'Waseem', 'Noto Naskh Arabic', 'Noto Sans Arabic', 'Noto Kufi Arabic', 'Noto Nastaliq Urdu', 'Simplified Arabic',
+    'Traditional Arabic', 'Sakkal Majalla', 'Arabic Typesetting', 'Andalus', 'Aldhabi', 'Amiri', 'Cairo', 'Tajawal', 'Almarai',
+    'Lateef', 'Scheherazade New', 'Segoe UI', 'Courier New'];
+  const LATIN_FONTS = ['Calibri', 'Calibri Light', 'Cambria', 'Aptos', 'Candara', 'Consolas', 'Constantia', 'Corbel', 'Arial Black',
+    'Arial Narrow', 'Avenir', 'Avenir Next', 'Baskerville', 'Book Antiqua', 'Bookman Old Style', 'Century Gothic', 'Comic Sans MS',
+    'Copperplate', 'Courier', 'Didot', 'Futura', 'Garamond', 'Geneva', 'Georgia', 'Gill Sans', 'Helvetica', 'Helvetica Neue',
+    'Hoefler Text', 'Impact', 'Lucida Grande', 'Menlo', 'Monaco', 'Optima', 'Palatino', 'Rockwell', 'Trebuchet MS', 'Verdana',
+    'American Typewriter', 'Chalkboard', 'Marker Felt', 'Noteworthy', 'Papyrus', 'Snell Roundhand'];
+  const SIZES = [8, 9, 10, 10.5, 11, 12, 14, 16, 18, 20, 22, 24, 26, 28, 36, 48, 72];
+
+  function detectFonts() {
+    const c = document.createElement('canvas').getContext('2d');
+    const sample = 'mmmmmmmmmwwwwwlli10 أبجد هوز حطي';
+    const arabic = 'أبجد هوز حطي كلمن';
+    const base = ['monospace', 'serif'];
+    const w = (font, txt) => { c.font = '40px ' + font; return c.measureText(txt).width; };
+    const baseW = base.map((b) => w(b, sample));
+    const baseA = base.map((b) => w(b, arabic));
+    const has = (f) => base.some((b, i) => w(`"${f}", ${b}`, sample) !== baseW[i]);
+    const hasArabic = (f) => base.some((b, i) => w(`"${f}", ${b}`, arabic) !== baseA[i]);
+    const all = Array.from(new Set(ARABIC_FONTS.concat(LATIN_FONTS)));
+    const out = [];
+    for (const f of all) {
+      if (has(f)) out.push({ name: f, arabic: ARABIC_FONTS.includes(f) && hasArabic(f) });
+    }
+    out.sort((a, b) => a.name.localeCompare(b.name));
+    return out;
+  }
+
+  /* ---------------- colours (Office palette) ---------------- */
+  const THEME = ['#FFFFFF', '#000000', '#E7E6E6', '#44546A', '#4472C4', '#ED7D31', '#A5A5A5', '#FFC000', '#5B9BD5', '#70AD47'];
+  const STANDARD = ['#C00000', '#FF0000', '#FFC000', '#FFFF00', '#92D050', '#00B050', '#00B0F0', '#0070C0', '#002060', '#7030A0'];
+  const HIGHLIGHT = ['#FFFF00', '#00FF00', '#00FFFF', '#FF00FF', '#0000FF', '#FF0000', '#000080', '#008080', '#008000', '#800080', '#800000', '#808000', '#808080', '#C0C0C0', '#000000'];
+  function mix(hex, target, amount) {
+    const n = parseInt(hex.slice(1), 16), tg = parseInt(target.slice(1), 16);
+    const ch = (v, s) => Math.round(((v >> s) & 255) + ((((tg >> s) & 255) - ((v >> s) & 255)) * amount));
+    return '#' + [16, 8, 0].map((s) => ch(n, s).toString(16).padStart(2, '0')).join('').toUpperCase();
+  }
+  function themeGrid() {
+    const rows = [THEME];
+    const specs = [[0.8, '#FFFFFF'], [0.6, '#FFFFFF'], [0.4, '#FFFFFF'], [0.25, '#000000'], [0.5, '#000000']];
+    for (const [amt, tg] of specs) {
+      rows.push(THEME.map((c, i) => {
+        if (i === 0) return mix(c, '#000000', [0.05, 0.15, 0.25, 0.35, 0.5][rows.length - 1]);
+        if (i === 1) return mix(c, '#FFFFFF', [0.5, 0.35, 0.25, 0.15, 0.05][rows.length - 1]);
+        return mix(c, tg, amt);
+      }));
+    }
+    return rows;
+  }
+
+  /* ---------------- paragraph styles ---------------- */
+  const STYLES = [
+    { id: 'normal', tag: 'P', cls: '', docx: 'Normal', shortcut: 'Mod+Shift+N' },
+    { id: 'nospace', tag: 'P', cls: 'st-nospace', docx: 'NoSpacing' },
+    { id: 'h1', tag: 'H1', docx: 'Heading1', shortcut: 'Mod+Alt+1' },
+    { id: 'h2', tag: 'H2', docx: 'Heading2', shortcut: 'Mod+Alt+2' },
+    { id: 'h3', tag: 'H3', docx: 'Heading3', shortcut: 'Mod+Alt+3' },
+    { id: 'h4', tag: 'H4', docx: 'Heading4' },
+    { id: 'title', tag: 'P', cls: 'st-title', docx: 'Title' },
+    { id: 'subtitle', tag: 'P', cls: 'st-subtitle', docx: 'Subtitle' },
+    { id: 'quote', tag: 'P', cls: 'st-quote', docx: 'Quote' },
+    { id: 'intense', tag: 'P', cls: 'st-intense', docx: 'IntenseQuote' },
+    { id: 'code', tag: 'P', cls: 'st-code', docx: 'Code' },
+  ];
+  const ST_CLASSES = STYLES.map((s) => s.cls).filter(Boolean);
+  const LH_BASE = 1.15; // CSS line-height for Word "single" spacing
+
+  function ptOf(v) {
+    if (!v) return 0;
+    const m = /^(-?[\d.]+)(pt|px|in|cm|mm|em)?$/.exec(String(v).trim());
+    if (!m) return 0;
+    const n = parseFloat(m[1]);
+    switch (m[2]) {
+      case 'px': return U.pxToPt(n);
+      case 'in': return n * 72;
+      case 'cm': return U.cmToPt(n);
+      case 'mm': return U.cmToPt(n / 10);
+      case 'em': return n * 12;
+      default: return n;
+    }
+  }
+  const cleanAttr = (el) => { if (el.getAttribute('style') === '') el.removeAttribute('style'); if (el.getAttribute('class') === '') el.removeAttribute('class'); };
+  const eachBlock = (fn) => E().change(() => Sel.blocks().forEach(fn));
+
+  const F = {
+    _painterUp: undefined as () => unknown,
+    SIZES, STYLES, THEME, STANDARD, HIGHLIGHT, LH_BASE, ptOf,
+    themeGrid,
+    fonts: null,
+    getFonts() { if (!F.fonts) F.fonts = detectFonts(); return F.fonts; },
+    recentFonts() { return App.prefs.get('recentFonts', []); },
+
+    styleOf(block) {
+      if (!block) return 'normal';
+      const m = /^H([1-6])$/.exec(block.tagName);
+      if (m) return 'h' + Math.min(4, +m[1]);
+      for (const s of STYLES) if (s.cls && block.classList.contains(s.cls)) return s.id;
+      return 'normal';
+    },
+
+    setStyle(id) {
+      const st = STYLES.find((s) => s.id === id);
+      if (!st) return;
+      E().change(() => {
+        const blocks = Sel.blocks();
+        const m = Sel.mark(Sel.range());
+        blocks.forEach((b) => {
+          let target = b;
+          const convertible = /^(P|H[1-6]|DIV|PRE|BLOCKQUOTE)$/.test(b.tagName) && !(b.tagName === 'DIV' && b.classList.contains('page-break'));
+          if (convertible && b.tagName !== st.tag) {
+            target = document.createElement(st.tag);
+            for (const a of Array.from(b.attributes)) if (a.name !== 'class') target.setAttribute(a.name, a.value);
+            while (b.firstChild) target.appendChild(b.firstChild);
+            b.replaceWith(target);
+          }
+          ST_CLASSES.forEach((c) => target.classList.remove(c));
+          if (st.cls && (convertible || target.tagName === 'LI')) target.classList.add(st.cls);
+          cleanAttr(target);
+        });
+        Sel.unmark(m);
+      });
+    },
+
+    /* ---- inline formatting ---- */
+    inline(cmd) { E().change(() => { exec('styleWithCSS', false); exec(cmd); }); },
+    fontName(name) {
+      if (!name) return;
+      E().change(() => { exec('styleWithCSS', true); exec('fontName', name); exec('styleWithCSS', false); });
+      const rec = F.recentFonts().filter((f) => f !== name);
+      rec.unshift(name);
+      App.prefs.set('recentFonts', rec.slice(0, 6));
+    },
+    fontSize(pt) {
+      pt = parseFloat(pt);
+      if (!(pt > 0) || pt > 1638) return;
+      E().change(() => {
+        E()._pendingSize = pt;
+        exec('styleWithCSS', false);
+        exec('fontSize', '7');
+        E().convertFontTags();
+      });
+    },
+    growFont(dir) {
+      const cur = (App.state && App.state.fontSize) || 11;
+      let next;
+      if (dir > 0) next = SIZES.find((s) => s > cur) || cur + 10;
+      else next = SIZES.slice().reverse().find((s) => s < cur) || Math.max(1, cur - 1);
+      F.fontSize(next);
+    },
+    color(c) { E().change(() => { exec('styleWithCSS', true); exec('foreColor', c || '#000000'); exec('styleWithCSS', false); }); App.prefs.set('lastColor', c); },
+    highlight(c) {
+      E().change(() => { exec('styleWithCSS', true); if (!exec('hiliteColor', c || 'transparent')) exec('backColor', c || 'transparent'); exec('styleWithCSS', false); });
+      if (c) App.prefs.set('lastHighlight', c);
+    },
+
+    changeCase(mode) {
+      E().change(() => {
+        let r = Sel.range();
+        if (!r) return;
+        if (r.collapsed) {
+          const s = window.getSelection();
+          s.modify('move', 'backward', 'word');
+          s.modify('extend', 'forward', 'word');
+          r = Sel.get();
+          if (!r) return;
+        }
+        const { nodes, range } = Sel.textNodes(r);
+        let sentenceStart = mode === 'sentence', wordStart = true;
+        for (const n of nodes) {
+          let out = '';
+          for (const ch of n.data) {
+            let c = ch;
+            if (mode === 'lower') c = ch.toLowerCase();
+            else if (mode === 'upper') c = ch.toUpperCase();
+            else if (mode === 'toggle') c = ch === ch.toUpperCase() ? ch.toLowerCase() : ch.toUpperCase();
+            else if (mode === 'title') c = wordStart ? ch.toUpperCase() : ch.toLowerCase();
+            else if (mode === 'sentence') c = sentenceStart && /\p{L}/u.test(ch) ? ch.toUpperCase() : ch.toLowerCase();
+            if (/\p{L}/u.test(ch)) { wordStart = false; if (mode === 'sentence') sentenceStart = false; }
+            if (/\s/.test(ch)) wordStart = true;
+            if (/[.!?؟]/.test(ch)) sentenceStart = true;
+            out += c;
+          }
+          if (out !== n.data) n.data = out;
+        }
+        if (nodes.length) { const nr = document.createRange(); nr.setStart(nodes[0], 0); const l = nodes[nodes.length - 1]; nr.setEnd(l, l.length); Sel.select(nr); }
+        else Sel.select(range);
+      });
+    },
+
+    clearFormat() {
+      E().change(() => {
+        exec('removeFormat');
+        F.setStyle('normal');
+        Sel.blocks().forEach((b) => { const d = b.getAttribute('dir'); b.removeAttribute('style'); if (d) b.setAttribute('dir', d); });
+      });
+    },
+
+    /* ---- format painter ---- */
+    painter: null,
+    startPainter(sticky) {
+      if (F.painter) { F.stopPainter(); return; }
+      const r = Sel.range();
+      if (!r) return;
+      let el = r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentElement;
+      const cs = getComputedStyle(el);
+      let bg = '', n = el;
+      while (n && n !== E().el && !bg) { const b = getComputedStyle(n).backgroundColor; if (b && !/rgba\(0, 0, 0, 0\)|transparent/.test(b) && Sel.isBlock(n) === false) bg = b; n = n.parentElement; }
+      const st = App.state || ({} as EditorState);
+      F.painter = { sticky, fmt: { bold: st.bold, italic: st.italic, underline: st.underline, strike: st.strike, font: st.fontName, size: st.fontSize, color: cs.color, bg } };
+      document.body.classList.add('painting');
+      App.ui.toast(t('msg.painterOn'));
+      F._painterUp = () => setTimeout(F.applyPainter, 0);
+      E().el.addEventListener('mouseup', F._painterUp);
+      App.emit('selection', App.state);
+    },
+    applyPainter() {
+      const r = Sel.get();
+      if (!F.painter || !r || r.collapsed) return;
+      const f = F.painter.fmt;
+      E().change(() => {
+        exec('removeFormat');
+        exec('styleWithCSS', false);
+        if (f.bold) exec('bold');
+        if (f.italic) exec('italic');
+        if (f.underline) exec('underline');
+        if (f.strike) exec('strikeThrough');
+        exec('styleWithCSS', true);
+        if (f.font) exec('fontName', f.font);
+        if (f.color) exec('foreColor', f.color);
+        if (f.bg) exec('hiliteColor', f.bg);
+        exec('styleWithCSS', false);
+        if (f.size) { E()._pendingSize = f.size; exec('fontSize', '7'); E().convertFontTags(); }
+      });
+      if (!F.painter.sticky) F.stopPainter();
+    },
+    stopPainter() {
+      F.painter = null;
+      document.body.classList.remove('painting');
+      if (F._painterUp) E().el.removeEventListener('mouseup', F._painterUp);
+      App.emit('selection', App.state);
+    },
+
+    /* ---- lists (own implementation: execCommand lists behave differently in WebKit and Chrome) ---- */
+    list(type, styleType) {
+      return E().change(() => {
+        const r = Sel.range();
+        if (!r) return;
+        const want = type.toUpperCase();
+        const blocks = Sel.blocks(r);
+        if (!blocks.length) return;
+        const marks = Sel.mark(r);
+        const sameStyle = (L) => (L.style.listStyleType || '') === (styleType || '');
+        const allIn = blocks.every((b) => b.tagName === 'LI' && b.parentElement.tagName === want);
+        if (allIn && (styleType === undefined || blocks.every((b) => sameStyle(b.parentElement)))) {
+          blocks.slice().reverse().forEach((li) => F.unlistItem(li));
+        } else {
+          blocks.forEach((b) => F.listify(b, want, styleType));
+        }
+        Sel.unmark(marks);
+      });
+    },
+    setListStyle(L, styleType) {
+      if (styleType === undefined) return;
+      if (styleType) L.style.listStyleType = styleType; else L.style.removeProperty('list-style-type');
+      cleanAttr(L);
+    },
+    retagList(L, want) {
+      if (L.tagName === want) return L;
+      const n = document.createElement(want);
+      for (const a of Array.from(L.attributes)) n.setAttribute(a.name, a.value);
+      n.style.removeProperty('list-style-type');
+      while (L.firstChild) n.appendChild(L.firstChild);
+      L.replaceWith(n);
+      cleanAttr(n);
+      return n;
+    },
+    /** Turn one leaf block into a list item (or change the type of its list). */
+    listify(b, want, styleType) {
+      if (b.tagName === 'LI') { F.setListStyle(F.retagList(b.parentElement, want), styleType); return; }
+      const li = document.createElement('li');
+      while (b.firstChild) li.appendChild(b.firstChild);
+      if (!li.firstChild) li.appendChild(document.createElement('br'));
+      if (b.style.textAlign) li.style.textAlign = b.style.textAlign;
+      const dir = b.getAttribute('dir');
+      if (b.tagName === 'TD' || b.tagName === 'TH') {
+        const L = document.createElement(want);
+        F.setListStyle(L, styleType);
+        L.appendChild(li);
+        b.appendChild(L);
+        return;
+      }
+      const prev = b.previousElementSibling;
+      let L = prev && prev.tagName === want && (prev.style.listStyleType || '') === (styleType || '') && (prev.getAttribute('dir') || '') === (dir || '') ? prev : null;
+      if (!L) {
+        L = document.createElement(want);
+        F.setListStyle(L, styleType);
+        if (dir) L.setAttribute('dir', dir);
+        b.before(L);
+      }
+      L.appendChild(li);
+      b.remove();
+      const next = L.nextElementSibling;
+      if (next && next.tagName === want && (next.style.listStyleType || '') === (L.style.listStyleType || '') && (next.getAttribute('dir') || '') === (L.getAttribute('dir') || '')) {
+        while (next.firstChild) L.appendChild(next.firstChild);
+        next.remove();
+      }
+    },
+    /** Convert a list item back into a paragraph, splitting its list. */
+    unlistItem(li) {
+      const L = li.parentElement;
+      const p = document.createElement('p');
+      const nested = [];
+      Array.from(li.childNodes).forEach((c) => { if (c.nodeType === 1 && (c.tagName === 'UL' || c.tagName === 'OL')) nested.push(c); else p.appendChild(c); });
+      if (!p.firstChild) p.appendChild(document.createElement('br'));
+      const dir = li.getAttribute('dir') || L.getAttribute('dir');
+      if (dir && getComputedStyle(L.parentElement).direction !== dir) p.setAttribute('dir', dir);
+      if (li.style.textAlign) p.style.textAlign = li.style.textAlign;
+      li.classList.forEach((c) => { if (/^st-/.test(c)) p.classList.add(c); });
+      const after = L.cloneNode(false);
+      while (li.nextSibling) after.appendChild(li.nextSibling);
+      li.remove();
+      L.after(p);
+      let anchor = p;
+      nested.forEach((n) => { anchor.after(n); anchor = n; });
+      anchor.after(after);
+      if (!L.children.length) L.remove();
+      if (!after.children.length) after.remove();
+      return p;
+    },
+    /** Tab in a list: nest the item under the previous one. */
+    listIndent(li) {
+      const prev = li.previousElementSibling;
+      if (!prev || prev.tagName !== 'LI') return false;
+      const L = li.parentElement;
+      let sub = Array.from(prev.children).reverse().find((c) => c.tagName === 'UL' || c.tagName === 'OL');
+      if (!sub) {
+        sub = document.createElement(L.tagName);
+        prev.appendChild(sub);
+      }
+      sub.appendChild(li);
+      // bring li's own nested list items along at the same relative depth
+      return true;
+    },
+    /** Shift+Tab / Backspace at start: move the item one level up (or out of the list). */
+    listOutdent(li) {
+      const L = li.parentElement;
+      const parentLi = L.parentElement && L.parentElement.tagName === 'LI' ? L.parentElement : null;
+      if (!parentLi) return F.unlistItem(li);
+      const rest = [];
+      for (let n = li.nextElementSibling; n; n = n.nextElementSibling) rest.push(n);
+      if (rest.length) {
+        const sub = document.createElement(L.tagName);
+        if (L.getAttribute('style')) sub.setAttribute('style', L.getAttribute('style'));
+        rest.forEach((n) => sub.appendChild(n));
+        li.appendChild(sub);
+      }
+      parentLi.after(li);
+      if (!L.children.length) L.remove();
+      return li;
+    },
+    /** Run a list indent/outdent on the selected items. */
+    listLevel(delta) {
+      E().change(() => {
+        const r = Sel.range();
+        if (!r) return;
+        const items = Sel.blocks(r).filter((b) => b.tagName === 'LI');
+        if (!items.length) return;
+        const marks = Sel.mark(r);
+        (delta > 0 ? items : items.slice().reverse()).forEach((li) => (delta > 0 ? F.listIndent(li) : F.listOutdent(li)));
+        Sel.unmark(marks);
+      });
+    },
+
+    /* ---- paragraph formatting ---- */
+    align(a) {
+      if (App.shapes && App.shapes.current() && App.shapes.alignText(a === 'justify' ? 'justify' : a)) return; // text inside a shape
+      eachBlock((b) => {
+        b.style.removeProperty('text-align');
+        const cs = getComputedStyle(b);
+        if (E().resolveAlign(cs.textAlign, cs.direction) !== a) b.style.textAlign = a;
+        cleanAttr(b);
+      });
+    },
+    setDir(d) {
+      if (App.shapes && App.shapes.current() && App.shapes.setTextDir(d)) return;
+      E().change(() => {
+        const targets = new Set<HTMLElement>();
+        Sel.blocks().forEach((b) => targets.add(b.tagName === 'LI' ? b.parentElement : b));
+        targets.forEach((el) => {
+          el.removeAttribute('dir');
+          const inherited = getComputedStyle(el.parentElement).direction;
+          if (inherited !== d) el.setAttribute('dir', d);
+          // alignment equal to the old "start" becomes the new start automatically
+          if (el.style.textAlign === (d === 'rtl' ? 'left' : 'right')) el.style.removeProperty('text-align');
+          cleanAttr(el);
+        });
+      });
+    },
+    indent(delta) {
+      const r = Sel.range();
+      if (!r) return;
+      if (Sel.closest(r.startContainer, 'li')) { F.listLevel(delta); return; }
+      eachBlock((b) => {
+        if (b.tagName === 'TD' || b.tagName === 'TH') return;
+        const cur = ptOf(b.style.marginInlineStart);
+        const v = Math.max(0, Math.round((cur + delta * 36) / 36) * 36);
+        if (v) b.style.marginInlineStart = v + 'pt'; else b.style.removeProperty('margin-inline-start');
+        cleanAttr(b);
+      });
+    },
+    setBlockStyleProp(prop, value) {
+      eachBlock((b) => {
+        if (value === null || value === '') b.style.removeProperty(prop); else b.style.setProperty(prop, value);
+        cleanAttr(b);
+      });
+    },
+    lineSpacing(m) { F.setBlockStyleProp('line-height', String(+(m * LH_BASE).toFixed(3))); },
+    currentLineSpacing() { const st = App.state || ({} as EditorState); return Math.round(((st.lineHeight || 1.24) / LH_BASE) * 100) / 100; },
+    toggleSpace(which) {
+      const st = App.state || ({} as EditorState);
+      const cur = which === 'top' ? st.marginTop : st.marginBottom;
+      F.setBlockStyleProp('margin-' + which, cur > 0.5 ? '0pt' : '12pt');
+    },
+    shading(c) { F.setBlockStyleProp('background-color', c || null); },
+    borders(kind) {
+      eachBlock((b) => {
+        ['border', 'border-top', 'border-bottom', 'padding', 'padding-top', 'padding-bottom'].forEach((p) => b.style.removeProperty(p));
+        const line = '0.75pt solid #000';
+        if (kind === 'bottom') { b.style.borderBottom = line; b.style.paddingBottom = '1pt'; }
+        else if (kind === 'top') { b.style.borderTop = line; b.style.paddingTop = '1pt'; }
+        else if (kind === 'box') { b.style.border = line; b.style.padding = '1pt 4pt'; }
+        cleanAttr(b);
+      });
+    },
+    sort(desc) {
+      E().change(() => {
+        const blocks = Sel.blocks();
+        if (blocks.length < 2) return;
+        const parent = blocks[0].parentNode;
+        const same = blocks.filter((b) => b.parentNode === parent);
+        const after = same[same.length - 1].nextSibling;
+        const lang = App.i18n.lang;
+        const sorted = same.slice().sort((a, b) => a.textContent.localeCompare(b.textContent, lang, { numeric: true, sensitivity: 'base' }));
+        if (desc) sorted.reverse();
+        sorted.forEach((b) => parent.insertBefore(b, after));
+        const r = document.createRange();
+        r.setStart(sorted[0], 0);
+        r.setEnd(sorted[sorted.length - 1], sorted[sorted.length - 1].childNodes.length);
+        Sel.select(r);
+      });
+    },
+  };
+  export const format = F;
+
+  /* ---------------- commands ---------------- */
+  const st = (k) => (s) => !!(s && s[k]);
+  const key = App.isMac ? '⌘' : 'Ctrl';
+  App.commands.registerAll({
+    cut: { label: 'cmd.cut', tip: 'tip.cut', icon: 'cut', run: () => { E().focus(); exec('cut'); } },
+    copy: { label: 'cmd.copy', tip: 'tip.copy', icon: 'copy', run: () => { E().focus(); exec('copy'); } },
+    paste: {
+      label: 'cmd.paste', tip: 'tip.paste', icon: 'paste',
+      async run() {
+        E().focus();
+        if (App.native.available) { App.native.post({ cmd: 'paste' }); return; }
+        try {
+          const items = await navigator.clipboard.read();
+          for (const it of items) {
+            if (it.types.includes('text/html') && !E()._pasteTextOnly) {
+              const html = await (await it.getType('text/html')).text();
+              E().change(() => E().insertFragment(App.sanitize.html(html)));
+              return;
+            }
+            const img = it.types.find((x) => x.startsWith('image/'));
+            if (img && !E()._pasteTextOnly) { const b = await it.getType(img); App.images.insertFiles([new File([b], 'image.png', { type: img })]); return; }
+            if (it.types.includes('text/plain')) {
+              const txt = await (await it.getType('text/plain')).text();
+              E().change(() => E().insertPlainText(txt));
+              return;
+            }
+          }
+        } catch (e) {
+          App.ui.toast(t('msg.pasteHint', { key }));
+        } finally { E()._pasteTextOnly = false; }
+      },
+    },
+    pasteText: { label: 'cmd.pasteText', icon: 'paste', run: () => { E()._pasteTextOnly = true; App.commands.exec('paste'); } },
+    formatPainter: { label: 'cmd.formatPainter', tip: 'tip.formatPainter', icon: 'brush', run: (sticky) => F.startPainter(sticky === true), active: () => !!F.painter },
+    fontName: { label: 'cmd.fontName', run: (v) => F.fontName(v), value: (s) => s.fontName || App.doc.settings.font },
+    fontSize: { label: 'cmd.fontSize', run: (v) => F.fontSize(v), value: (s) => s.fontSize || App.doc.settings.fontSize },
+    growFont: { label: 'cmd.growFont', icon: 'growFont', shortcut: ['Mod+]', 'Mod+Shift+>'], run: () => F.growFont(1) },
+    shrinkFont: { label: 'cmd.shrinkFont', icon: 'shrinkFont', shortcut: ['Mod+[', 'Mod+Shift+<'], run: () => F.growFont(-1) },
+    changeCase: { label: 'cmd.changeCase', icon: 'changeCase', run: (m) => F.changeCase(m || 'toggle') },
+    clearFormat: { label: 'cmd.clearFormat', tip: 'tip.clearFormat', icon: 'clearFormat', run: () => F.clearFormat() },
+    bold: { label: 'cmd.bold', tip: 'tip.bold', icon: 'bold', shortcut: 'Mod+B', run: () => F.inline('bold'), active: st('bold') },
+    italic: { label: 'cmd.italic', tip: 'tip.italic', icon: 'italic', shortcut: 'Mod+I', run: () => F.inline('italic'), active: st('italic') },
+    underline: { label: 'cmd.underline', tip: 'tip.underline', icon: 'underline', shortcut: 'Mod+U', run: () => F.inline('underline'), active: st('underline') },
+    strike: { label: 'cmd.strike', icon: 'strike', shortcut: 'Mod+Shift+X', run: () => F.inline('strikeThrough'), active: st('strike') },
+    subscript: { label: 'cmd.subscript', icon: 'subscript', shortcut: 'Mod+=', run: () => F.inline('subscript'), active: st('sub') },
+    superscript: { label: 'cmd.superscript', icon: 'superscript', shortcut: 'Mod+Shift+=', run: () => F.inline('superscript'), active: st('sup') },
+    fontColor: { label: 'cmd.fontColor', icon: 'fontColor', run: (c) => F.color(c === undefined ? App.prefs.get('lastColor', '#C00000') : c) },
+    highlight: { label: 'cmd.highlight', icon: 'highlight', run: (c) => F.highlight(c === undefined ? App.prefs.get('lastHighlight', '#FFFF00') : c) },
+    bullets: { label: 'cmd.bullets', icon: 'bullets', shortcut: 'Mod+Shift+L', run: (s) => F.list('ul', s), active: (s) => s.list === 'ul' },
+    numbering: { label: 'cmd.numbering', icon: 'numbering', run: (s) => F.list('ol', s), active: (s) => s.list === 'ol' },
+    indentDec: { label: 'cmd.indentDec', icon: 'indentDec', run: () => F.indent(-1) },
+    indentInc: { label: 'cmd.indentInc', icon: 'indentInc', run: () => F.indent(1) },
+    sort: { label: 'cmd.sort', icon: 'sort', run: (desc) => F.sort(!!desc) },
+    showMarks: {
+      label: 'cmd.showMarks', tip: 'tip.showMarks', icon: 'pilcrow', shortcut: 'Mod+Shift+8',
+      run: () => { const on = !document.getElementById('docroot').classList.contains('show-marks'); document.getElementById('docroot').classList.toggle('show-marks', on); App.prefs.set('showMarks', on); App.emit('selection', App.state); },
+      active: () => document.getElementById('docroot').classList.contains('show-marks'),
+    },
+    alignLeft: { label: 'cmd.alignLeft', icon: 'alignLeft', shortcut: 'Mod+L', run: () => F.align('left'), active: (s) => s.align === 'left' },
+    alignCenter: { label: 'cmd.alignCenter', icon: 'alignCenter', shortcut: 'Mod+E', run: () => F.align('center'), active: (s) => s.align === 'center' },
+    alignRight: { label: 'cmd.alignRight', icon: 'alignRight', shortcut: 'Mod+R', run: () => F.align('right'), active: (s) => s.align === 'right' },
+    justify: { label: 'cmd.justify', icon: 'justify', shortcut: 'Mod+J', run: () => F.align('justify'), active: (s) => s.align === 'justify' },
+    rtl: { label: 'cmd.rtl', tip: 'tip.rtl', icon: 'rtl', run: () => F.setDir('rtl'), active: (s) => s.dir === 'rtl' },
+    ltr: { label: 'cmd.ltr', tip: 'tip.ltr', icon: 'ltr', run: () => F.setDir('ltr'), active: (s) => s.dir === 'ltr' },
+    lineSpacing: { label: 'cmd.lineSpacing', tip: 'tip.lineSpacing', icon: 'lineSpacing', run: (m) => F.lineSpacing(m || 1) },
+    spaceBefore: { label: 'ls.addBefore', run: () => F.toggleSpace('top') },
+    spaceAfter: { label: 'ls.addAfter', run: () => F.toggleSpace('bottom') },
+    shading: { label: 'cmd.shading', icon: 'shading', run: (c) => F.shading(c === undefined ? App.prefs.get('lastShading', '#D9E2F3') : c) },
+    borders: { label: 'cmd.borders', icon: 'borders', run: (k) => F.borders(k || 'bottom') },
+    style: { label: 'grp.styles', icon: 'style', run: (id) => F.setStyle(id), value: (s) => s.style },
+    selectAll: { label: 'cmd.selectAll', icon: 'select', run: () => { E().focus(); exec('selectAll'); } },
+    hr: { label: 'cmd.hr', icon: 'hr', run: () => E().change(() => E().insertHTML('<hr>')) },
+    pageBreak: {
+      label: 'cmd.pageBreak', tip: 'tip.pageBreak', icon: 'pageBreak', shortcut: 'Mod+Enter',
+      run: () => E().change(() => E().insertHTML('<div class="page-break" contenteditable="false"></div>')),
+      enabled: (s) => !s.hf && !s.inTable,
+    },
+    blankPage: {
+      label: 'cmd.blankPage', icon: 'blankPage',
+      run: () => E().change(() => E().insertHTML('<div class="page-break" contenteditable="false"></div><p><br></p><div class="page-break" contenteditable="false"></div>')),
+      enabled: (s) => !s.hf && !s.inTable,
+    },
+    insertSymbol: { label: 'cmd.symbol', icon: 'symbol', run: (ch) => { if (ch) { E().insertText(ch); const rec = App.prefs.get('recentSymbols', []).filter((c) => c !== ch); rec.unshift(ch); App.prefs.set('recentSymbols', rec.slice(0, 20)); } } },
+    indentStart: { label: 'lbl.indentStart', run: (v) => F.setBlockStyleProp('margin-inline-start', v ? v + 'pt' : null), value: (s) => (s.block ? ptOf(s.block.style.marginInlineStart) : 0) },
+    indentEnd: { label: 'lbl.indentEnd', run: (v) => F.setBlockStyleProp('margin-inline-end', v ? v + 'pt' : null), value: (s) => (s.block ? ptOf(s.block.style.marginInlineEnd) : 0) },
+    spaceBeforeValue: { label: 'lbl.spaceBefore', run: (v) => F.setBlockStyleProp('margin-top', v + 'pt'), value: (s) => Math.round(U.pxToPt(s.marginTop || 0)) },
+    spaceAfterValue: { label: 'lbl.spaceAfter', run: (v) => F.setBlockStyleProp('margin-bottom', v + 'pt'), value: (s) => Math.round(U.pxToPt(s.marginBottom || 0)) },
+  });
+
+  // Style shortcuts (Ctrl/Cmd+Alt+1..3, Ctrl/Cmd+Shift+N) and line spacing (Ctrl/Cmd+1/2/5)
+  STYLES.forEach((s) => { if (s.shortcut) App.commands.bindKey(s.shortcut, 'style', s.id); });
+  App.commands.bindKey('Mod+1', 'lineSpacing', 1);
+  App.commands.bindKey('Mod+2', 'lineSpacing', 2);
+  App.commands.bindKey('Mod+5', 'lineSpacing', 1.5);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && F.painter) F.stopPainter();
+    if ((App.isMac ? e.metaKey : e.ctrlKey) && e.shiftKey && e.code === 'KeyV') E()._pasteTextOnly = true; // native paste follows
+  }, true);
+}

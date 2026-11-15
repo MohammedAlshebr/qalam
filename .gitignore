@@ -4,6 +4,8 @@
 # Build output — recreate it with ./build-mac.sh
 Qalam.app/
 .build/
+# JavaScript compiled from the TypeScript in src/ (run `tsc`, or ./build-mac.sh)
+app/js/
 
 # Editor and tool settings
 .idea/

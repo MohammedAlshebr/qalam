@@ -1,0 +1,21 @@
+{
+  // Qalam's TypeScript sources (src/) compile to plain JavaScript in app/js/, the files index.html loads.
+  //   tsc            build once            tsc --watch    rebuild on every save
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "rootDir": "src",
+    "outDir": "app/js",
+    "alwaysStrict": true,
+    "strict": false,
+    "noImplicitThis": true,
+    "strictBindCallApply": true,
+    "noFallthroughCasesInSwitch": true,
+    "sourceMap": true,
+    "inlineSources": true,
+    "newLine": "lf",
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true
+  },
+  "include": ["src"]
+}

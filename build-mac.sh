@@ -1,10 +1,16 @@
 #!/bin/bash
-# Builds Qalam.app (the native macOS app) from the web app in ./app and the Swift shell in ./mac.
-# Usage:  ./build-mac.sh        (run again after changing anything in app/ or mac/)
+# Builds Qalam.app (the native macOS app): compiles the TypeScript in ./src to ./app/js, then bundles the web app
+# in ./app with the Swift shell in ./mac.
+# Usage:  ./build-mac.sh        (run again after changing anything in src/, app/ or mac/)
 set -euo pipefail
 cd "$(dirname "$0")"
 APP="Qalam.app"
 BUILD=".build"
+echo "› Compiling TypeScript (src/ → app/js/) …"
+command -v tsc >/dev/null || { echo "The TypeScript compiler (tsc) is missing. Install it with:  npm install -g typescript"; exit 1; }
+rm -rf app/js
+tsc -p . || { echo "✗ TypeScript errors (above) — fix them and run again."; exit 1; }
+
 echo "› Building $APP …"
 rm -rf "$APP" "$BUILD"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$BUILD"

@@ -1,7 +1,7 @@
 // Qalam (قلم) — native macOS shell.
 // Hosts the editor (app/ folder, bundled in Resources) in a WKWebView and provides what a browser can't:
 // native menus, open/save panels, printing / PDF export, Finder "Open With", recent documents, window management.
-// JS <-> native protocol: see app/js/core/app.js (App.native) and app/js/io/files.js.
+// JS <-> native protocol: see src/core/app.ts (App.native) and src/io/files.ts (compiled to app/js/ by ./build-mac.sh).
 
 import Cocoa
 import WebKit

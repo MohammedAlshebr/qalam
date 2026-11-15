@@ -1,0 +1,584 @@
+/* Qalam — the editing surface (a contenteditable element) and its event handling.
+ * All programmatic document changes should go through App.editor.change(fn) so that
+ * undo/redo, pagination and the ribbon state stay in sync. */
+namespace App {
+  /** What the selection looks like (App.state, also sent with the 'selection' event): drives the ribbon, menus and status bar. */
+  export interface EditorState {
+    hf: boolean; image: HTMLElement | null; shape: HTMLElement | null; shapeText: boolean; picture?: HTMLElement | null;
+    bold?: boolean; italic?: boolean; underline?: boolean; strike?: boolean; sub?: boolean; sup?: boolean;
+    fontName?: string; fontSize?: number; dir?: string; align?: string; lineHeight?: number; block?: HTMLElement | null;
+    style?: string | null; marginTop?: number; marginBottom?: number; list?: string | null; listStyle?: string;
+    cell?: HTMLElement | null; inTable?: boolean; link?: HTMLElement | null; collapsed?: boolean;
+  }
+  export let state: EditorState;   // set on every selection change (undefined until the editor starts)
+  const U = App.util, Sel = App.sel;
+  const HTML_SIZES = { 1: '10px', 2: '13px', 3: '16px', 4: '18px', 5: '24px', 6: '32px', 7: '48px' };
+  let inExec = 0; // WebKit fires beforeinput for execCommand; ignore our own commands
+  const exec = (cmd, val?) => {
+    inExec++;
+    try { return document.execCommand(cmd, false, val == null ? null : val); } catch (e) { return false; } finally { inExec--; }
+  };
+
+  function resolveAlign(a, dir) {
+    if (a === 'start' || a === '-webkit-auto' || !a) return dir === 'rtl' ? 'right' : 'left';
+    if (a === 'end') return dir === 'rtl' ? 'left' : 'right';
+    if (a === '-webkit-right') return 'right';
+    if (a === '-webkit-left') return 'left';
+    if (a === '-webkit-center') return 'center';
+    return a;
+  }
+  const cleanFamily = (f) => (f || '').split(',')[0].replace(/["']/g, '').trim();
+
+  const Editor = {
+    /** Recomputes App.state at most once per frame (set up in init). */
+    updateState: undefined as () => void,
+    _dragInternal: undefined as boolean,
+    _dirKey: undefined as any,
+    _pasteTextOnly: undefined as boolean,
+    el: null,
+    hfActive: null,
+    exec,
+    resolveAlign,
+    _depth: 0,
+    _pendingSize: null,
+
+    shapeText: null, // the text box of a shape while its text is being edited
+
+    activeRoot() { return this.hfActive || this.shapeText || this.el; },
+
+    init() {
+      const el = (this.el = document.getElementById('editor'));
+      el.setAttribute('contenteditable', 'true');
+      el.classList.add('doc');
+      el.setAttribute('role', 'textbox');
+      el.setAttribute('aria-multiline', 'true');
+      el.spellcheck = App.prefs.get('spellcheck', true);
+      exec('defaultParagraphSeparator', 'p');
+      exec('styleWithCSS', false);
+
+      const host = document.getElementById('docroot');
+      host.addEventListener('beforeinput', (e) => this.onBeforeInput(e));
+      host.addEventListener('input', (e) => this.onInput(e));
+      host.addEventListener('keydown', (e) => this.onKeyDown(e));
+      host.addEventListener('keyup', (e) => this.onKeyUp(e));
+      host.addEventListener('paste', (e) => this.onPaste(e));
+      host.addEventListener('copy', (e) => this.onCopy(e, false));
+      host.addEventListener('cut', (e) => this.onCopy(e, true));
+      host.addEventListener('contextmenu', (e) => this.onContextMenu(e));
+      el.addEventListener('dragstart', () => { this._dragInternal = true; });
+      el.addEventListener('dragend', () => { this._dragInternal = false; });
+      el.addEventListener('drop', (e) => this.onDrop(e));
+      el.addEventListener('click', (e) => this.onClick(e));
+      el.addEventListener('mouseover', (e) => this.onHover(e));
+      document.addEventListener('selectionchange', U.rafThrottle(() => this.onSelectionChange()));
+      this.updateState = U.rafThrottle(() => this._updateState());
+    },
+
+    focus(restore = true) {
+      const root = this.activeRoot();
+      const was = document.activeElement === root;
+      if (!was) root.focus({ preventScroll: true });
+      if (restore && (!was || !Sel.get())) {
+        if (!Sel.restore() && !Sel.get()) Sel.caretStart(root);
+      }
+    },
+
+    /** Wrap a programmatic change: undo step + normalisation + pagination + ribbon refresh. Re-entrant. */
+    change(fn, opts?) {
+      if (this._depth) return fn();
+      opts = opts || {};
+      this._depth = 1;
+      let res;
+      try {
+        if (opts.focus !== false) this.focus();
+        App.history.before();
+        App.layout.clearArtifacts();
+        res = fn();
+      } catch (e) {
+        console.error(e);
+      } finally {
+        this._depth = 0;
+        this.normalize();
+        if (this.hfActive) App.layout.syncHF();
+        App.history.commit();
+        App.layout.paginate();
+        this.updateState();
+        App.emit('change');
+      }
+      return res;
+    },
+
+    /* ---------------- events ---------------- */
+    onBeforeInput(e) {
+      if (inExec || this._depth) return;
+      switch (e.inputType) {
+        case 'historyUndo': e.preventDefault(); App.commands.exec('undo'); return;
+        case 'historyRedo': e.preventDefault(); App.commands.exec('redo'); return;
+        case 'formatBold': e.preventDefault(); App.commands.exec('bold'); return;
+        case 'formatItalic': e.preventDefault(); App.commands.exec('italic'); return;
+        case 'formatUnderline': e.preventDefault(); App.commands.exec('underline'); return;
+      }
+      if (App.track && App.track.beforeInput(e)) return; // Track Changes: typing becomes <ins>/<del>
+      if (!App.history.pending && !this._depth) App.history.before();
+    },
+
+    onInput(e) {
+      if (this._depth) return;
+      if (e.inputType === 'insertFromDrop' && App.track && App.track.active()) App.track.afterDrop();
+      App.history.typing();
+      if (this.hfActive && this.hfActive.contains(e.target)) { App.layout.syncHF(); return; }
+      this.normalize();
+      App.layout.schedule();
+      this.updateState();
+      App.emit('change');
+    },
+
+    onKeyDown(e) {
+      if (e.isComposing || e.defaultPrevented) return;
+      const mod = App.isMac ? e.metaKey : e.ctrlKey;
+      if (e.key === 'Shift' && e.ctrlKey && !e.altKey && !e.metaKey) { this._dirKey = e.code; return; }
+      this._dirKey = null;
+      if (App.shapes && App.shapes.handleKey(e)) return;
+      if (App.images && App.images.handleKey(e)) return;
+      if (e.key === 'Tab' && !mod && !e.altKey) return this.onTab(e);
+      if (e.key === 'Enter' && !e.shiftKey && !mod && !e.altKey) return this.onEnter(e);
+      if (e.key === 'Backspace' && !mod && !e.altKey && !e.shiftKey) return this.onBackspace(e);
+      if (e.key === ' ' && !mod && !e.altKey) return this.onSpace(e);
+      if (e.key === 'Escape' && this.hfActive) { e.preventDefault(); App.layout.exitHF(); }
+    },
+
+    onKeyUp(e) {
+      if (e.key === 'Shift' && this._dirKey && e.ctrlKey) App.commands.exec(this._dirKey === 'ShiftRight' ? 'rtl' : 'ltr');
+      this._dirKey = null;
+    },
+
+    onTab(e) {
+      const r = Sel.range();
+      if (!r) return;
+      e.preventDefault();
+      const cell = Sel.closest(r.startContainer, 'td,th');
+      if (cell && App.tables) { App.tables.moveCell(cell, e.shiftKey ? -1 : 1); return; }
+      if (Sel.closest(r.startContainer, 'li')) { App.format.listLevel(e.shiftKey ? -1 : 1); return; }
+      if (!e.shiftKey) this.change(() => this.typeText('\t'));
+    },
+
+    onEnter(e) {
+      const r = Sel.get();
+      if (!r || !r.collapsed) return;
+      const b = Sel.blockOf(r.startContainer, r.startOffset);
+      if (b && b.tagName === 'LI' && this.isEmptyBlock(b)) { e.preventDefault(); App.format.listLevel(-1); return; } // Enter on an empty item ends the list
+      if (!b || b.tagName === 'LI') return;
+      const headingLike = /^H[1-6]$/.test(b.tagName) || b.matches('.st-title,.st-subtitle,.st-quote,.st-intense');
+      if (headingLike && Sel.atBlockEnd(b, r.startContainer, r.startOffset)) {
+        e.preventDefault();
+        this.change(() => {
+          const p = document.createElement('p');
+          p.appendChild(document.createElement('br'));
+          if (b.getAttribute('dir')) p.setAttribute('dir', b.getAttribute('dir'));
+          ['data-tc', 'data-tca', 'data-tcd'].forEach((a) => { if (b.hasAttribute(a)) p.setAttribute(a, b.getAttribute(a)); });
+          b.after(p);
+          if (App.track && App.track.active()) App.track.flag(b, 'ins'); // the new paragraph mark ends the heading
+          Sel.caret(p, 0);
+        });
+      }
+    },
+
+    onBackspace(e) {
+      const r = Sel.get();
+      if (!r || !r.collapsed) return;
+      const li = Sel.closest(r.startContainer, 'li');
+      if (!li || Sel.blockOf(r.startContainer, r.startOffset) !== li) return;
+      if (!Sel.atBlockStart(li, r.startContainer, r.startOffset)) return;
+      e.preventDefault(); // like Word: first Backspace removes the bullet/number
+      App.format.listLevel(-1);
+    },
+
+    /** AutoFormat as you type: "- " / "* " → bullets, "1. " / "١. " / "أ. " → numbering. */
+    onSpace(e) {
+      if (!App.prefs.get('autoFormat', true) || (App.track && App.track.active())) return;
+      const r = Sel.get();
+      if (!r || !r.collapsed) return;
+      const b = Sel.blockOf(r.startContainer, r.startOffset);
+      if (!b || b.tagName !== 'P' || (b.parentNode && Sel.closest(b.parentNode, 'li,td,th'))) return;
+      const pre = document.createRange();
+      pre.setStart(b, 0);
+      pre.setEnd(r.startContainer, r.startOffset);
+      const txt = pre.toString();
+      let type = null, style = null;
+      if (/^[*\-•]$/.test(txt)) { type = 'ul'; style = txt === '-' ? '"– "' : null; }
+      else if (/^1[.)]$/.test(txt)) type = 'ol';
+      else if (/^١[.)]$/.test(txt)) { type = 'ol'; style = 'arabic-indic'; }
+      else if (/^أ[.)\-]$/.test(txt)) { type = 'ol'; style = 'arabic-alpha'; }
+      else if (/^a[.)]$/.test(txt)) { type = 'ol'; style = 'lower-alpha'; }
+      if (!type) return;
+      e.preventDefault();
+      this.change(() => {
+        pre.deleteContents();
+        if (!b.firstChild) b.appendChild(document.createElement('br'));
+        Sel.caretStart(b);
+        App.format.list(type, style);
+      });
+    },
+
+    onPaste(e) {
+      const root = this.activeRoot();
+      if (!root.contains(e.target) && e.target !== root) return;
+      e.preventDefault();
+      const cd = e.clipboardData;
+      if (!cd) return;
+      const html = cd.getData('text/html');
+      const text = cd.getData('text/plain');
+      const images = Array.from(cd.files || []).filter((f) => /^image\//.test(f.type));
+      const textOnly = this._pasteTextOnly;
+      this._pasteTextOnly = false;
+      if (html && !textOnly && App.shapes && !this.shapeText && App.shapes.pasteHTML(html)) return; // copied shapes
+      if (App.shapes && App.shapes.selected) App.shapes.deselect(true); // paste next to a selected shape, never over it
+      if (images.length && !html && App.images) { App.images.insertFiles(images); return; }
+      this.change(() => {
+        if (html && !textOnly) this.insertFragment(App.sanitize.html(html));
+        else if (text) this.insertPlainText(text);
+      });
+    },
+
+    onCopy(e, cut) {
+      const r = Sel.get();
+      if (!r || r.collapsed) return;
+      if (cut && App.shapes && App.shapes.selected) { // cut a selected shape: copy it, then really remove it
+        const sh = App.shapes.selected, c = sh.cloneNode(true);
+        c.classList.remove('sel');
+        e.preventDefault();
+        e.clipboardData.setData('text/html', '<meta charset="utf-8">' + c.outerHTML);
+        e.clipboardData.setData('text/plain', (App.shapes.textOf(sh) || { textContent: '' }).textContent);
+        App.shapes.remove(sh);
+        return;
+      }
+      let frag = r.cloneContents();
+      // keep inline formatting of the common ancestor chain (e.g. copying part of a bold word)
+      let n = r.commonAncestorContainer;
+      if (n.nodeType === 3) n = n.parentNode;
+      const root = this.activeRoot();
+      while (n && n !== root && !Sel.isBlockLevel(n)) {
+        const w = n.cloneNode(false);
+        (w as HTMLElement).removeAttribute && (w as HTMLElement).removeAttribute('id');
+        w.appendChild(frag);
+        frag = document.createDocumentFragment();
+        frag.appendChild(w);
+        n = n.parentNode;
+      }
+      const div = document.createElement('div');
+      div.appendChild(frag);
+      App.layout.stripArtifacts(div);
+      const review = !!div.querySelector('ins, del, span.cmt, [data-tc]');
+      if (review) App.review.cleanCopy(div); // copy the text as it reads with all changes accepted
+      e.preventDefault();
+      e.clipboardData.setData('text/html', '<meta charset="utf-8">' + div.innerHTML);
+      e.clipboardData.setData('text/plain', review ? App.review.finalText(div) : window.getSelection().toString());
+      if (cut) this.change(() => (App.track && App.track.active() ? App.track.deleteRange(r.cloneRange(), 'forward') : exec('delete')));
+    },
+
+    onDrop(e) {
+      const dt = e.dataTransfer;
+      if (!dt) return;
+      const files = Array.from(dt.files || []);
+      const point = Sel.caretRangeFromPoint(e.clientX, e.clientY);
+      const imgs = files.filter((f) => /^image\//.test(f.type));
+      if (imgs.length && App.images) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (point) Sel.select(point);
+        App.images.insertFiles(imgs);
+        return;
+      }
+      if (files.length) return; // documents: handled by App.files (drop on workspace)
+      if (this._dragInternal) return; // moving text inside the document: native behaviour
+      const html = dt.getData('text/html'), text = dt.getData('text/plain');
+      if (html || text) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (point) Sel.select(point);
+        this.change(() => (html ? this.insertFragment(App.sanitize.html(html)) : this.insertPlainText(text)));
+      }
+    },
+
+    onClick(e) {
+      const img = e.target.closest && e.target.closest('img');
+      if (img && !img.closest('.shape') && this.el.contains(img) && App.images) { App.images.select(img); return; }
+      const a = e.target.closest && e.target.closest('a[href]');
+      if (a && (App.isMac ? e.metaKey : e.ctrlKey)) {
+        e.preventDefault();
+        const href = a.getAttribute('href');
+        if (href.startsWith('#')) {
+          const target = this.el.querySelector('[id="' + CSS.escape(href.slice(1)) + '"]');
+          if (target) App.layout.scrollToElement(target);
+        } else App.files.openURL(href);
+      }
+    },
+
+    onHover(e) {
+      const a = e.target.closest && e.target.closest('a[href]');
+      if (!a || a.title) return;
+      a.title = a.getAttribute('href') + '\n' + App.t('link.follow', { key: App.isMac ? '⌘' : 'Ctrl' });
+      a.addEventListener('mouseleave', () => a.removeAttribute('title'), { once: true });
+    },
+
+    onContextMenu(e) {
+      if (e.shiftKey) return; // native menu (spelling suggestions)
+      const root = this.activeRoot();
+      if (!root.contains(e.target)) return;
+      e.preventDefault();
+      App.ui.contextMenu(e.clientX, e.clientY, e.target);
+    },
+
+    onSelectionChange() {
+      const r = Sel.get();
+      if (!r) return;
+      Sel.saved = r.cloneRange();
+      const img = App.images && App.images.selected;
+      if (img) {
+        const p = img.parentNode;
+        const exact = p && !r.collapsed && r.startContainer === p && r.endContainer === p && r.endOffset - r.startOffset === 1 && p.childNodes[r.startOffset] === img;
+        if (!exact) App.images.deselect();
+      }
+      this.updateState();
+    },
+
+    _updateState() {
+      App.state = this.formatState();
+      App.emit('selection', App.state);
+    },
+
+    formatState(): EditorState {
+      const st: EditorState = { hf: !!this.hfActive, image: App.images ? App.images.selected : null, shape: App.shapes ? App.shapes.current() : null, shapeText: !!this.shapeText };
+      st.picture = st.shape && st.shape.dataset.shape === 'picture' ? st.shape : null;
+      const r = Sel.range();
+      if (!r) return Object.assign({}, App.state || ({} as EditorState), st);
+      let node = r.startContainer;
+      if (node.nodeType === 1 && !r.collapsed && node.childNodes[r.startOffset]) node = node.childNodes[r.startOffset];
+      const el = node.nodeType === 1 ? node : node.parentElement;
+      const cs = getComputedStyle(el);
+      const q = (c) => { try { return document.queryCommandState(c); } catch (e) { return false; } };
+      st.bold = q('bold'); st.italic = q('italic'); st.underline = q('underline');
+      st.strike = q('strikeThrough'); st.sub = q('subscript'); st.sup = q('superscript');
+      st.fontName = cleanFamily(cs.fontFamily);
+      st.fontSize = Math.round(parseFloat(cs.fontSize) * 0.75 * 2) / 2;
+      const block = Sel.blockOf(r.startContainer, r.startOffset);
+      if (block) {
+        const bcs = getComputedStyle(block);
+        st.dir = bcs.direction;
+        st.align = resolveAlign(bcs.textAlign, bcs.direction);
+        const lh = parseFloat(bcs.lineHeight), fs = parseFloat(bcs.fontSize);
+        st.lineHeight = lh && fs ? lh / fs : 1.24;
+        st.block = block;
+        st.style = App.format ? App.format.styleOf(block) : null;
+        st.marginTop = parseFloat(bcs.marginTop) || 0;
+        st.marginBottom = parseFloat(bcs.marginBottom) || 0;
+      }
+      const li = Sel.closest(r.startContainer, 'li');
+      st.list = li ? li.parentElement.tagName.toLowerCase() : null;
+      st.listStyle = li ? li.parentElement.style.listStyleType : '';
+      st.cell = Sel.closest(r.startContainer, 'td,th');
+      st.inTable = !!st.cell;
+      st.link = Sel.closest(r.startContainer, 'a');
+      st.collapsed = r.collapsed;
+      return st;
+    },
+
+    /* ---------------- content helpers ---------------- */
+    isEmptyBlock(b) {
+      return !b.textContent.replace(/[​\n]/g, '').length && !b.querySelector('img,hr,table,.page-break,.shape');
+    },
+
+    /** Convert block content to inline nodes separated by <br> (used when pasting blocks into a cell/list item). */
+    flatten(frag) {
+      const out = document.createDocumentFragment();
+      const add = (node) => {
+        if (node.nodeType === 1 && (Sel.isBlockLevel(node) || node.classList.contains('page-break'))) {
+          if (node.tagName === 'HR' || node.classList.contains('page-break')) return;
+          const before = out.childNodes.length;
+          Array.from(node.childNodes).forEach(add);
+          if (out.childNodes.length > before && Sel.isLeafBlock(node)) out.appendChild(document.createElement('br'));
+        } else out.appendChild(node);
+      };
+      Array.from(frag.childNodes).forEach(add);
+      if (out.lastChild && out.lastChild.nodeName === 'BR') out.lastChild.remove();
+      return out;
+    },
+
+    /** Insert a DocumentFragment at the caret, splitting paragraphs when block content is inserted.
+     *  With Track Changes on, the inserted content is marked as an insertion. */
+    insertFragment(frag) {
+      if (App.track && App.track.active()) return App.track.trackedInsert(() => this.insertFragment(frag));
+      let r = Sel.range();
+      if (!r) { Sel.caretEnd(this.activeRoot()); r = Sel.range(); }
+      if (!r.collapsed) { this.focus(false); exec('delete'); r = Sel.range() || r; }
+      if (!frag.childNodes.length) return;
+      const isBlockNode = (n) => n.nodeType === 1 && (Sel.isBlockLevel(n) || n.classList.contains('page-break'));
+      const hasBlock = Array.from(frag.childNodes).some(isBlockNode);
+      const block = Sel.blockOf(r.startContainer, r.startOffset);
+      const nested = block && (block.tagName === 'LI' || block.tagName === 'TD' || block.tagName === 'TH' || (block.parentNode && Sel.closest(block.parentNode, 'li,td,th')));
+      const tableInside = Array.from(frag.childNodes).some((n) => n.nodeName === 'TABLE');
+
+      if (!hasBlock || !block || (nested && !tableInside)) {
+        if (hasBlock) frag = this.flatten(frag);
+        const last = frag.lastChild;
+        r.insertNode(frag);
+        if (last && last.parentNode) {
+          const nr = document.createRange();
+          nr.setStartAfter(last);
+          nr.collapse(true);
+          Sel.select(nr);
+        }
+        return;
+      }
+
+      const nodes = Array.from(frag.childNodes);
+      const tail = document.createRange();
+      tail.setStart(r.startContainer, r.startOffset);
+      tail.setEnd(block, block.childNodes.length);
+      const after = block.cloneNode(false);
+      after.removeAttribute('id');
+      after.appendChild(tail.extractContents());
+      block.after(after);
+
+      const isPara = (n) => n && n.nodeType === 1 && /^(P|H[1-6])$/.test(n.tagName);
+      const stripBr = (el) => { if (el.lastChild && el.lastChild.nodeName === 'BR') el.lastChild.remove(); };
+      let i = 0, anchor = block;
+      const blockEmpty = this.isEmptyBlock(block);
+      if (isPara(nodes[0]) && !blockEmpty) {
+        stripBr(block);
+        while (nodes[0].firstChild) block.appendChild(nodes[0].firstChild);
+        i = 1;
+      }
+      for (; i < nodes.length; i++) { anchor.after(nodes[i]); anchor = nodes[i]; }
+      const last = anchor;
+      let caret;
+      if (!this.isEmptyBlock(after) && isPara(last)) {
+        stripBr(last);
+        caret = { node: last, offset: last.childNodes.length };
+        while (after.firstChild) last.appendChild(after.firstChild);
+        after.remove();
+      } else if (this.isEmptyBlock(after) && isPara(last) && last !== block) {
+        after.remove();
+        caret = { node: last, offset: last.childNodes.length };
+      } else {
+        caret = { node: after, offset: 0 };
+      }
+      if (blockEmpty && block !== last && block.isConnected) block.remove();
+      // a split can leave a paragraph holding only an empty text node: give it a line break so it keeps its height
+      [block, last, after].forEach((b) => {
+        if (!b.isConnected || !/^(P|H[1-6]|LI|TD|TH|PRE|BLOCKQUOTE)$/.test(b.tagName)) return;
+        if (!b.textContent.length && !b.querySelector('img,br,table,hr,ul,ol,.page-break,.fld-page,.fld-pages,.shape')) { b.textContent = ''; b.appendChild(document.createElement('br')); }
+      });
+      Sel.caret(caret.node, caret.offset);
+      if (caret.node.lastChild && caret.offset === caret.node.childNodes.length && caret.node.lastChild.nodeName === 'BR') Sel.caret(caret.node, caret.offset - 1);
+    },
+
+    /** Insert trusted HTML (templates, tables...). */
+    insertHTML(html) {
+      const frag = document.createRange().createContextualFragment(html);
+      this.insertFragment(frag);
+    },
+
+    insertPlainText(text) {
+      if (App.track && App.track.active()) return App.track.trackedInsert(() => this.insertPlainText(text));
+      text = String(text).replace(/\r\n?/g, '\n');
+      if (!text.includes('\n')) { exec('insertText', text); return; }
+      const docDir = App.doc.settings.dir;
+      const frag = document.createDocumentFragment();
+      text.split('\n').forEach((line) => {
+        const p = document.createElement('p');
+        if (line) p.textContent = line; else p.appendChild(document.createElement('br'));
+        const d = U.strongDir(line);
+        if (d && d !== docDir) p.setAttribute('dir', d);
+        frag.appendChild(p);
+      });
+      this.insertFragment(frag);
+    },
+
+    insertText(s) { this.change(() => this.typeText(s)); },
+    /** Type text at the caret (tracked when Track Changes is on). */
+    typeText(s) {
+      if (App.track && App.track.active()) App.track.insertText(s);
+      else exec('insertText', s);
+    },
+
+    /** Keep the document structure valid: only blocks at top level, never empty. */
+    normalize() {
+      const root = this.el;
+      Sel.preserve(() => {
+        let run = null;
+        for (const n of Array.from(root.childNodes)) {
+          if (n.nodeType === 8 || (n.nodeType === 3 && !n.data.length)) { n.remove(); continue; }
+          if (n.nodeType === 1 && (Sel.isBlockLevel(n) || n.classList.contains('page-break'))) { run = null; continue; }
+          if (n.nodeType === 3 && /^[\n\r]+$/.test(n.data)) { n.remove(); continue; }
+          if (!run) { run = document.createElement('p'); root.insertBefore(run, n); }
+          run.appendChild(n);
+        }
+        this.fixNesting(root);
+        if (App.pictures) App.pictures.adopt(root); // loose <img> → picture objects (Word-like pictures)
+        if (App.review) App.review.tidy(root);
+        if (App.comments) App.comments.gc();
+        if (!root.firstChild) root.innerHTML = '<p><br></p>';
+        const last = root.lastElementChild;
+        if (last && (last.tagName === 'TABLE' || last.tagName === 'HR' || last.classList.contains('page-break'))) {
+          const p = document.createElement('p');
+          p.appendChild(document.createElement('br'));
+          root.appendChild(p);
+        }
+      });
+      this.convertFontTags();
+    },
+
+    /** Paragraphs must not contain block content. WebKit (Safari) creates lists inside the current
+     *  paragraph (<p><ul>…</ul></p>); hoist such blocks out so pagination and export stay correct. */
+    fixNesting(root) {
+      const SEL = ':scope :is(p,h1,h2,h3,h4,h5,h6,div:not(.page-break)) > :is(ul,ol,table,p,div,blockquote,hr,h1,h2,h3,h4,h5,h6,pre)';
+      for (let guard = 0; guard < 200; guard++) {
+        const c = root.querySelector(SEL);
+        if (!c) break;
+        const b = c.parentNode;
+        if (b === root || !root.contains(b)) break;
+        const after = b.cloneNode(false);
+        after.removeAttribute('id');
+        while (c.nextSibling) after.appendChild(c.nextSibling);
+        b.after(c);
+        c.after(after);
+        if (b.getAttribute('dir') && !c.getAttribute('dir') && /^(UL|OL|TABLE)$/.test(c.tagName)) c.setAttribute('dir', b.getAttribute('dir'));
+        const empty = (x) => !x.textContent.replace(/[\u200B\s]/g, '').length && !x.querySelector('img,table,hr,ul,ol,.page-break,.shape');
+        if (empty(b)) b.remove();
+        if (empty(after)) after.remove();
+      }
+    },
+
+    /** execCommand creates <font> tags (fontSize trick, fontName fallback). Convert them to styled spans. */
+    convertFontTags() {
+      const fonts = this.activeRoot().querySelectorAll('font');
+      if (!fonts.length) return;
+      Sel.preserve(() => {
+        fonts.forEach((f) => {
+          const span = document.createElement('span');
+          if (f.getAttribute('style')) span.setAttribute('style', f.getAttribute('style'));
+          const size = f.getAttribute('size'), face = f.getAttribute('face'), color = f.getAttribute('color');
+          if (size) span.style.fontSize = size === '7' && this._pendingSize ? this._pendingSize + 'pt' : HTML_SIZES[size] || '';
+          if (face) span.style.fontFamily = face;
+          if (color) span.style.color = color;
+          while (f.firstChild) span.appendChild(f.firstChild);
+          f.replaceWith(span);
+        });
+      });
+    },
+
+    getHTML() {
+      this.el.normalize();
+      return App.layout.cleanHTML(this.el);
+    },
+    setHTML(html) {
+      this.el.innerHTML = html || '<p><br></p>';
+      if (App.images) App.images.deselect();
+      this.normalize();
+    },
+    text() { return this.el.innerText || ''; },
+    isBlank() { return !this.text().trim() && !this.el.querySelector('img,table,hr,.shape'); },
+  };
+  export const editor = Editor;
+}
