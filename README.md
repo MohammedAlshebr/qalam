@@ -121,6 +121,14 @@ default size; move, resize, rotate and use the yellow handles; type text into an
 fill, outline, weight, dashes, arrows, shadow, text alignment, wrapping (the same seven options as pictures, below),
 order, align, rotate/flip and size. Shapes are saved to and read from Word files (as Word's own shape types).
 
+**Draw:** the Draw tab writes and draws on the page with ink, like Word: Pen, Pencil (grainy) and Highlighter (see-through),
+each with its own colour and thickness (click a chosen pen again, or its arrow); Eraser rubs out whole strokes; Lasso Select
+lifts the strokes inside a loop into their own drawing; Select (or Esc, or another tab) goes back to editing. Strokes drawn
+close together form one ink drawing, which floats in front of the text and is moved, resized, rotated, wrapped, recoloured
+(Shape Outline) and thickened (Weight) like a shape. Ink to Shape turns lines, rectangles, diamonds, triangles and ovals you
+draw into neat shapes; Ink Replay draws the ink again stroke by stroke. Ink is saved to Word files as freeform shapes, which
+Word shows and Qalam opens as ink again.
+
 **Pictures:** insert from Insert › Pictures, or drag and drop / paste. As in Word, a selected picture gets the Picture Format
 tab: Corrections (brightness/contrast), Color (saturation; recolor to grayscale, sepia, washout, black and white),
 Transparency, Change Picture, Reset Picture; Picture Styles (12 presets: frames, shadows, rounded, oval, reflected, soft
@@ -165,6 +173,7 @@ src/                      TypeScript sources (compiled to app/js/ — that folde
                           track.ts (Track Changes, accept/reject, current user) · comments.ts (comments + side column)
                           shape-defs.ts (★ the shape library) · shapes.ts (drawing, handles, shape text, Shape Format,
                           wrapping, stacking order) · pictures.ts (Picture Format: crop, corrections, styles, position)
+                          ink.ts (the Draw tab: pens, eraser, lasso, Ink to Shape, Ink Replay)
                           selection.ts · sanitize.ts (paste cleanup) · doc-styles.ts (document CSS)
   io/                     zip.ts · docx.ts (Word import/export) · files.ts (formats registry, open/save, autosave)
   ui/                     ribbon-spec.ts (★ the ribbon definition) · ribbon.ts · components.ts (menus, dialogs…)
@@ -251,7 +260,9 @@ Both are `<span class="shape" data-shape="…" contenteditable="false">` at the 
 `data-wrap` (inline · square · tight · through · topBottom · behind · front), `data-z` (stacking order: one order for
 everything above the text, another for Behind Text), `data-distl/r/t/b` (distance from text), and for pictures `data-crop`
 (left,top,right,bottom fractions), `data-bright` · `data-contrast` · `data-sat` · `data-recolor` · `data-transp` and
-`data-pgeo` (rect · round · oval · diag). Text wrapping is done in `layout.ts`: the text flow gets exclusion floats beside
+`data-pgeo` (rect · round · oval · diag). An ink drawing (`data-shape="ink"`) keeps its strokes in `data-ink`
+(`tool;#RRGGBB;width;x,y x,y …|…`, tool p pen · c pencil · h highlighter) measured at the size in `data-inkw`/`data-inkh`,
+so resizing scales them. Text wrapping is done in `layout.ts`: the text flow gets exclusion floats beside
 each wrapped object (`pg-ex` on the left, `pg-exr` on the right), recomputed until the layout is stable. Word export uses
 DrawingML (`wp:inline`/`wp:anchor` with `wrapSquare`/`wrapTight`/`wrapThrough`/`wrapTopAndBottom`/`wrapNone`).
 
@@ -271,7 +282,7 @@ The project is a git repository (branch `main`). `Qalam.app` and `dist/` are bui
 ## Not in this first version (ideas for next steps)
 Tight and Through wrap around the object's box (no Edit Wrap Points) · objects inside table cells don't push text aside, and
 pictures in headers/footers are in line only · Remove Background, Artistic Effects, Compress Pictures and Crop to Shape ·
-grouping shapes · freeform drawing · gradient fills and 3-D effects · LibreOffice draws an oval or rounded picture that is
+grouping shapes · Ink to Math, Drawing Canvas, pen pressure, and Word's own ink (InkML), which opens as a picture · gradient fills and 3-D effects · LibreOffice draws an oval or rounded picture that is
 also cropped or recolored as a plain shape (Word shows it correctly) ·
 Footnotes · columns · draggable ruler indents · table of contents ·
 equations · Track Changes for formatting (bold, styles…) and table rows/columns (whole inserted tables are tracked) ·

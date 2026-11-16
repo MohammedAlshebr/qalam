@@ -17,7 +17,7 @@ namespace App {
     paths?: ((w: number, h: number, adj?: number[]) => { d: string; fill?: string; evenodd?: boolean }[]) | null;
     handles?: { p: (w: number, h: number, a: number[]) => number[]; s: (w: number, h: number, x: number, y: number, a: number[]) => number[] }[];
     text?: (w: number, h: number, a: number[]) => number[];
-    kind?: 'line'; arrows?: string; route?: string; style?: string; callout?: boolean; picture?: boolean;
+    kind?: 'line'; arrows?: string; route?: string; style?: string; callout?: boolean; picture?: boolean; ink?: boolean;
     thumb?: any; size?: any;
     [key: string]: any;
   }
@@ -186,6 +186,8 @@ namespace App {
   const DEFS: Record<string, ShapeDef> = {
     /* ---- pictures (not in the gallery: Insert › Pictures) ---- */
     picture: { ar: 'صورة', en: 'Picture', prst: 'rect', picture: true, paths: (w, h) => one(poly([[0, 0], [w, 0], [w, h], [0, h]])) },
+    /* ---- ink drawings (not in the gallery: the Draw tab, editor/ink.ts) ---- */
+    ink: { ar: 'رسم بالحبر', en: 'Ink', prst: 'rect', ink: true, paths: (w, h) => one(poly([[0, 0], [w, 0], [w, h], [0, h]])) },
 
     /* ---- lines ---- */
     line: { ar: 'خط', en: 'Line', prst: 'line', kind: 'line', arrows: 'none' },

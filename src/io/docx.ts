@@ -215,7 +215,7 @@ namespace App {
         const instr = n.classList.contains('fld-page') ? 'PAGE' : 'NUMPAGES';
         return `<w:fldSimple w:instr=" ${instr} ">${withRev(`<w:r>${rPrXml(runProps(n, block), false)}<w:t>${esc(n.textContent || '1')}</w:t></w:r>`, revOf(n, block, o))}</w:fldSimple>`;
       }
-      if (tag === 'SPAN' && n.classList.contains('shape')) return withRev(n.dataset.shape === 'picture' ? pictureXml(n, ctx) : shapeXml(n, ctx), revOf(n, block, o));
+      if (tag === 'SPAN' && n.classList.contains('shape')) return withRev(n.dataset.shape === 'picture' ? pictureXml(n, ctx) : n.dataset.shape === 'ink' ? inkXml(n, ctx) : shapeXml(n, ctx), revOf(n, block, o));
       if (tag === 'SPAN' && n.classList.contains('cmt')) {
         // comment anchor: range markers around the first/last piece, then the reference mark
         const inner = Array.from(n.childNodes).map(walk).join('');
@@ -280,6 +280,36 @@ namespace App {
     const graphic = `<a:graphic><a:graphicData uri="${WPS}"><wps:wsp>${nv}${spPr}${txbx}${bodyPr}</wps:wsp></a:graphicData></a:graphic>`;
     const name = def.en.replace(/[:"]/g, '') + ' ' + id;
     return `<w:r><mc:AlternateContent><mc:Choice Requires="wps"><w:drawing>${drawingXml(sh, w, h, id, name, '', graphic, false)}</w:drawing></mc:Choice></mc:AlternateContent></w:r>`;
+  }
+
+  /** An ink drawing (Draw tab) as freeform shapes, one per pen (colour, thickness, highlighter), a path per stroke,
+   *  all with the drawing's box. Word shows and edits them; Qalam opens them as ink again (inkFromGeom). */
+  function inkXml(sh, ctx) {
+    const S = App.shapes, I = App.ink;
+    const { w, h } = S.size(sh), emu = (px) => Math.round(px * 9525);
+    const { sx, sy } = I.scale(sh), fl = S.flips(sh), rot = S.rot(sh);
+    const W = emu(w), H = emu(h), P = (x, y) => `<a:pt x="${Math.round(x * sx * 9525)}" y="${Math.round(y * sy * 9525)}"/>`;
+    const xa = (rot ? ` rot="${Math.round(rot * 60000)}"` : '') + (fl.h ? ' flipH="1"' : '') + (fl.v ? ' flipV="1"' : '');
+    const groups = new Map();
+    I.strokes(sh).forEach((st) => { const k = st.tool + st.color + st.w; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(st); });
+    let out = '';
+    groups.forEach((list) => {
+      const s0 = list[0], id = ++ctx.shared.docPr;
+      const paths = list.map((st) => {
+        const p = st.pts;
+        let d = `<a:moveTo>${P(p[0][0], p[0][1])}</a:moveTo>`;
+        if (p.length === 1) d += `<a:lnTo>${P(p[0][0] + 0.05, p[0][1])}</a:lnTo>`;
+        for (let i = 1; i < p.length - 1; i++) d += `<a:quadBezTo>${P(p[i][0], p[i][1])}${P((p[i][0] + p[i + 1][0]) / 2, (p[i][1] + p[i + 1][1]) / 2)}</a:quadBezTo>`;
+        if (p.length > 1) d += `<a:lnTo>${P(p[p.length - 1][0], p[p.length - 1][1])}</a:lnTo>`;
+        return `<a:path w="${W}" h="${H}" fill="none" extrusionOk="0">${d}</a:path>`;
+      }).join('');
+      const alpha = s0.tool === 'h' ? '<a:alpha val="50000"/>' : s0.tool === 'c' ? '<a:alpha val="82000"/>' : '';
+      const spPr = `<wps:spPr><a:xfrm${xa}><a:off x="0" y="0"/><a:ext cx="${W}" cy="${H}"/></a:xfrm><a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l="0" t="0" r="r" b="b"/><a:pathLst>${paths}</a:pathLst></a:custGeom>` +
+        `<a:noFill/><a:ln w="${emu(s0.w)}" cap="rnd"><a:solidFill><a:srgbClr val="${hex(s0.color) || '000000'}">${alpha}</a:srgbClr></a:solidFill><a:round/></a:ln></wps:spPr>`;
+      const graphic = `<a:graphic><a:graphicData uri="${WPS}"><wps:wsp><wps:cNvSpPr/>${spPr}<wps:bodyPr/></wps:wsp></a:graphicData></a:graphic>`;
+      out += `<w:r><mc:AlternateContent><mc:Choice Requires="wps"><w:drawing>${drawingXml(sh, w, h, id, 'Ink ' + id, '', graphic, false)}</w:drawing></mc:Choice></mc:AlternateContent></w:r>`;
+    });
+    return out;
   }
 
   /** <wp:inline> or <wp:anchor> (position, text wrapping, stacking) around a drawing. */
@@ -741,6 +771,21 @@ namespace App {
     const ext = kid(anchor, 'extent'), x2 = xfrm && kid(xfrm, 'ext');
     const cx = (ext && +ext.getAttribute('cx')) || (x2 && +x2.getAttribute('cx')) || 0, cy = (ext && +ext.getAttribute('cy')) || (x2 && +x2.getAttribute('cy')) || 0;
     const w = cx / 9525, h = cy / 9525;
+    // a freeform made only of lines (Qalam's ink, Word's scribbles): an ink drawing
+    const strokes = App.ink && kid(spPr, 'custGeom') ? inkFromGeom(kid(spPr, 'custGeom'), spPr, w, h, ctx) : null;
+    if (strokes) {
+      const ink = App.shapes.build('ink', { w, h, wrap: inline ? 'inline' : 'front' });
+      App.ink.store(ink, strokes, w, h);
+      if (xfrm) {
+        const r = +(xfrm.getAttribute('rot') || 0) / 60000;
+        if (r) ink.dataset.rot = String(U.round(((r % 360) + 360) % 360, 2));
+        const f = (xfrm.getAttribute('flipH') === '1' ? 'h' : '') + (xfrm.getAttribute('flipV') === '1' ? 'v' : '');
+        if (f) ink.dataset.flip = f;
+      }
+      applyAnchor(ink, anchor, ctx, w, h);
+      App.shapes.render(ink);
+      return ink;
+    }
     const pg = kid(spPr, 'prstGeom');
     let type = (pg && App.shapeDefs.fromPrst(pg.getAttribute('prst'))) || 'rect';
     const nv = kid(wsp, 'cNvSpPr');
@@ -813,6 +858,37 @@ namespace App {
     applyAnchor(sh, anchor, ctx, w, h); // wrapping, position, stacking
     App.shapes.render(sh);
     return sh;
+  }
+
+  /** The strokes of a freeform whose paths are all unfilled lines (else null): curves are followed with a few points
+   *  each; a see-through outline is a highlighter, a slightly see-through one a pencil. */
+  function inkFromGeom(cg, spPr, w, h, ctx) {
+    const paths = kids(kid(cg, 'pathLst'), 'path');
+    const ln = kid(spPr, 'ln');
+    if (!paths.length || paths.some((p) => p.getAttribute('fill') !== 'none') || !ln || kid(ln, 'noFill')) return null;
+    const sf = kid(ln, 'solidFill'), color = (sf && colorOf(sf, ctx)) || '#000000';
+    const al = sf && sf.getElementsByTagNameNS(A_NS, 'alpha')[0], alpha = al ? +al.getAttribute('val') / 100000 : 1;
+    const tool = alpha < 0.65 ? 'h' : alpha < 0.95 ? 'c' : 'p';
+    const lw = ln.getAttribute('w') ? Math.max(0.3, +ln.getAttribute('w') / 9525) : 1.33;
+    const out = [];
+    for (const path of paths) {
+      const pw = +path.getAttribute('w') || 0, ph = +path.getAttribute('h') || 0;
+      const kx = pw ? w / pw : 1 / 9525, ky = ph ? h / ph : 1 / 9525;
+      let cur = null;
+      const flush = () => { if (cur && cur.length) out.push({ tool, color, w: lw, pts: cur }); cur = null; };
+      for (const c of Array.from(path.children) as Element[]) {
+        const q = Array.from(c.getElementsByTagNameNS(A_NS, 'pt')).map((pt) => [+pt.getAttribute('x') * kx, +pt.getAttribute('y') * ky]);
+        if (c.localName === 'moveTo') { flush(); cur = q.slice(0, 1); continue; }
+        if (!cur) cur = [[0, 0]];
+        const p0 = cur[cur.length - 1];
+        if (c.localName === 'lnTo' && q[0]) cur.push(q[0]);
+        else if (c.localName === 'quadBezTo' && q.length === 2) [0.5, 1].forEach((k) => cur.push([0, 1].map((i) => (1 - k) * (1 - k) * p0[i] + 2 * (1 - k) * k * q[0][i] + k * k * q[1][i])));
+        else if (c.localName === 'cubicBezTo' && q.length === 3) [1 / 3, 2 / 3, 1].forEach((k) => cur.push([0, 1].map((i) => (1 - k) ** 3 * p0[i] + 3 * (1 - k) ** 2 * k * q[0][i] + 3 * (1 - k) * k * k * q[1][i] + k ** 3 * q[2][i])));
+        else if (c.localName === 'close' && cur.length) cur.push(cur[0].slice());
+      }
+      flush();
+    }
+    return out.length ? out : null;
   }
 
   /** Wrapping, distances, position and stacking of a floating drawing (<wp:anchor>). */

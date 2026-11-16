@@ -105,6 +105,8 @@ namespace App {
   const wrapMenu = () => { const s = curShape(), w = s ? App.shapes.wrap(s) : ''; return App.shapes.WRAPS.map((k) => ({ label: t('wrap.' + k), icon: 'wrap' + k[0].toUpperCase() + k.slice(1), checked: w === k, action: () => App.commands.exec('shapeWrap', k) })); };
   // pictures
   const panel = (fn) => () => [{ type: 'custom', el: fn() }];
+  // ink: a pen's colours and thicknesses
+  const penMenu = (k) => () => [{ type: 'custom', el: App.ink.penPanel(k) }];
   const picEffectsMenu = () => {
     const s = curShape() || {}, ds = s.dataset || {};
     return [
@@ -171,6 +173,17 @@ namespace App {
       ] },
       { id: 'text', label: 'grp.text', items: [{ cmd: 'textBox', size: 'big' }, { type: 'col', items: [{ cmd: 'dateTime', label: true }, { cmd: 'hr', label: true }] }] },
       { id: 'symbols', label: 'grp.symbols', items: [{ cmd: 'symbol', size: 'big', menu: symbolMenu }] },
+    ] },
+
+    { id: 'draw', label: 'tab.draw', groups: [
+      { id: 'drawTools', label: 'grp.drawTools', items: [
+        { cmd: 'drawSelect', size: 'big' }, { cmd: 'drawLasso', size: 'big' }, { cmd: 'drawEraser', size: 'big' },
+        { cmd: 'drawPen', size: 'big', split: true, menu: penMenu('p') },
+        { cmd: 'drawPencil', size: 'big', split: true, menu: penMenu('c') },
+        { cmd: 'drawHighlighter', size: 'big', split: true, menu: penMenu('h') },
+      ] },
+      { id: 'convert', label: 'grp.convert', items: [{ cmd: 'inkToShape', size: 'big' }] },
+      { id: 'replay', label: 'grp.replay', items: [{ cmd: 'inkReplay', size: 'big' }] },
     ] },
 
     { id: 'layout', label: 'tab.layout', groups: [

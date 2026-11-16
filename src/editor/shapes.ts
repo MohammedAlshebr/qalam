@@ -67,6 +67,9 @@ namespace App {
     defOf: (sh) => D().get(sh.dataset.shape) || D().get('rect'),
     isLine: (sh) => S.defOf(sh).kind === 'line',
     isPicture: (sh) => !!sh && sh.dataset.shape === 'picture',
+    isInk: (sh) => !!sh && sh.dataset.shape === 'ink',
+    /** Lines, pictures and ink drawings hold no text. */
+    noText: (sh) => S.isLine(sh) || S.isPicture(sh) || S.isInk(sh),
     size: (sh) => ({ w: parseFloat(sh.style.width) || 0, h: parseFloat(sh.style.height) || 0 }),
     adj(sh) {
       const d = S.defOf(sh), a = (sh.dataset.adj || '').split(',').map((x) => (x === '' ? NaN : +x));
@@ -84,6 +87,7 @@ namespace App {
     render(sh) {
       const def = S.defOf(sh);
       if (def.picture && App.pictures) { App.pictures.render(sh); S.place3d(sh); return; }
+      if (def.ink && App.ink) { App.ink.render(sh); S.place3d(sh); return; }
       const { w, h } = S.size(sh);
       const fill = sh.dataset.fill || 'none', line = sh.dataset.line || 'none';
       const lw = num(sh.dataset.lw, DEF_LW);
@@ -152,6 +156,7 @@ namespace App {
       sh.dataset.fill = o.fill || (line || outlineOnly ? 'none' : tb ? '#FFFFFF' : DEF_FILL);
       sh.dataset.line = o.line || (tb ? '#000000' : line || outlineOnly ? DEF_FILL : DEF_LINE);
       sh.dataset.lw = String(o.lw || (tb ? 1 : DEF_LW));
+      if (def.ink) { delete sh.dataset.fill; delete sh.dataset.line; delete sh.dataset.lw; } // its strokes carry their own pens
       if (def.adj) sh.dataset.adj = (o.adj || def.adj).join(',');
       if (line && def.arrows && def.arrows !== 'none') sh.dataset.arrows = def.arrows;
       sh.dataset.z = String(o.z || S.nextZ());
@@ -403,7 +408,7 @@ namespace App {
     onDblClick(e) {
       const sh = e.target.closest && e.target.closest('.shape');
       if (sh && S.isPicture(sh)) { e.preventDefault(); e.stopPropagation(); return; } // pictures: the Picture Format tab is already showing
-      if (!sh || !E().el.contains(sh) || S.isLine(sh)) return;
+      if (!sh || !E().el.contains(sh) || S.isLine(sh) || S.isInk(sh)) return;
       e.preventDefault();
       e.stopPropagation();
       if (S.editing !== sh) S.enterText(sh, null);
@@ -478,7 +483,7 @@ namespace App {
           const Fw = [c0.x + F[0], c0.y + F[1]];
           const v = rot2(m.x - Fw[0], m.y - Fw[1], -r0);
           let w = hxs ? Math.max(MIN, hxs * v[0]) : b0.w, h = hys ? Math.max(MIN, hys * v[1]) : b0.h;
-          const keep = S.isPicture(sh) ? !ev.shiftKey : ev.shiftKey;
+          const keep = S.isPicture(sh) || S.isInk(sh) ? !ev.shiftKey : ev.shiftKey; // pictures and ink keep their proportions
           if (keep && hxs && hys && b0.w && b0.h) { const k = Math.max(w / b0.w, h / b0.h); w = b0.w * k; h = b0.h * k; }
           const off = rot2(hxs * w / 2, hys * h / 2, r0);
           const c = [Fw[0] + off[0], Fw[1] + off[1]];
@@ -601,7 +606,7 @@ namespace App {
 
     /* ---------------- text inside a shape ---------------- */
     enterText(sh, ch?) {
-      if (!sh || S.isLine(sh) || S.isPicture(sh)) return;
+      if (!sh || S.noText(sh)) return;
       if (S.selected) { S.selected.classList.remove('sel'); S.selected = null; }
       if (S.editing && S.editing !== sh) S.exitText(true);
       const tx = S.ensureText(sh);
@@ -669,7 +674,7 @@ namespace App {
         S.select(list[(i + (e.shiftKey ? -1 : 1) + list.length) % list.length]);
         return true;
       }
-      if (S.isPicture(sh)) { if ((e.key.length === 1 || e.key === 'Enter') && !mod && !e.ctrlKey) { e.preventDefault(); return true; } return false; }
+      if (S.isPicture(sh) || S.isInk(sh)) { if ((e.key.length === 1 || e.key === 'Enter') && !mod && !e.ctrlKey) { e.preventDefault(); return true; } return false; }
       if ((e.key === 'Enter' || e.key === 'F2') && !mod) { e.preventDefault(); S.enterText(sh); return true; }
       if (e.key.length === 1 && !mod && !e.ctrlKey && !S.isLine(sh)) { e.preventDefault(); S.enterText(sh, e.key); return true; }
       return false;
@@ -777,13 +782,13 @@ namespace App {
     /** Paragraph alignment inside a shape's text (called by the align commands). */
     alignText(a) {
       const sh = S.current();
-      if (!sh || S.isLine(sh) || S.isPicture(sh)) return false;
+      if (!sh || S.noText(sh)) return false;
       S.apply((x) => { S.ensureText(x).style.textAlign = a; });
       return true;
     },
     setTextDir(d) {
       const sh = S.current();
-      if (!sh || S.isLine(sh) || S.isPicture(sh)) return false;
+      if (!sh || S.noText(sh)) return false;
       S.apply((x) => { S.ensureText(x).setAttribute('dir', d); });
       return true;
     },
@@ -826,6 +831,7 @@ namespace App {
     rebuild(src) {
       const type = src.getAttribute('data-shape');
       if (type === 'picture' && App.pictures) return App.pictures.rebuild(src);
+      if (type === 'ink') return App.ink ? App.ink.rebuild(src) : null;
       if (!D().get(type)) return null;
       const color = (v) => (/^#[0-9a-f]{6}$/i.test(v || '') ? v.toUpperCase() : v === 'none' ? 'none' : null);
       const sh = S.build(type, { w: parseFloat(src.style.width) || 96, h: parseFloat(src.style.height) || 0, z: num(src.getAttribute('data-z'), 1) });
@@ -945,7 +951,8 @@ namespace App {
 
   /* ---------------- commands ---------------- */
   const has = () => !!S.current();
-  const hasBox = () => { const s = S.current(); return !!s && !S.isLine(s); };
+  const hasBox = () => { const s = S.current(); return !!s && !S.isLine(s) && !S.isInk(s); };
+  const notInk = () => { const s = S.current(); return !!s && !S.isInk(s); };
   const floating = () => { const s = S.current(); return !!s && S.wrap(s) !== 'inline'; };   // Word greys out Arrange for inline objects
   App.commands.registerAll({
     shapes: { label: 'cmd.shapes', tip: 'tip.shapes', icon: 'shapes', run: (type) => { if (type) S.startDraw(type); else App.commands.exec('showShapes'); } },
@@ -953,15 +960,15 @@ namespace App {
     showShapes: { label: 'cmd.shapes', icon: 'shapes', run: () => { App.ribbon.select('insert'); const b = document.querySelector('.rpanel[data-tab="insert"] [data-cmd="shapes"]'); if (b) setTimeout(() => b.click(), 0); } },
     changeShape: { label: 'cmd.changeShape', icon: 'changeShape', enabled: hasBox, run: (type) => { if (type && D().get(type) && D().get(type).kind !== 'line') S.apply((x) => { x.dataset.shape = type; const d = D().get(type); if (d.adj) x.dataset.adj = d.adj.join(','); else delete x.dataset.adj; }); } },
     shapeText: { label: 'cmd.shapeText', icon: 'editText', enabled: hasBox, run: () => S.enterText(S.current()) },
-    shapeStyle: { label: 'cmd.shapeStyle', tip: 'tip.shapeStyle', icon: 'quickStyles', enabled: has, run: () => {} },
+    shapeStyle: { label: 'cmd.shapeStyle', tip: 'tip.shapeStyle', icon: 'quickStyles', enabled: notInk, run: () => {} },
     shapeFill: { label: 'cmd.shapeFill', tip: 'tip.shapeFill', icon: 'shading', enabled: hasBox, run: (c) => S.apply((x) => { x.dataset.fill = c ? c : 'none'; }) },
-    shapeOutline: { label: 'cmd.shapeOutline', tip: 'tip.shapeOutline', icon: 'pen', enabled: has, run: (c) => S.apply((x) => { x.dataset.line = c ? c : 'none'; }) },
+    shapeOutline: { label: 'cmd.shapeOutline', tip: 'tip.shapeOutline', icon: 'pen', enabled: has, run: (c) => S.apply((x) => { if (S.isInk(x)) { if (c) App.ink.recolor(x, c); } else x.dataset.line = c ? c : 'none'; }) },
     shapeOutlineOpts: { label: 'cmd.shapeOutlineOpts', icon: 'lineWeight', enabled: has, run: () => {} },
-    shapeWeight: { label: 'outline.weight', icon: 'lineWeight', enabled: has, run: (pt) => S.apply((x) => { x.dataset.lw = String(U.round(U.ptToPx(+pt || 1), 2)); if (x.dataset.line === 'none') x.dataset.line = DEF_LINE; }) },
-    shapeDash: { label: 'outline.dashes', icon: 'lineWeight', enabled: has, run: (d) => S.apply((x) => { if (d === 'solid') delete x.dataset.dash; else x.dataset.dash = d; }) },
+    shapeWeight: { label: 'outline.weight', icon: 'lineWeight', enabled: has, run: (pt) => S.apply((x) => { if (S.isInk(x)) { App.ink.setWidth(x, U.round(U.ptToPx(+pt || 1), 2)); return; } x.dataset.lw = String(U.round(U.ptToPx(+pt || 1), 2)); if (x.dataset.line === 'none') x.dataset.line = DEF_LINE; }) },
+    shapeDash: { label: 'outline.dashes', icon: 'lineWeight', enabled: notInk, run: (d) => S.apply((x) => { if (d === 'solid') delete x.dataset.dash; else x.dataset.dash = d; }) },
     shapeArrows: { label: 'outline.arrows', icon: 'lineWeight', enabled: () => { const s = S.current(); return !!s && S.isLine(s); }, run: (a) => S.apply((x) => { x.dataset.arrows = a; }) },
     shapeEffects: { label: 'cmd.shapeEffects', icon: 'effects', enabled: has, run: () => {} },
-    shapeShadow: { label: 'cmd.shapeShadow', icon: 'effects', enabled: has, active: () => { const s = S.current(); return !!s && s.dataset.shadow === '1'; }, run: () => S.apply((x) => { if (x.dataset.shadow === '1') delete x.dataset.shadow; else x.dataset.shadow = '1'; }) },
+    shapeShadow: { label: 'cmd.shapeShadow', icon: 'effects', enabled: notInk, active: () => { const s = S.current(); return !!s && s.dataset.shadow === '1'; }, run: () => S.apply((x) => { if (x.dataset.shadow === '1') delete x.dataset.shadow; else x.dataset.shadow = '1'; }) },
     shapeVAlign: { label: 'cmd.shapeVAlign', icon: 'valign', enabled: hasBox, run: (v) => { if (v) S.apply((x) => { x.dataset.valign = v; }); } },
     shapeWrap: { label: 'cmd.shapeWrap', tip: 'tip.shapeWrap', icon: 'wrapText', enabled: has, run: (w) => { if (w) S.setWrap(w); } },
     bringForward: { label: 'cmd.bringForward', icon: 'bringForward', enabled: floating, run: () => S.order('forward') },
