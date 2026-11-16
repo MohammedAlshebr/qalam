@@ -223,9 +223,11 @@ namespace App {
       arrow.dataset.tip = label;
       arrow.addEventListener('click', () => {
         App.ui.popup(App.ui.colorPanel({
+          title: label,
           palette: c.palette,
           auto: c.palette === 'theme' && !c.noAuto ? t('color.auto') : null,
           none: c.palette === 'highlight' || c.noAuto ? t('color.none') : null,
+          contrast: c.cmd === 'fontColor' ? '#FFFFFF' : null, // text on the (white) page
           onPick: (col) => { if (col) App.prefs.set(prefKey, col); App.commands.exec(c.cmd, col); },
         }), wrap);
       });

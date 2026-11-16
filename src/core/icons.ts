@@ -38,6 +38,8 @@ namespace App {
     ltr: '<path d="M13.5 2.5H9a2.5 2.5 0 0 0 0 5h1M10 2.5v8M12 2.5v8"/><path class="a" d="M3.5 14.5h12M13 12l2.5 2.5L13 17"/>',
     lineSpacing: '<path d="M9 4h8M9 8h8M9 12h8M9 16h8"/><path class="a" d="M4.5 3v14M2.5 5l2-2 2 2M2.5 15l2 2 2-2"/>',
     shading: '<path d="M8.5 3l6.5 6.5-5.5 5.5L4 8.5z"/><path d="M4 8.5h11"/><path class="af" d="M16.5 12s-1.5 1.8-1.5 2.8a1.5 1.5 0 0 0 3 0c0-1-1.5-2.8-1.5-2.8z"/>',
+    palette: '<path d="M10 2.5a7.5 7.5 0 0 0 0 15c.7 0 1.25-.55 1.25-1.25 0-.33-.13-.62-.33-.84-.2-.22-.32-.51-.32-.83 0-.69.56-1.25 1.25-1.25h1.48c2.3 0 4.17-1.87 4.17-4.17C17.5 5.48 14.14 2.5 10 2.5z"/>'
+      + '<circle cx="5.9" cy="9.6" r="1.15" fill="#e5484d" stroke="none"/><circle cx="8.1" cy="6.2" r="1.15" fill="#f5a623" stroke="none"/><circle cx="12" cy="6.2" r="1.15" fill="#3b82f6" stroke="none"/><circle cx="14.3" cy="9.4" r="1.15" fill="#30a46c" stroke="none"/>',
     borders: '<rect x="3" y="3" width="14" height="14" stroke-dasharray="1.6 1.8"/><path stroke-width="2.2" d="M2.5 17h15"/>',
     find: '<circle cx="8.5" cy="8.5" r="5"/><path d="M12.3 12.3L17 17"/>',
     replace: T(1, 8, 7.5, 'ab', sans + ' font-weight="600"') + T(9, 17.5, 7.5, 'ac', sans + ' font-weight="600"') + '<path class="a" d="M4 10.5V14h3.5M6 12.5L7.5 14 6 15.5"/>',

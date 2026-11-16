@@ -39,6 +39,71 @@ namespace App {
   }
   export interface DialogButton { label: string; primary?: boolean; cancel?: boolean; action?: () => any }
   export interface DialogOptions { title?: string; body?: Node; buttons?: DialogButton[]; cls?: string; width?: number; [key: string]: any }
+
+  /* ---------- colours of the colour panel: Office's lighter/darker steps and names, contrast ---------- */
+  /** A swatch of the colour panel: what picking it returns, its colour, its name. */
+  export interface ColorCell { c: string; hex: string; name: string }
+  const hexRgb = (hex: string) => { const n = parseInt(hex.slice(1, 7), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+  /** Hue (0-360), saturation and lightness (0-1) of '#RRGGBB'. */
+  function hsl(hex: string) {
+    const [r, g, b] = hexRgb(hex).map((v) => v / 255);
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+    if (!d) return [0, 0, l];
+    const h = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return [h * 60, d / (1 - Math.abs(2 * l - 1)), l];
+  }
+  function fromHsl(h: number, s: number, l: number) {
+    const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = l - c / 2;
+    const rgb = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+    return '#' + rgb.map((v) => Math.round((v + m) * 255).toString(16).padStart(2, '0')).join('').toUpperCase();
+  }
+  /** Office's "Lighter n%" (pct > 0) or "Darker n%" (pct < 0) of a theme colour: its lightness moved toward white or black. */
+  function tint(hex: string, pct: number) {
+    const [h, s, l] = hsl(hex), p = Math.abs(pct) / 100;
+    return fromHsl(h, s, pct > 0 ? l * (1 - p) + p : l * (1 - p));
+  }
+  /** The five lighter/darker versions under a theme colour, chosen by how light it is (as in Office). */
+  function tintSteps(hex: string) {
+    const l = hsl(hex)[2];
+    return l >= 0.95 ? [-5, -15, -25, -35, -50] : l <= 0.05 ? [50, 35, 25, 15, 5] : l < 0.2 ? [90, 75, 50, 25, 10] : l > 0.8 ? [-10, -25, -50, -75, -90] : [80, 60, 40, -25, -50];
+  }
+  /** WCAG contrast ratio of two colours, 1 to 21 (text needs 4.5 to read easily). */
+  function contrast(a: string, b: string) {
+    const lum = (hex: string) => { const [r, g, bl] = hexRgb(hex).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * bl; };
+    const x = lum(a), y = lum(b);
+    return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+  }
+  /* Office's colour names. 'dark red' is "Dark Red" (أحمر داكن): a name from color.n.* with color.dark / color.light. */
+  const ROLES = ['bg 1', 'tx 1', 'bg 2', 'tx 2', 'accent 1', 'accent 2', 'accent 3', 'accent 4', 'accent 5', 'accent 6'];
+  const STANDARD_NAMES = ['dark red', 'red', 'orange', 'yellow', 'light green', 'green', 'light blue', 'blue', 'dark blue', 'purple'];
+  const HIGHLIGHT_NAMES = ['yellow', 'brightGreen', 'turquoise', 'pink', 'blue', 'red', 'dark blue', 'teal', 'green', 'violet', 'dark red', 'dark yellow', 'gray50', 'gray25', 'black'];
+  const colorLabel = (name: string) => { const w = name.split(' '); return w[1] ? t('color.' + w[0], { c: t('color.n.' + w[1]) }) : t('color.n.' + w[0]); };
+  /** A plain name for any colour ('blue', 'light gray', 'blueGray' …), for the names of theme colours. */
+  function nameOf(hex: string) {
+    if (hex.toUpperCase() === '#E7E6E6') return 'gray25';
+    const [h, s, l] = hsl(hex);
+    if (l > 0.97) return 'white';
+    if (l < 0.03) return 'black';
+    if (s < 0.1) return l > 0.8 ? 'light gray' : l < 0.25 ? 'dark gray' : 'gray';
+    if (s < 0.3 && h >= 190 && h < 250) return 'blueGray';
+    if (h >= 12 && h < 50 && l < 0.45 && s < 0.6) return 'brown';
+    const hue = h < 12 || h >= 340 ? 'red' : h < 40 ? 'orange' : h < 50 ? 'gold' : h < 65 ? 'yellow' : h < 165 ? 'green' : h < 195 ? 'teal' : h < 255 ? 'blue' : h < 290 ? 'purple' : 'pink';
+    return l > 0.8 ? 'light ' + hue : l < 0.25 ? 'dark ' + hue : hue;
+  }
+  /** Office's name of a theme colour: "Blue, Accent 1, Lighter 40%" (column col of the panel, pct as in tint()). */
+  function themeName(base: string, col: number, pct: number) {
+    const [role, n] = ROLES[col].split(' ');
+    return [colorLabel(nameOf(base)), t('color.role.' + role, { n }), pct ? t(pct > 0 ? 'color.lighter' : 'color.darker', { n: Math.abs(pct) }) : ''].filter(Boolean).join(t('color.comma'));
+  }
+  /** The theme colours of the panel: the Office theme row, then its five lighter/darker rows. */
+  function themeCells(): ColorCell[][] {
+    const base = App.format.THEME, steps = base.map(tintSteps);
+    return [0, 1, 2, 3, 4, 5].map((r) => base.map((hex, i) => {
+      const pct = r ? steps[i][r - 1] : 0, x = pct ? tint(hex, pct) : hex;
+      return { c: x, hex: x, name: themeName(hex, i, pct) };
+    }));
+  }
+
   const UI = {
     /** Anchor a popup (element) to an element or a {x,y} point. */
     popup(content, anchor, opts?) {
@@ -64,6 +129,7 @@ namespace App {
         if (r.onClose) r.onClose();
       });
       open = open.slice(0, i);
+      document.querySelectorAll('.tooltip.cp-tip').forEach((x) => x.remove()); // a colour's name outlives no menu
     },
     closeAbove(parentEl) {
       const i = open.findIndex((r) => r.el === parentEl);
@@ -125,35 +191,54 @@ namespace App {
       return pop;
     },
 
-    /* ---------- colour palettes ---------- */
-    colorPanel(opts) {
+    /* ---------- colour panel ---------- */
+    /** Word's colour picker: a heading, "Automatic" or "No Color", the theme colours over their lighter and darker rows, the
+     * standard colours and "More Colors". Round swatches name themselves on hover ("Blue, Accent 1, Lighter 40%").
+     *   title     the heading (the command: "Font Color")     auto / none   label of an Automatic (picks null) / No Color ('') row
+     *   contrast  the background behind the text being coloured: adds "High-contrast only", which hides colours below 4.5:1
+     *   palette   'highlight' for the 15 highlighter colours  more          false hides "More Colors" */
+    colorPanel(opts: { onPick: (c: string | null) => void; title?: string; auto?: string; none?: string; contrast?: string; palette?: string; more?: boolean }) {
       const F = App.format;
       const wrap = el('div', { class: 'color-panel' });
-      const pick = (c) => { UI.closeAll(); opts.onPick(c); };
-      if (opts.auto) wrap.appendChild(el('div', { class: 'mi', onclick: () => pick(null) }, el('span', { class: 'mi-icon', html: '<span class="swatch" style="background:#000"></span>' }), el('span', { class: 'mi-label', text: opts.auto })));
-      if (opts.palette === 'highlight') {
-        const g = el('div', { class: 'swatches cols5' });
-        F.HIGHLIGHT.forEach((c) => g.appendChild(el('button', { class: 'sw', style: { background: c }, title: c, onclick: () => pick(c) })));
-        wrap.appendChild(g);
-      } else {
-        wrap.appendChild(el('div', { class: 'mhead', text: t('color.theme') }));
-        const rows = F.themeGrid();
-        rows.forEach((row, i) => {
-          const g = el('div', { class: 'swatches cols10' + (i === 0 ? ' first' : ' tints') });
-          row.forEach((c) => g.appendChild(el('button', { class: 'sw', style: { background: c }, title: c, onclick: () => pick(c) })));
-          wrap.appendChild(g);
+      const pick = (c: string | null) => { UI.closeAll(); opts.onPick(c); };
+      const row = (icon: HTMLElement, label: string, action: () => void) =>
+        el('div', { class: 'mi', role: 'menuitem', onclick: action }, el('span', { class: 'mi-icon' }, icon), el('span', { class: 'mi-label', text: label }));
+      const grid = (cells: ColorCell[], cols = 10) => {
+        const g = el('div', { class: 'cp-grid' + (cols === 5 ? ' cols5' : '') });
+        cells.forEach((x) => {
+          const b = el('button', { class: 'cp-sw', type: 'button', 'data-tip': x.name, 'aria-label': x.name, onclick: () => pick(x.c) }, el('span', { class: 'cp-dot', style: { background: x.hex } }));
+          if (opts.contrast && contrast(x.hex, opts.contrast) < 4.5) b.dataset.low = '';
+          g.appendChild(b);
         });
-        wrap.appendChild(el('div', { class: 'mhead', text: t('color.standard') }));
-        const g = el('div', { class: 'swatches cols10' });
-        F.STANDARD.forEach((c) => g.appendChild(el('button', { class: 'sw', style: { background: c }, title: c, onclick: () => pick(c) })));
-        wrap.appendChild(g);
+        if (opts.contrast && !g.querySelector('.cp-sw:not([data-low])')) g.classList.add('low'); // a row with no readable colour folds away
+        return g;
+      };
+      const blocks: HTMLElement[][] = [[], []]; // groups of rows, a line between groups
+      if (opts.title) blocks[0].push(el('div', { class: 'cp-head', text: opts.title }));
+      if (opts.contrast) {
+        const on = () => !!App.prefs.get('colorHighContrast', false);
+        const hc = row(el('span'), t('color.highContrast'), () => { App.prefs.set('colorHighContrast', !on()); sync(); });
+        const sync = () => { wrap.classList.toggle('hc', on()); hc.classList.toggle('checked', on()); hc.setAttribute('aria-checked', String(on())); hc.firstElementChild.innerHTML = on() ? App.icon('check') : ''; };
+        hc.setAttribute('role', 'menuitemcheckbox');
+        sync();
+        blocks[0].push(hc);
       }
-      if (opts.none) wrap.appendChild(el('div', { class: 'mi', onclick: () => pick('') }, el('span', { class: 'mi-icon', html: App.icon('close') }), el('span', { class: 'mi-label', text: opts.none })));
+      if (opts.auto) blocks[1].push(row(el('span', { class: 'cp-dot', style: { background: '#000000' } }), opts.auto, () => pick(null)));
+      if (opts.none) blocks[1].push(row(el('span', { class: 'cp-dot none' }), opts.none, () => pick('')));
+      if (opts.palette === 'highlight') blocks.push([grid(F.HIGHLIGHT.map((hex, i) => ({ c: hex, hex, name: colorLabel(HIGHLIGHT_NAMES[i]) })), 5)]);
+      else {
+        const theme = themeCells();
+        blocks.push([grid(theme[0])], theme.slice(1).map((r) => grid(r)),
+          [el('div', { class: 'cp-head', text: t('color.standard') }), grid(F.STANDARD.map((hex, i) => ({ c: hex, hex, name: colorLabel(STANDARD_NAMES[i]) })))]);
+      }
       if (opts.more !== false) {
         const input = el('input', { type: 'color', class: 'hidden-color' });
         input.addEventListener('change', () => pick(input.value.toUpperCase()));
-        wrap.appendChild(el('div', { class: 'mi', onclick: () => input.click() }, el('span', { class: 'mi-icon', html: App.icon('shading') }), el('span', { class: 'mi-label', text: t('color.more') }), input));
+        const more = row(el('span', { html: App.icon('palette') }), t('color.more'), () => input.click());
+        more.appendChild(input);
+        blocks.push([more]);
       }
+      blocks.filter((b) => b.length).forEach((b, i) => { if (i) wrap.appendChild(el('div', { class: 'msep' })); wrap.append(...b); });
       return wrap;
     },
 
@@ -188,25 +273,33 @@ namespace App {
 
     /* ---------- tooltips ---------- */
     initTooltips() {
-      let timer, tip;
-      const hide = () => { clearTimeout(timer); if (tip) { tip.remove(); tip = null; } };
+      // Colour swatches show their name centred below them, also inside menus, and at once while moving from one to the next.
+      let timer, tip, cur: HTMLElement = null, swatchLeft = 0;
+      const hide = () => {
+        clearTimeout(timer);
+        if (tip) { tip.remove(); tip = null; if (cur && cur.classList.contains('cp-sw')) swatchLeft = Date.now(); }
+        cur = null;
+      };
       document.addEventListener('mouseover', (e) => {
-        const target = (e.target as HTMLElement).closest && (e.target as HTMLElement).closest('[data-tip]');
-        if (!target) return;
+        const target = (e.target as HTMLElement).closest && (e.target as HTMLElement).closest<HTMLElement>('[data-tip]');
+        if (cur && !cur.isConnected) hide();
+        if (!target || target === cur) return;
         hide();
+        cur = target;
+        const swatch = target.classList.contains('cp-sw');
         timer = setTimeout(() => {
-          if (!target.isConnected || UI.isOpen()) return;
-          tip = el('div', { class: 'tooltip' },
+          if (!target.isConnected || (UI.isOpen() && !swatch)) return;
+          tip = el('div', { class: 'tooltip' + (swatch ? ' cp-tip' : '') },
             el('div', { class: 'tt-title' }, target.dataset.tip, target.dataset.sc ? el('span', { class: 'tt-sc', text: ' (' + target.dataset.sc + ')' }) : null),
             target.dataset.desc ? el('div', { class: 'tt-desc', text: target.dataset.desc }) : null);
           layer().appendChild(tip);
           const r = target.getBoundingClientRect(), b = tip.getBoundingClientRect();
           const rtl = document.documentElement.dir === 'rtl';
-          tip.style.left = U.clamp(rtl ? r.right - b.width : r.left, 4, window.innerWidth - b.width - 4) + 'px';
+          tip.style.left = U.clamp(swatch ? r.left + (r.width - b.width) / 2 : rtl ? r.right - b.width : r.left, 4, window.innerWidth - b.width - 4) + 'px';
           tip.style.top = (r.bottom + 6 + b.height > window.innerHeight ? r.top - b.height - 6 : r.bottom + 6) + 'px';
-        }, 550);
+        }, swatch && Date.now() - swatchLeft < 500 ? 30 : 550);
       });
-      document.addEventListener('mouseout', (e) => { if ((e.target as HTMLElement).closest && (e.target as HTMLElement).closest('[data-tip]')) hide(); });
+      document.addEventListener('mouseout', (e) => { if (cur && !cur.contains(e.relatedTarget as Node)) hide(); });
       document.addEventListener('mousedown', hide, true);
     },
 

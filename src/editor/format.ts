@@ -36,27 +36,10 @@ namespace App {
     return out;
   }
 
-  /* ---------------- colours (Office palette) ---------------- */
+  /* ---------------- colours (Office palette; the colour panel in ui/components.ts adds the lighter/darker rows) ---------------- */
   const THEME = ['#FFFFFF', '#000000', '#E7E6E6', '#44546A', '#4472C4', '#ED7D31', '#A5A5A5', '#FFC000', '#5B9BD5', '#70AD47'];
   const STANDARD = ['#C00000', '#FF0000', '#FFC000', '#FFFF00', '#92D050', '#00B050', '#00B0F0', '#0070C0', '#002060', '#7030A0'];
   const HIGHLIGHT = ['#FFFF00', '#00FF00', '#00FFFF', '#FF00FF', '#0000FF', '#FF0000', '#000080', '#008080', '#008000', '#800080', '#800000', '#808000', '#808080', '#C0C0C0', '#000000'];
-  function mix(hex, target, amount) {
-    const n = parseInt(hex.slice(1), 16), tg = parseInt(target.slice(1), 16);
-    const ch = (v, s) => Math.round(((v >> s) & 255) + ((((tg >> s) & 255) - ((v >> s) & 255)) * amount));
-    return '#' + [16, 8, 0].map((s) => ch(n, s).toString(16).padStart(2, '0')).join('').toUpperCase();
-  }
-  function themeGrid() {
-    const rows = [THEME];
-    const specs = [[0.8, '#FFFFFF'], [0.6, '#FFFFFF'], [0.4, '#FFFFFF'], [0.25, '#000000'], [0.5, '#000000']];
-    for (const [amt, tg] of specs) {
-      rows.push(THEME.map((c, i) => {
-        if (i === 0) return mix(c, '#000000', [0.05, 0.15, 0.25, 0.35, 0.5][rows.length - 1]);
-        if (i === 1) return mix(c, '#FFFFFF', [0.5, 0.35, 0.25, 0.15, 0.05][rows.length - 1]);
-        return mix(c, tg, amt);
-      }));
-    }
-    return rows;
-  }
 
   /* ---------------- paragraph styles ---------------- */
   const STYLES = [
@@ -95,7 +78,6 @@ namespace App {
   const F = {
     _painterUp: undefined as () => unknown,
     SIZES, STYLES, THEME, STANDARD, HIGHLIGHT, LH_BASE, ptOf,
-    themeGrid,
     fonts: null,
     getFonts() { if (!F.fonts) F.fonts = detectFonts(); return F.fonts; },
     recentFonts() { return App.prefs.get('recentFonts', []); },
