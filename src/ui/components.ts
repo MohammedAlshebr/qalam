@@ -47,6 +47,7 @@ namespace App {
       const box = el('div', { class: 'menu' + (opts.cls ? ' ' + opts.cls : '') });
       box.appendChild(content);
       box.addEventListener('mousedown', (e) => { if (!/^(INPUT|SELECT|TEXTAREA|LABEL)$/.test((e.target as HTMLElement).tagName)) e.preventDefault(); });
+      if (opts.width) box.style.width = opts.width + 'px';
       layer().appendChild(box);
       place(box, anchor, opts);
       const rec = { el: box, anchor, onClose: opts.onClose, parent: opts.parent || null };

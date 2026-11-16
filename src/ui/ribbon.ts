@@ -178,14 +178,15 @@ namespace App {
       wrap.dataset.tip = t(cmd.label);
       const apply = () => { const v = input.value.trim(); if (v) App.commands.exec(c.cmd, v); App.editor.focus(); };
       const openList = () => {
-        const isFont = c.cmd === 'fontName';
+        const isFont = c.cmd === 'fontName', isSize = c.cmd === 'fontSize';
         const items = c.options().map((o) => (o.head ? { type: 'head', label: o.head } : {
           label: String(o.label || o.value), checked: String(o.label || o.value) === input.value,
           style: isFont ? `font-family:"${o.value}", system-ui; font-size:15px` : null,
           sample: isFont && o.arabic ? 'أبجد هوز' : null, sampleStyle: isFont ? `font-family:"${o.value}"` : null,
           action: () => { input.value = o.label || o.value; App.commands.exec(c.cmd, o.value); },
         }));
-        const pop = App.ui.menu(items, wrap, { cls: 'combo-menu' + (isFont ? ' font-menu' : '') });
+        // the size list is as narrow as its box, like Word
+        const pop = App.ui.menu(items, wrap, { cls: 'combo-menu' + (isFont ? ' font-menu' : '') + (isSize ? ' size-menu' : ''), width: isSize ? wrap.offsetWidth : null });
         const cur = pop.el.querySelector('.mi.checked');
         if (cur) cur.scrollIntoView({ block: 'center' });
       };
