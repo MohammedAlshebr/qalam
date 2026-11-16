@@ -141,6 +141,135 @@ namespace App {
       return { table, g, rect: { r0, r1, c0, c1 }, cells: Array.from(seen) };
     },
 
+    /* ---- a block of selected cells ----
+     * When the selection runs from one cell to another of the same table, the cells of its rectangle are selected as a
+     * block, like Word: they are tinted (the browser's own highlight, which runs through the cells in reading order, is
+     * hidden) and what you do acts on them: formatting goes to each cell, Delete clears them, typing and pasting replace
+     * their contents, copy and cut take them as a table, and anything else inserted goes into the first cell. */
+    block(): CellSelection | null {
+      const r = Sel.range();
+      if (!r || r.collapsed) return null;
+      const s = T.selection();
+      if (!s) return null;
+      const a = T.cellAt(s.table, r.startContainer, r.startOffset, false), b = T.cellAt(s.table, r.endContainer, r.endOffset, true);
+      const ws = window.getSelection();
+      const many = !!ws && ws.rangeCount > 1; // Firefox: one range per selected cell
+      return a && b && (a !== b || many) && s.cells.length > 1 ? s : null;
+    },
+
+    /** Tint the selected block; runs on every selection change and after each layout pass (which strips the tint). */
+    paint() {
+      const b = T.block();
+      const on = new Set<Element>(b ? [b.table, ...b.cells] : []);
+      document.querySelectorAll('.q-cellsel, .q-cellsel-on').forEach((n) => {
+        if (on.has(n)) return;
+        n.classList.remove('q-cellsel', 'q-cellsel-on');
+        if (!n.getAttribute('class')) n.removeAttribute('class');
+      });
+      if (b) { b.table.classList.add('q-cellsel-on'); b.cells.forEach((c) => c.classList.add('q-cellsel')); }
+    },
+
+    /** Select from the start of cell a's first paragraph to the end of cell z's last one (inside the paragraphs, so
+     *  the editor sees lists, links and styles there as it does for any selection). */
+    selectCells(a, z) {
+      const first = Sel.blockOf(a, 0), last = Sel.blockOf(z, z.childNodes.length, true);
+      const r = document.createRange();
+      if (first && a.contains(first)) r.setStart(first, 0); else r.setStart(a, 0);
+      if (last && z.contains(last)) r.setEnd(last, last.childNodes.length); else r.setEnd(z, z.childNodes.length);
+      Sel.select(r);
+    },
+    selectContents(cell) { T.selectCells(cell, cell); },
+    /** Select the block again (from its top-left cell to its bottom-right one), e.g. after formatting each cell. */
+    selectBlock(b: CellSelection) {
+      if (!b.table.isConnected) return;
+      const g = T.grid(b.table), { r0, r1, c0, c1 } = b.rect;
+      const a = g.m[r0] && g.m[r0][c0], z = g.m[r1] && g.m[r1][c1];
+      if (a && z) T.selectCells(a, z);
+    },
+
+    /** Run fn once per cell of a selected block, with the selection on that cell's contents (one undo step; the block
+     *  stays selected), or just once for any other selection. Used by dialogs that format the selection. */
+    eachCell(fn: () => void) {
+      const b = T.block();
+      if (!b) { fn(); return; }
+      E().change(() => {
+        b.cells.forEach((x) => { T.selectContents(x); App.state = E().formatState(); fn(); });
+        T.selectBlock(b);
+      });
+    },
+
+    /** Delete the contents of the block's cells, keeping the cells (with Track Changes on, as tracked deletions),
+     *  and put the caret in the first one. Call inside E().change. */
+    clearBlock(b: CellSelection) {
+      const tracked = App.track && App.track.active();
+      b.cells.forEach((cell) => {
+        if (E().isEmptyBlock(cell)) return;
+        if (tracked) { const r = document.createRange(); r.selectNodeContents(cell); App.track.deleteRange(r, 'forward'); return; }
+        const first = T.blocksOf(cell)[0]; // the empty paragraph keeps the first one's formatting
+        const p = first && /^(P|H[1-6]|PRE|BLOCKQUOTE)$/.test(first.tagName) ? (first.cloneNode(false) as HTMLElement) : document.createElement('p');
+        ['id', 'data-tc', 'data-tca', 'data-tcd'].forEach((a) => p.removeAttribute(a));
+        p.appendChild(document.createElement('br'));
+        cell.replaceChildren(p);
+      });
+      Sel.caretStart(b.cells[0]);
+    },
+    /** Pasting over a selected block replaces its contents, like typing. Call inside E().change. */
+    takeBlock() { const b = T.block(); if (b) T.clearBlock(b); return !!b; },
+    /** Anything else inserted over a selected block (a symbol, picture, table…) goes to the start of its first cell. */
+    leaveBlock() { const b = T.block(); if (b) Sel.caretStart(b.cells[0]); },
+
+    /** Typing, Enter and Delete/Backspace over a selected block (see block()). True when it took the event. */
+    onBeforeInput(e: InputEvent) {
+      const t = e.inputType || '';
+      const typing = t === 'insertText' || t === 'insertReplacementText', enter = t === 'insertParagraph' || t === 'insertLineBreak';
+      if (!e.cancelable || !(typing || enter || (/^delete/.test(t) && t !== 'deleteByDrag' && t !== 'deleteByCut'))) return false;
+      const b = T.block();
+      if (!b) return false;
+      e.preventDefault();
+      const text = typing ? (e.data != null ? e.data : e.dataTransfer ? e.dataTransfer.getData('text/plain') : '') : '';
+      E().change(() => {
+        T.clearBlock(b);
+        if (text) E().typeText(text);
+        else if (enter && !(App.track && App.track.active())) E().exec(t);
+      });
+      return true;
+    },
+
+    /** Copy (or cut) a selected block as a table of those cells, like Word. True when it took the event. */
+    copyBlock(e: ClipboardEvent, cut: boolean) {
+      const b = T.block();
+      if (!b) return false;
+      const { table, g, rect } = b;
+      const out = document.createElement('table');
+      out.className = Array.from(table.classList).filter((c) => /^tbl-/.test(c)).join(' ') || 'tbl-grid';
+      if (table.getAttribute('dir')) out.setAttribute('dir', table.getAttribute('dir'));
+      if (T.colgroup(table)) T.setCols(out, T.measure(table, g).slice(rect.c0, rect.c1 + 1));
+      const body = out.appendChild(document.createElement('tbody'));
+      const lines = [];
+      for (let r = rect.r0; r <= rect.r1; r++) {
+        const tr = body.appendChild(document.createElement('tr'));
+        const texts = [];
+        for (let c = rect.c0; c <= rect.c1; c++) {
+          const x = g.m[r][c], p = x && g.pos.get(x);
+          if (!p || p.c !== c) continue;
+          texts.push(p.r === r ? x.innerText.replace(/\s*\n\s*/g, ' ').trim() : '');
+          if (p.r === r) tr.appendChild(x.cloneNode(true));
+        }
+        lines.push(texts.join('\t'));
+      }
+      T.tidy(out);
+      const div = document.createElement('div');
+      div.appendChild(out);
+      App.layout.stripArtifacts(div);
+      const review = !!div.querySelector('ins, del, span.cmt, [data-tc]');
+      if (review) App.review.cleanCopy(div); // the cells as they read with all changes accepted
+      e.preventDefault();
+      e.clipboardData.setData('text/html', '<meta charset="utf-8">' + div.innerHTML);
+      e.clipboardData.setData('text/plain', review ? App.review.finalText(div) : lines.join('\n'));
+      if (cut) E().change(() => T.clearBlock(b));
+      return true;
+    },
+
     /** Put the caret in the cell at slot (r, c) of the table, or the nearest one. */
     caretAt(table, r, c) {
       const g = T.grid(table);
@@ -503,4 +632,39 @@ namespace App {
     },
     cellShading: { label: 'cmd.cellShading', icon: 'shading', run: (c) => T.shading(c), enabled: inTable },
   });
+
+  /* ---- a selected block of cells (see block()) ---- */
+  // Formatting goes to each cell of the block, as one undo step. Like Word, a toggle such as Bold turns on in every
+  // cell unless all of them have it already (then it turns off).
+  const PER_CELL = new Set(['fontName', 'fontSize', 'growFont', 'shrinkFont', 'changeCase', 'clearFormat', 'bold', 'italic',
+    'underline', 'strike', 'subscript', 'superscript', 'fontColor', 'highlight', 'bullets', 'numbering', 'indentDec',
+    'indentInc', 'alignLeft', 'alignCenter', 'alignRight', 'justify', 'rtl', 'ltr', 'lineSpacing', 'spaceBefore',
+    'spaceAfter', 'shading', 'borders', 'style', 'indentStart', 'indentEnd', 'spaceBeforeValue', 'spaceAfterValue', 'unlink']);
+  const FIRST_CELL = new Set(['newComment', 'link']); // they need one stretch of text: the first cell's
+  App.commands.around((id, c, arg) => {
+    if (!PER_CELL.has(id) && !FIRST_CELL.has(id)) return false;
+    const b = T.block();
+    if (!b) return false;
+    if (FIRST_CELL.has(id)) { T.selectContents(b.cells[0]); return false; }
+    E().change(() => {
+      let cells = b.cells;
+      if (c.active) {
+        const on = cells.map((x) => { T.selectContents(x); return !!c.active(E().formatState()); });
+        if (!on.every(Boolean)) cells = cells.filter((_, i) => !on[i]);
+      }
+      cells.forEach((x) => { T.selectContents(x); App.state = E().formatState(); c.run(arg); });
+      T.selectBlock(b);
+    });
+    return true;
+  });
+  App.commands.guard((id) => id !== 'sort' || !T.block()); // Sort orders paragraphs, not the rows of a table
+
+  App.on('selection', () => T.paint());
+  App.on('layout', () => T.paint());
+  // a click in the document while a block is selected starts a new selection there, never a drag of the block
+  const inDoc = (e: Event) => { const root = Sel.root(); return !!root && root.contains(e.target as Node) && !!document.querySelector('.q-cellsel-on'); };
+  document.addEventListener('mousedown', (e) => {
+    if (e.button === 0 && !e.shiftKey && !(App.isMac && e.ctrlKey) && inDoc(e)) window.getSelection().removeAllRanges();
+  }, true);
+  document.addEventListener('dragstart', (e) => { if (inDoc(e)) e.preventDefault(); }, true);
 }

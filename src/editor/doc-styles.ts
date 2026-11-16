@@ -97,7 +97,10 @@ namespace App {
 .doc .shape.editing { cursor: text; }
 .doc .shape.editing > .shape-text { user-select: text; -webkit-user-select: text; cursor: text; }
 .doc .shape:not(.editing)::selection, .doc .shape:not(.editing) *::selection { background: transparent; }
-`;
+/* a selected block of table cells (tables.ts): the cells are tinted, the text highlight in the table is hidden */
+.doc table.q-cellsel-on ::selection { background: transparent; }
+.doc td.q-cellsel, .doc th.q-cellsel { box-shadow: inset 0 0 0 100vmax rgba(0, 120, 215, .22);
+  box-shadow: inset 0 0 0 100vmax color-mix(in srgb, Highlight 50%, transparent); }`;
 
   const style = document.createElement('style');
   style.id = 'doc-css';

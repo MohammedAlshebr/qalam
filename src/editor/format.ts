@@ -227,7 +227,7 @@ namespace App {
       const r = Sel.get();
       if (!F.painter || !r || r.collapsed) return;
       const f = F.painter.fmt;
-      E().change(() => {
+      E().change(() => App.tables.eachCell(() => { // a selected block of table cells: each cell
         exec('removeFormat');
         exec('styleWithCSS', false);
         if (f.bold) exec('bold');
@@ -240,7 +240,7 @@ namespace App {
         if (f.bg) exec('hiliteColor', f.bg);
         exec('styleWithCSS', false);
         if (f.size) { E()._pendingSize = f.size; exec('fontSize', '7'); E().convertFontTags(); }
-      });
+      }));
       if (!F.painter.sticky) F.stopPainter();
     },
     stopPainter() {
@@ -478,14 +478,14 @@ namespace App {
           for (const it of items) {
             if (it.types.includes('text/html') && !E()._pasteTextOnly) {
               const html = await (await it.getType('text/html')).text();
-              E().change(() => E().insertFragment(App.sanitize.html(html)));
+              E().change(() => { App.tables.takeBlock(); E().insertFragment(App.sanitize.html(html)); });
               return;
             }
             const img = it.types.find((x) => x.startsWith('image/'));
-            if (img && !E()._pasteTextOnly) { const b = await it.getType(img); App.images.insertFiles([new File([b], 'image.png', { type: img })]); return; }
+            if (img && !E()._pasteTextOnly) { const b = await it.getType(img); if (App.tables.block()) E().change(() => App.tables.takeBlock()); App.images.insertFiles([new File([b], 'image.png', { type: img })]); return; }
             if (it.types.includes('text/plain')) {
               const txt = await (await it.getType('text/plain')).text();
-              E().change(() => E().insertPlainText(txt));
+              E().change(() => { App.tables.takeBlock(); E().insertPlainText(txt); });
               return;
             }
           }

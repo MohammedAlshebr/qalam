@@ -28,6 +28,7 @@ namespace App {
   const cmds: Record<string, Command> = {};
   const keymap = {}; // normalized combo -> [{id, arg}]
   const guards = []; // (id, state) => false blocks a command in the current situation
+  const arounds = []; // (id, command, arg) => true when it has run the command its own way
 
   const KEY_ALIASES = {
     '=': 'Equal', '+': 'Equal', '-': 'Minus', '[': 'BracketLeft', ']': 'BracketRight', ',': 'Comma',
@@ -93,13 +94,18 @@ namespace App {
     /** Register a rule that can block commands, e.g. paragraph commands while editing text in a shape. */
     guard(fn) { guards.push(fn); },
     blocked: (id, s) => guards.some((g) => !g(id, s || App.state || ({} as EditorState))),
+    /** Register a rule that may run commands its own way, e.g. formatting once per selected table cell. */
+    around(fn: (id: string, c: Command, arg?: any) => boolean) { arounds.push(fn); },
     /** Is the command available now? (its own enabled() and the guards) */
     available(id, s?) { const c = cmds[id]; s = s || App.state || ({} as EditorState); return !!c && (!c.enabled || !!c.enabled(s)) && !Commands.blocked(id, s); },
     exec(id, arg?) {
       const c = cmds[id];
       if (!c) { console.warn('Unknown command', id); return; }
       if (!Commands.available(id)) return;
-      try { return c.run(arg); } catch (e) { console.error('Command failed:', id, e); }
+      try {
+        for (const fn of arounds) if (fn(id, c, arg)) return;
+        return c.run(arg);
+      } catch (e) { console.error('Command failed:', id, e); }
     },
     bindKey(combo, id, arg?) {
       const k = normalize(combo);

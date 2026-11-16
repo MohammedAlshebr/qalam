@@ -305,8 +305,7 @@ namespace App {
       title: t('para.title'), width: 470, body,
       buttons: [{
         label: t('dlg.ok'), primary: true, action: () => {
-          setTimeout(() => E().change(() => {
-            Sel.blocks().forEach((blk) => {
+          setTimeout(() => E().change(() => App.tables.eachCell(() => Sel.blocks().forEach((blk) => { // a block of cells: each cell
               const s = blk.style;
               blk.removeAttribute('dir');
               if (getComputedStyle(blk.parentElement).direction !== dir.value) blk.setAttribute('dir', dir.value);
@@ -325,8 +324,7 @@ namespace App {
               s.marginBottom = (+spA.value || 0) + 'pt';
               s.lineHeight = String(+((+lsAt.value || 1) * App.format.LH_BASE).toFixed(3));
               if (!blk.getAttribute('style')) blk.removeAttribute('style');
-            });
-          }), 0);
+            }))), 0);
         },
       }, { label: t('dlg.cancel'), cancel: true }],
     });
@@ -368,14 +366,14 @@ namespace App {
       buttons: [{
         label: t('dlg.ok'), primary: true, action: () => {
           const want = { bold: style.value.includes('b'), italic: style.value.includes('i'), underline: fx.u.checked, strike: fx.s.checked, sup: fx.sup.checked, sub: fx.sub.checked };
-          setTimeout(() => E().change(() => {
+          setTimeout(() => E().change(() => App.tables.eachCell(() => { // a selected block of table cells: each cell
             const F = App.format;
             if (family.value !== st.fontName) F.fontName(family.value);
             if (+size.value && +size.value !== st.fontSize) F.fontSize(+size.value);
             const q = (c) => { try { return document.queryCommandState(c); } catch (e) { return false; } };
             [['bold', 'bold'], ['italic', 'italic'], ['underline', 'underline'], ['strike', 'strikeThrough'], ['sup', 'superscript'], ['sub', 'subscript']].forEach(([k, c]) => { if (want[k] !== q(c)) E().exec(c); });
             if (color.value.toUpperCase() !== App.prefs.get('lastColor', '#000000').toUpperCase() || color.dataset.touched) F.color(color.value.toUpperCase());
-          }), 0);
+          })), 0);
         },
       }, { label: t('dlg.cancel'), cancel: true }],
     });

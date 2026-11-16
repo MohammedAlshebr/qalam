@@ -247,6 +247,7 @@ namespace App {
       c.querySelectorAll('.q-mark').forEach((n) => n.remove());
       c.querySelectorAll('.q-selected').forEach((n) => { n.classList.remove('q-selected'); if (!n.className) n.removeAttribute('class'); });
       c.querySelectorAll('.cmt-on').forEach((n) => n.classList.remove('cmt-on'));
+      c.querySelectorAll('.q-cellsel, .q-cellsel-on').forEach((n) => { n.classList.remove('q-cellsel', 'q-cellsel-on'); if (!n.className) n.removeAttribute('class'); });
       c.querySelectorAll('.shape.sel, .shape.editing').forEach((n) => n.classList.remove('sel', 'editing'));
       c.querySelectorAll('.shape-text[contenteditable]').forEach((n) => n.removeAttribute('contenteditable'));
       c.querySelectorAll('ins[title], del[title], a[title]').forEach((n) => n.removeAttribute('title')); // hover tooltips
@@ -642,6 +643,7 @@ namespace App {
         page.appendChild(layer(false));
         root.appendChild(page);
       }
+      root.querySelectorAll('.q-cellsel, .q-cellsel-on').forEach((n) => n.classList.remove('q-cellsel', 'q-cellsel-on')); // a selected block of table cells
       return root;
     },
 

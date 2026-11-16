@@ -58,7 +58,7 @@ python3 -m http.server 8765 --directory app
 | **الصفحات** | صفحات حقيقية بتخطيط الطباعة (A4، Letter، …) · هوامش واتجاه عمودي/أفقي · انتقال الأسطر بين الصفحات تلقائياً · فواصل صفحات · تقسيم الجداول بين الصفحات · رأس وتذييل وأرقام صفحات «الصفحة X من Y» · مسطرة · تكبير/تصغير · تخطيط ويب · وضع التركيز |
 | **التنسيق** | الخط والحجم واللون والتمييز · غامق/مائل/تسطير/يتوسطه خط/مرتفع/منخفض · تغيير حالة الأحرف · نسخ التنسيق · مسح التنسيق · المحاذاة · التباعد · المسافة البادئة · التظليل والحدود · قوائم نقطية ومرقمة متعددة المستويات |
 | **الأنماط** | عادي، بلا تباعد، العنوان، عنوان فرعي، عنوان 1–4، اقتباس، اقتباس مكثف |
-| **الإدراج** | جداول (منتقي الشبكة؛ ومن تبويب «جدول»: إدراج الصفوف والأعمدة وحذفها، دمج الخلايا وتقسيمها، صف الرأس، الحدود، التظليل)، صور (من الملف أو بالسحب والإفلات أو اللصق)، ارتباطات، رموز، تاريخ ووقت، خط أفقي، صفحة فارغة |
+| **الإدراج** | جداول (منتقي الشبكة؛ ومن تبويب «جدول»: إدراج الصفوف والأعمدة وحذفها، دمج الخلايا وتقسيمها، صف الرأس، الحدود، التظليل؛ والسحب عبر الخلايا يحددها ككتلة مثل Word فيُطبَّق التنسيق والحذف والكتابة والنسخ على الخلايا كاملة)، صور (من الملف أو بالسحب والإفلات أو اللصق)، ارتباطات، رموز، تاريخ ووقت، خط أفقي، صفحة فارغة |
 | **الصور** | تبويب «تنسيق الصورة» مثل Word: تصحيحات (السطوع والتباين)، اللون (التشبع وإعادة التلوين: تدرّج رمادي، بني داكن، باهت، أبيض وأسود)، الشفافية، تغيير الصورة، إعادة تعيين الصورة · أنماط الصور (12 نمطاً: إطارات، ظلال، زوايا مستديرة، بيضاوي، انعكاس، حواف ناعمة) وحد الصورة وتأثيراتها · اقتصاص بسحب المقابض السوداء · **التفاف النص** كما في Word: على السطر مع النص، مربع، ضيق، خلال، أعلى وأسفل، خلف النص، أمام النص — من زر «خيارات التخطيط» بجانب الصورة أو من الشريط أو القائمة المختصرة أو قائمة «تنسيق» في شريط قوائم الماك؛ يلتف النص على الجانب الأعرض وتتحرك الصورة مع فقرتها · الموضع (على السطر أو 9 مواضع في الصفحة) · إحضار للأمام/إرسال للخلف، محاذاة، تدوير وقلب، الارتفاع والعرض مع الحفاظ على النسبة · نص بديل · كل ذلك يُحفظ في ملفات Word ويُقرأ منها |
 | **الأشكال** | إدراج ← الأشكال: أكثر من 140 شكلاً بتصنيفات Word (خطوط وموصلات وأسهم، مستطيلات، أشكال أساسية، أسهم كتلية، أشكال المعادلات، مخطط انسيابي، نجوم وشعارات، وسائل شرح) ومربع نص · ارسم بالسحب (مع Shift لشكل متناسق) أو بنقرة واحدة · تحريك وتغيير الحجم وتدوير ومقابض صفراء لتعديل الشكل · كتابة نص داخل أي شكل · تبويب «تنسيق الشكل»: أنماط سريعة، تعبئة، مخطط، وزن، خطوط متقطعة، أسهم، ظل، محاذاة النص · التفاف النص بخياراته السبعة كما في الصور · إحضار للأمام/إرسال للخلف، محاذاة، قلب وتدوير، الارتفاع والعرض · يُحفظ في ملفات Word ويُقرأ منها |
 | **المراجعة** | تعقب التغييرات (⇧⌘E): الإضافات تظهر بخط تحتها والمحذوفات يتوسطها خط، بلون لكل مؤلف مع اسمه وتاريخ التغيير، وأشرطة تغيير في الهامش · قبول/رفض (هذا التغيير، أو الكل، أو الانتقال إلى التالي) · التغيير السابق/التالي · طرق العرض: علامات بسيطة، كافة العلامات، بلا علامات، الأصلي · تعليقات (⌥⌘A) في عمود بجانب الصفحة مع الردود وحل سلسلة المحادثة وإعادة فتحها وحذفها · كل ذلك يُحفظ في ملفات Word ويُقرأ منها |
@@ -112,6 +112,8 @@ The interface is Arabic by default; switch to English from **View › English** 
 **Tables:** Insert › Table (grid picker or dialog). The Table tab, shown while the caret is in a table, inserts and deletes
 rows and columns, merges and splits cells (Merge Cells joins the selected block of cells, Split Cells divides cells into
 columns and rows) and sets the header row, borders and cell shading. Merged cells are saved to and read from Word files.
+Dragging across cells selects them as a block, like Word: formatting goes to each cell, Delete clears them, typing or
+pasting replaces their contents, and copy/cut take them as a table.
 
 **Shapes:** Insert › Shapes offers 140+ shapes in Word's categories (lines and connectors, rectangles, basic shapes, block arrows,
 equation shapes, flowchart, stars and banners, callouts) plus Text Box. Drag to draw (Shift keeps proportions) or click for a
@@ -258,6 +260,9 @@ Merged cells are ordinary `colspan`/`rowspan` cells; `tables.ts` works on a tabl
 row/column commands keep merged cells whole. Set column widths live in a `<colgroup>` (percentages): with
 `table-layout: fixed` the browser would otherwise take them from the first row, where a merged cell evens out the columns
 it spans. Tables without set widths have equal columns. Word export writes `gridSpan` and `vMerge`.
+A selection from one cell to another is a block of cells (`App.tables.block()`): the cells get the `q-cellsel` class (a
+tint; the browser's own highlight, which runs through the cells in reading order, is hidden), and formatting commands run
+once per cell through `App.commands.around`.
 
 ### Version control
 The project is a git repository (branch `main`). `Qalam.app` and `dist/` are build output and are not committed — run

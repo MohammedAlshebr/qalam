@@ -118,6 +118,7 @@ namespace App {
         case 'formatItalic': e.preventDefault(); App.commands.exec('italic'); return;
         case 'formatUnderline': e.preventDefault(); App.commands.exec('underline'); return;
       }
+      if (App.tables && App.tables.onBeforeInput(e)) return; // over a selected block of table cells
       if (App.track && App.track.beforeInput(e)) return; // Track Changes: typing becomes <ins>/<del>
       if (!App.history.pending && !this._depth) App.history.before();
     },
@@ -233,8 +234,9 @@ namespace App {
       this._pasteTextOnly = false;
       if (html && !textOnly && App.shapes && !this.shapeText && App.shapes.pasteHTML(html)) return; // copied shapes
       if (App.shapes && App.shapes.selected) App.shapes.deselect(true); // paste next to a selected shape, never over it
-      if (images.length && !html && App.images) { App.images.insertFiles(images); return; }
+      if (images.length && !html && App.images) { if (App.tables && App.tables.block()) this.change(() => App.tables.takeBlock()); App.images.insertFiles(images); return; }
       this.change(() => {
+        if (App.tables) App.tables.takeBlock(); // over a selected block of table cells: replaces their contents
         if (html && !textOnly) this.insertFragment(App.sanitize.html(html));
         else if (text) this.insertPlainText(text);
       });
@@ -243,6 +245,7 @@ namespace App {
     onCopy(e, cut) {
       const r = Sel.get();
       if (!r || r.collapsed) return;
+      if (App.tables && App.tables.copyBlock(e, cut)) return; // a selected block of table cells: copied as a table
       if (cut && App.shapes && App.shapes.selected) { // cut a selected shape: copy it, then really remove it
         const sh = App.shapes.selected, c = sh.cloneNode(true);
         c.classList.remove('sel');
@@ -407,6 +410,7 @@ namespace App {
     /** Insert a DocumentFragment at the caret, splitting paragraphs when block content is inserted.
      *  With Track Changes on, the inserted content is marked as an insertion. */
     insertFragment(frag) {
+      if (App.tables) App.tables.leaveBlock(); // a selected block of table cells: insert into its first cell
       if (App.track && App.track.active()) return App.track.trackedInsert(() => this.insertFragment(frag));
       let r = Sel.range();
       if (!r) { Sel.caretEnd(this.activeRoot()); r = Sel.range(); }
@@ -480,6 +484,7 @@ namespace App {
     },
 
     insertPlainText(text) {
+      if (App.tables) App.tables.leaveBlock();
       if (App.track && App.track.active()) return App.track.trackedInsert(() => this.insertPlainText(text));
       text = String(text).replace(/\r\n?/g, '\n');
       if (!text.includes('\n')) { exec('insertText', text); return; }
@@ -498,6 +503,7 @@ namespace App {
     insertText(s) { this.change(() => this.typeText(s)); },
     /** Type text at the caret (tracked when Track Changes is on). */
     typeText(s) {
+      if (App.tables) App.tables.leaveBlock();
       if (App.track && App.track.active()) App.track.insertText(s);
       else exec('insertText', s);
     },
