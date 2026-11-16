@@ -1,0 +1,27 @@
+{
+  "id": "/",
+  "name": "قلم — Qalam",
+  "short_name": "Qalam",
+  "description": "معالج نصوص عربي أولًا — An Arabic-first word processor",
+  "lang": "ar",
+  "dir": "auto",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f3f3f3",
+  "theme_color": "#2b579a",
+  "icons": [
+    { "src": "img/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "img/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ],
+  "file_handlers": [
+    {
+      "action": "/?file",
+      "accept": { "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [".docx"] },
+      "icons": [{ "src": "img/icon-192.png", "sizes": "192x192", "type": "image/png" }],
+      "launch_type": "multiple-clients"
+    }
+  ],
+  "launch_handler": { "client_mode": "navigate-new" }
+}

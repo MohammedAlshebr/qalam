@@ -144,6 +144,8 @@ namespace App {
 
       'bs.back': 'رجوع', 'bs.new': 'جديد', 'bs.open': 'فتح', 'bs.info': 'معلومات', 'bs.save': 'حفظ', 'bs.saveAs': 'حفظ باسم',
       'bs.print': 'طباعة', 'bs.export': 'تصدير', 'bs.close': 'إغلاق', 'bs.options': 'خيارات', 'bs.about': 'حول',
+      'bs.install': 'تثبيت قلم', 'bs.installTip': 'ثبّت قلم كتطبيق على هذا الجهاز ليفتح ملفات Word عند النقر عليها.',
+      'msg.installed': 'تم تثبيت قلم. لفتح ملفات Word به: انقر على الملف بزر الفأرة الأيمن ← فتح باستخدام ← قلم (واختر «استخدام هذا التطبيق دائمًا» إن أردت).',
       'bs.blank': 'مستند فارغ', 'bs.templates': 'القوالب', 'bs.recent': 'المستندات الأخيرة', 'bs.noRecent': 'لا توجد مستندات حديثة.',
       'bs.browse': 'استعراض...', 'bs.browseHint': 'افتح مستندات Word ‏' + LRI + '(.docx)' + PDI + ' وصفحات الويب والملفات النصية.',
       'bs.saveAsHint': 'اختر تنسيق الملف:', 'bs.printHint': 'ستتم طباعة المستند تماماً كما يظهر على الشاشة.',
@@ -396,6 +398,8 @@ namespace App {
 
       'bs.back': 'Back', 'bs.new': 'New', 'bs.open': 'Open', 'bs.info': 'Info', 'bs.save': 'Save', 'bs.saveAs': 'Save As',
       'bs.print': 'Print', 'bs.export': 'Export', 'bs.close': 'Close', 'bs.options': 'Options', 'bs.about': 'About',
+      'bs.install': 'Install Qalam', 'bs.installTip': 'Install Qalam as an app on this computer, so it opens Word files when you double-click them.',
+      'msg.installed': 'Qalam is installed. To open Word files with it: right-click a file › Open with › Qalam (and choose “Always use this app” if you like).',
       'bs.blank': 'Blank document', 'bs.templates': 'Templates', 'bs.recent': 'Recent documents',
       'bs.noRecent': 'No recent documents.', 'bs.browse': 'Browse...', 'bs.browseHint': 'Open Word (.docx) documents, web pages and text files.',
       'bs.saveAsHint': 'Choose a file format:', 'bs.printHint': 'The document prints exactly as it appears on screen.',

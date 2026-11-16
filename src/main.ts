@@ -1,5 +1,38 @@
 /* Qalam — application start-up. */
 namespace App {
+  /* ---- the website as an installed app (Edge, Chrome): Windows and macOS then offer it for Word files ---- */
+  let installPrompt = null;   // the browser's install offer, kept for File › Install Qalam
+  export const install = {
+    canInstall: () => !!installPrompt,
+    async prompt() {
+      const p = installPrompt;
+      if (!p) return;
+      installPrompt = null;
+      p.prompt();
+      const r = await p.userChoice;
+      if (r && r.outcome === 'accepted') App.ui.toast(App.t('msg.installed'), 9000);
+    },
+    /** A double-click on a Word file (or Open with › Qalam) starts the installed app with that file: open it, keeping
+     *  its handle so Save writes back into the same file. Every file gets its own window (manifest: multiple-clients). */
+    listen() {
+      // a window opened for a file (manifest: file_handlers action "/?file") never restores the last session
+      if (new URLSearchParams(location.search).has('file')) { App.files.launched = true; window.history.replaceState(null, '', location.pathname); }
+      if ('serviceWorker' in navigator && (location.protocol === 'https:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname))) navigator.serviceWorker.register('sw.js').catch(() => {});
+      const lq = (window as any).launchQueue;
+      if (!lq) return;
+      lq.setConsumer(async (params) => {
+        const h = params && params.files && params.files[0];
+        if (!h) return;
+        App.files.launched = true;
+        try { const f = await h.getFile(); await App.files.openData(f.name, await f.arrayBuffer(), { handle: h }); }
+        catch (e) { console.error(e); App.ui.toast(App.t('msg.openFailed')); }
+      });
+    },
+  };
+  if (!App.native.available) {
+    window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e; });
+    window.addEventListener('appinstalled', () => { installPrompt = null; });
+  }
 
   function boot() {
     document.body.classList.toggle('native', App.native.available);
@@ -22,7 +55,7 @@ namespace App {
     App.files.load({ html: '<p><br></p>' });
 
     if (App.native.available) App.native.post({ cmd: 'ready', lang: App.i18n.lang });
-    else App.files.recover();
+    else { App.install.listen(); App.files.recover(); }
 
     // fonts may finish loading after first layout
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { App.layout.paginate(); App.ribbon.fit(); });

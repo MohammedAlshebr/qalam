@@ -48,6 +48,9 @@ python3 -m http.server 8765 --directory app
 يستخدمه `./build-mac.sh` و`./build-windows.sh` أيضاً، فتطبيقا الماك وويندوز يحملان الكود المضغوط. ولتتبّع الأخطاء ابنِ نسخة مقروءة: `QALAM_MINIFY=0 ./build-mac.sh` (ولا تنشرها).
 الضغط يصعّب قراءة الكود ولا يخفيه: لا تضع كلمات مرور أو مفاتيح API في كود الموقع.
 
+### تثبيت الموقع كتطبيق (Edge وChrome)
+يمكن تثبيت نسخة الويب كتطبيق: من «ملف ← تثبيت قلم» أو من زر التثبيت في شريط العنوان. بعدها يظهر قلم في «فتح باستخدام» لملفات Word ‏(‎.docx‎) في ويندوز والماك، فيفتح الملف عند النقر عليه مرتين (اختر «استخدام هذا التطبيق دائمًا» ليصبح الافتراضي، ويبقى LibreOffice أو Word خيارًا ثانيًا في «فتح باستخدام»)، والحفظ يكتب في الملف نفسه. يعتمد ذلك على `app/manifest.webmanifest` و`app/sw.js` (يُبقي آخر نسخة تعمل دون إنترنت).
+
 ---
 
 ## المزايا
@@ -86,6 +89,13 @@ those files for 4 hours, but `index.html` is checked on every visit, so a new ve
 deploys. `./build-mac.sh` and `./build-windows.sh` package `dist/web/` too, so the apps ship minified code. Put
 `QALAM_MINIFY=0` before any of the three for a readable build with source maps (for debugging; don't publish it).
 Minified code is hard to read, not secret: never put passwords or API keys in the web app.
+
+**Install the website as an app (Edge, Chrome):** File › Install Qalam (shown when the browser offers it) or the install
+button in the address bar. The installed app is listed under *Open with* for Word files (`.docx`) on Windows and macOS,
+so a double-click opens the file in Qalam (pick *Always use this app* to make it the default; LibreOffice or Word stay in
+*Open with*), and Save writes back into that file. `app/manifest.webmanifest` declares the file handler (each file opens
+in its own window at `/?file`, which skips restoring the last session); `src/main.ts` (`App.install`) receives the file
+from `launchQueue`; `app/sw.js` is a network-first service worker that also keeps the last version working offline.
 
 **Windows:** `./build-windows.sh` builds a signed installer (needs Node.js; runs on this Mac): the web app from
 `dist/web/` (see *Publish*) inside an Electron shell (`windows/main.js`, which speaks the same `App.native` bridge as the Mac app), packaged

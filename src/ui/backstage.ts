@@ -59,6 +59,11 @@ namespace App {
       const item = (p) => el('button', { class: 'bs-item' + (p === page ? ' active' : ''), onclick: () => this.show(p) }, el('span', { html: App.icon(icons[p]) }), el('span', { text: t('bs.' + p) }));
       pages.forEach((p) => nav.appendChild(item(p)));
       nav.appendChild(el('div', { class: 'bs-spacer' }));
+      if (App.install && App.install.canInstall()) {
+        const b = el('button', { class: 'bs-item', onclick: () => { this.close(); App.install.prompt(); } }, el('span', { html: App.icon('install') }), el('span', { text: t('bs.install') }));
+        b.title = t('bs.installTip');
+        nav.appendChild(b);
+      }
       nav.appendChild(item('options'));
       nav.appendChild(item('about'));
       const main = el('main', { class: 'bs-main' });

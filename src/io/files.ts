@@ -148,6 +148,7 @@ ${doc.html}
   let untitled = 0;
 
   const Files = {
+    launched: false,   // the installed web app was started with a file (see App.install)
     defaultSettings(): DocSettings {
       const ar = App.i18n.lang === 'ar';
       return {
@@ -353,7 +354,7 @@ ${doc.html}
     },
     async recover() {
       const a = await U.idb.get('autosave');
-      if (!a || !a.dirty || !a.data) return false;
+      if (!a || !a.dirty || !a.data || Files.launched) return false; // started with a file (installed web app): open that instead
       Files.load(a.data, { fileName: a.fileName, format: a.format, path: a.path, created: a.data.created, title: a.data.title });
       App.history.savedIndex = -1; // mark as modified
       Files.updateTitle();
