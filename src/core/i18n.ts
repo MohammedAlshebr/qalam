@@ -653,6 +653,8 @@ namespace App {
 
       'bs.back': 'Zurück', 'bs.new': 'Neu', 'bs.open': 'Öffnen', 'bs.info': 'Informationen', 'bs.save': 'Speichern', 'bs.saveAs': 'Speichern unter',
       'bs.print': 'Drucken', 'bs.export': 'Exportieren', 'bs.close': 'Schließen', 'bs.options': 'Optionen', 'bs.about': 'Über Qalam',
+      'bs.install': 'Qalam installieren', 'bs.installTip': 'Installieren Sie Qalam als App auf diesem Computer, damit sich Word-Dateien per Doppelklick darin öffnen.',
+      'msg.installed': 'Qalam ist installiert. So öffnen Sie Word-Dateien damit: Rechtsklick auf eine Datei › Öffnen mit › Qalam (und bei Bedarf „Immer diese App verwenden“ wählen).',
       'bs.blank': 'Leeres Dokument', 'bs.templates': 'Vorlagen', 'bs.recent': 'Zuletzt verwendete Dokumente',
       'bs.noRecent': 'Keine zuletzt verwendeten Dokumente.', 'bs.browse': 'Durchsuchen...', 'bs.browseHint': 'Öffnen Sie Word-Dokumente (.docx), Webseiten und Textdateien.',
       'bs.saveAsHint': 'Wählen Sie ein Dateiformat:', 'bs.printHint': 'Das Dokument wird genau so gedruckt, wie es auf dem Bildschirm erscheint.',
