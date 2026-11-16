@@ -81,10 +81,9 @@ namespace App {
   /** A plain name for any colour ('blue', 'light gray', 'blueGray' …), for the names of theme colours. */
   function nameOf(hex: string) {
     if (hex.toUpperCase() === '#E7E6E6') return 'gray25';
-    const [h, s, l] = hsl(hex);
-    if (l > 0.97) return 'white';
-    if (l < 0.03) return 'black';
-    if (s < 0.1) return l > 0.8 ? 'light gray' : l < 0.25 ? 'dark gray' : 'gray';
+    const [h, s, l] = hsl(hex), rgb = hexRgb(hex), chroma = (Math.max(...rgb) - Math.min(...rgb)) / 255;
+    if (chroma < 0.1 && (l > 0.95 || l < 0.05)) return l > 0.5 ? 'white' : 'black';
+    if (chroma < 0.05) return l > 0.75 ? 'light gray' : l < 0.25 ? 'dark gray' : 'gray';
     if (s < 0.3 && h >= 190 && h < 250) return 'blueGray';
     if (h >= 12 && h < 50 && l < 0.45 && s < 0.6) return 'brown';
     const hue = h < 12 || h >= 340 ? 'red' : h < 40 ? 'orange' : h < 50 ? 'gold' : h < 65 ? 'yellow' : h < 165 ? 'green' : h < 195 ? 'teal' : h < 255 ? 'blue' : h < 290 ? 'purple' : 'pink';
