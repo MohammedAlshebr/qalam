@@ -1,7 +1,37 @@
-/* Qalam — tables: insert, rows/columns, borders, shading, cell navigation. */
+/* Qalam — tables: insert, rows/columns, merge/split cells, borders, shading, cell navigation.
+ *
+ * Merged cells are ordinary colspan/rowspan cells. Commands that change a table's structure work on its grid of slots
+ * (T.grid), so merged cells stay whole, and like Word they act on the selected cells: the rectangle from the cell where
+ * the selection starts to the cell where it ends (T.selection).
+ * Column widths: with table-layout: fixed the browser takes them from a <colgroup>, or else from the cells of the first
+ * row, where a merged cell evens out the columns it spans. So before the structure of a table with set widths changes,
+ * they move into a <colgroup> (T.keepWidths); tables without set widths keep equal columns. */
 namespace App {
-  const Sel = App.sel;
+  const Sel = App.sel, U = App.util;
   const E = () => App.editor;
+
+  type Cell = HTMLTableCellElement;
+  /** A cell's place in the grid: its top-left slot and how many rows and columns it covers. */
+  interface Pos { r: number; c: number; rs: number; cs: number }
+  /** m[r][c] is the cell covering slot (r, c); slots past the end of a short row are empty. */
+  interface Grid { rows: HTMLTableRowElement[]; m: Cell[][]; pos: Map<Cell, Pos>; cols: number }
+  interface Rect { r0: number; r1: number; c0: number; c1: number }
+  interface CellSelection { table: HTMLTableElement; g: Grid; rect: Rect; cells: Cell[] }
+
+  const EPS = 0.5; // px: column edges closer than this are the same edge
+
+  const setSpans = (cell: Cell, cs: number, rs: number) => {
+    if (cs > 1) cell.colSpan = cs; else cell.removeAttribute('colspan');
+    if (rs > 1) cell.rowSpan = rs; else cell.removeAttribute('rowspan');
+  };
+  /** n slots shared out over k ≤ n parts as evenly as possible. */
+  const share = (n: number, k: number) => Array.from({ length: k }, (_, i) => Math.floor(n / k) + (i < n % k ? 1 : 0));
+  /** A new cell takes the formatting of the cell it comes from (shading, borders, alignment), not its width. */
+  const copyFormat = (from: Cell, to: Cell) => {
+    to.style.cssText = from.style.cssText;
+    to.style.removeProperty('width');
+    if (!to.getAttribute('style')) to.removeAttribute('style');
+  };
 
   const T = {
     build(rows, cols) {
@@ -36,64 +66,372 @@ namespace App {
       const table = row.closest('table');
       return { cell, row, table, rowIndex: T.rows(table).indexOf(row), colIndex: Array.from(row.cells).indexOf(cell) };
     },
-    rows: (table) => Array.from(table.rows).filter((r) => !r.classList.contains('pg-spacer')),
-    newCell(tag) { const c = document.createElement(tag || 'td'); c.innerHTML = '<p><br></p>'; return c; },
+    rows: (table): HTMLTableRowElement[] => Array.from(table.rows as HTMLCollectionOf<HTMLTableRowElement>).filter((r) => !r.classList.contains('pg-spacer')),
+    newCell(tag?) { const c = document.createElement(tag || 'td'); c.innerHTML = '<p><br></p>'; return c; },
 
+    /** The table as a grid of slots (see Grid). Row spans that run past the last row are cut off. */
+    grid(table): Grid {
+      const rows = T.rows(table);
+      const m: Cell[][] = rows.map(() => []);
+      const pos = new Map<Cell, Pos>();
+      rows.forEach((row, r) => {
+        let c = 0;
+        Array.from(row.cells).forEach((cell) => {
+          while (m[r][c]) c++;
+          const rs = Math.max(1, Math.min(cell.rowSpan || 1, rows.length - r)), cs = Math.max(1, cell.colSpan || 1);
+          pos.set(cell, { r, c, rs, cs });
+          for (let dr = 0; dr < rs; dr++) for (let dc = 0; dc < cs; dc++) m[r + dr][c + dc] = cell;
+          c += cs;
+        });
+      });
+      return { rows, m, pos, cols: m.reduce((a, x) => Math.max(a, x.length), 0) };
+    },
+
+    /** The cell of `table` that holds a selection boundary, or null when the boundary is outside its cells. */
+    cellAt(table, node, offset, isEnd): Cell | null {
+      let n = node;
+      // Firefox selects whole cells with ranges inside the row: (tr, i) … (tr, i + 1)
+      if (n && n.nodeType === 1 && /^(TR|TBODY|THEAD|TFOOT|TABLE)$/.test(n.tagName)) {
+        n = n.childNodes[isEnd ? offset - 1 : offset] || n;
+        if (n.nodeType === 1 && n.tagName === 'TR') n = (isEnd ? n.lastElementChild : n.firstElementChild) || n;
+      }
+      for (; n && n !== table; n = n.parentNode) {
+        if (n.nodeType === 1 && (n.tagName === 'TD' || n.tagName === 'TH') && n.closest('table') === table) return n;
+      }
+      return null;
+    },
+
+    /** The selected cells, like Word: the rectangle from the cell where the selection starts to the cell where it ends,
+     *  grown so that no merged cell is cut. (Chrome and Safari select across the cells in between in reading order,
+     *  Firefox can hold one range per cell.) A selection that runs on past the table takes whole rows. */
+    selection(): CellSelection | null {
+      const c = T.context();
+      if (!c) return null;
+      const table = c.table, g = T.grid(table);
+      const ranges: Range[] = [];
+      const ws = window.getSelection();
+      for (let i = 0; ws && i < ws.rangeCount; i++) { const r = ws.getRangeAt(i); if (table.contains(r.startContainer)) ranges.push(r); }
+      if (!ranges.length) ranges.push(Sel.range()); // focus is in a dialog or the ribbon: the saved selection
+      let r0 = Infinity, r1 = -1, c0 = Infinity, c1 = -1;
+      const add = (cell) => {
+        const p = g.pos.get(cell);
+        if (!p) return;
+        r0 = Math.min(r0, p.r); c0 = Math.min(c0, p.c); r1 = Math.max(r1, p.r + p.rs - 1); c1 = Math.max(c1, p.c + p.cs - 1);
+      };
+      for (const r of ranges) {
+        const a = T.cellAt(table, r.startContainer, r.startOffset, false);
+        const b = r.collapsed ? a : T.cellAt(table, r.endContainer, r.endOffset, true);
+        add(a);
+        if (b) add(b);
+        else if (a) { r1 = g.rows.length - 1; c0 = 0; c1 = g.cols - 1; } // runs on past the table
+      }
+      if (r1 < 0) add(c.cell);
+      if (r1 < 0) return null;
+      for (let grew = true; grew;) {
+        grew = false;
+        for (let r = r0; r <= r1 && !grew; r++) for (let col = c0; col <= c1 && !grew; col++) {
+          const x = g.m[r][col], p = x && g.pos.get(x);
+          if (!p || (p.r >= r0 && p.c >= c0 && p.r + p.rs - 1 <= r1 && p.c + p.cs - 1 <= c1)) continue;
+          r0 = Math.min(r0, p.r); c0 = Math.min(c0, p.c); r1 = Math.max(r1, p.r + p.rs - 1); c1 = Math.max(c1, p.c + p.cs - 1);
+          grew = true;
+        }
+      }
+      const seen = new Set<Cell>();
+      for (let r = r0; r <= r1; r++) for (let col = c0; col <= c1; col++) { const x = g.m[r][col]; if (x) seen.add(x); }
+      return { table, g, rect: { r0, r1, c0, c1 }, cells: Array.from(seen) };
+    },
+
+    /** Put the caret in the cell at slot (r, c) of the table, or the nearest one. */
+    caretAt(table, r, c) {
+      const g = T.grid(table);
+      const slots = g.m[Math.min(r, g.rows.length - 1)];
+      const x = slots && (slots[Math.min(c, slots.length - 1)] || slots.find(Boolean));
+      if (x) Sel.caretStart(x);
+    },
+
+    /* ---- column widths ---- */
+    colgroup: (table): HTMLElement | null => (Array.from(table.children).find((n: Element) => n.tagName === 'COLGROUP') as HTMLElement) || null,
+
+    /** Rendered width (px) of each grid column, worked out from the cells (merged cells share theirs out). */
+    measure(table, g: Grid): number[] {
+      const ws: number[] = new Array(g.cols).fill(null);
+      Array.from(g.pos.entries()).sort((a, b) => a[1].cs - b[1].cs).forEach(([cell, p]) => {
+        const open = [];
+        let known = 0;
+        for (let i = p.c; i < p.c + p.cs; i++) { if (ws[i] == null) open.push(i); else known += ws[i]; }
+        open.forEach((i) => { ws[i] = Math.max(1, (cell.offsetWidth - known) / open.length); });
+      });
+      const set = ws.filter((w) => w != null);
+      const avg = set.length ? set.reduce((a, b) => a + b, 0) / set.length : 1;
+      return ws.map((w) => (w == null ? avg : w));
+    },
+
+    /** Write column widths (in proportion, any unit) to the table's <colgroup> as percentages. */
+    setCols(table, ws: number[]) {
+      const total = ws.reduce((a, b) => a + b, 0) || 1;
+      let cg = T.colgroup(table);
+      if (!cg) { cg = document.createElement('colgroup'); table.insertBefore(cg, table.firstChild); }
+      Array.from(table.children).forEach((n: Element) => { if (n.tagName === 'COLGROUP' && n !== cg) n.remove(); });
+      cg.textContent = '';
+      ws.forEach((w) => {
+        const col = document.createElement('col');
+        col.style.width = Math.max(0.1, U.round((w / total) * 100, 3)) + '%';
+        cg.appendChild(col);
+      });
+    },
+
+    /** Before a table's structure changes: move set column widths into a <colgroup> (see the top of this file). */
+    keepWidths(table, g: Grid) {
+      if (T.colgroup(table)) return;
+      const first = g.rows[0];
+      if (!first || !Array.from(first.cells).some((c) => c.style.width)) return;
+      T.setCols(table, T.measure(table, g));
+      g.pos.forEach((_, c) => { c.style.removeProperty('width'); if (!c.getAttribute('style')) c.removeAttribute('style'); });
+    },
+
+    /* ---- merge & split ---- */
+    canMerge() { const s = T.selection(); return !!s && s.cells.length > 1; },
+
+    /** A cell's content as block elements (loose text and inline elements are wrapped in paragraphs). */
+    blocksOf(cell): HTMLElement[] {
+      const out = [];
+      let run = null;
+      Array.from(cell.childNodes).forEach((n: any) => {
+        if (n.nodeType === 1 && (Sel.isBlockLevel(n) || n.classList.contains('page-break'))) { run = null; out.push(n); return; }
+        if (n.nodeType !== 1 && n.nodeType !== 3) return;
+        if (n.nodeType === 3 && !run && !n.data.trim()) return; // formatting whitespace between blocks
+        if (!run) { run = document.createElement('p'); out.push(run); }
+        run.appendChild(n);
+      });
+      return out;
+    },
+
+    /** Drop rows left without cells of their own (every slot covered from above) and shorten the cells over them. */
+    tidy(table) {
+      for (let guard = 0; guard < 10000; guard++) {
+        const g = T.grid(table);
+        const i = g.rows.findIndex((row) => !row.cells.length);
+        if (i < 0) return;
+        new Set(g.m[i]).forEach((x) => { if (x) { const p = g.pos.get(x); setSpans(x, p.cs, p.rs - 1); } });
+        g.rows[i].remove();
+      }
+    },
+
+    /** Merge the selected cells into one, like Word: the top-left cell grows over the selection and takes the
+     *  contents of the others that have any, one after another. */
+    merge() {
+      E().change(() => {
+        const s = T.selection();
+        if (!s || s.cells.length < 2) return;
+        const { table, g, rect } = s;
+        T.keepWidths(table, g);
+        const target = g.m[rect.r0][rect.c0];
+        let empty = E().isEmptyBlock(target);
+        if (!empty) T.blocksOf(target).forEach((b) => target.appendChild(b));
+        s.cells.forEach((x) => {
+          if (x === target) return;
+          if (!E().isEmptyBlock(x)) {
+            if (empty) { target.textContent = ''; empty = false; }
+            T.blocksOf(x).forEach((b) => target.appendChild(b));
+          }
+          x.remove();
+        });
+        setSpans(target, rect.c1 - rect.c0 + 1, rect.r1 - rect.r0 + 1);
+        T.tidy(table);
+        Sel.caretStart(target);
+      });
+    },
+
+    /** Split one cell into cols × rows cells; its contents stay in the first. A merged cell is shared out over the
+     *  columns and rows it covers. Where it needs more columns, they are added at the new cells' edges (equal widths)
+     *  and the cells across them widen; where it needs more rows, they are added below it and the cells beside it grow
+     *  taller. So the rest of the table keeps its shape. */
+    splitCell(table, cell: Cell, cols: number, rows: number) {
+      let g = T.grid(table);
+      let p = g.pos.get(cell);
+      if (!p) return;
+      let cSpans = share(p.cs, Math.min(cols, p.cs));
+      if (cols > p.cs) {
+        const ws = T.measure(table, g);
+        const W = ws.slice(p.c, p.c + p.cs).reduce((a, b) => a + b, 0);
+        for (let k = 1; k < cols; k++) {
+          const cut = (k * W) / cols;
+          g = T.grid(table); p = g.pos.get(cell);
+          for (let s = p.c, x = 0; s < p.c + p.cs; x += ws[s], s++) {
+            if (cut <= x + EPS || cut >= x + ws[s] - EPS) continue;
+            // the edge falls inside column s: split that column, every cell over it now spans both halves
+            new Set(g.m.map((slots) => slots[s])).forEach((y) => { if (y) { const q = g.pos.get(y); setSpans(y, q.cs + 1, q.rs); } });
+            ws.splice(s + 1, 0, x + ws[s] - cut);
+            ws[s] = cut - x;
+            break;
+          }
+        }
+        T.setCols(table, ws);
+        g = T.grid(table); p = g.pos.get(cell);
+        cSpans = [];
+        let n = 0, x = 0;
+        for (let s = p.c; s < p.c + p.cs; s++) {
+          x += ws[s]; n++;
+          if (cSpans.length < cols - 1 && x >= ((cSpans.length + 1) * W) / cols - EPS) { cSpans.push(n); n = 0; }
+        }
+        cSpans.push(n);
+        if (cSpans.length !== cols || cSpans.includes(0)) cSpans = share(p.cs, Math.min(cols, p.cs));
+      }
+      let rSpans = share(p.rs, Math.min(rows, p.rs));
+      if (rows > p.rs) {
+        const extra = rows - p.rs, last = p.r + p.rs - 1;
+        new Set(g.m[last]).forEach((y) => { if (y && y !== cell) { const q = g.pos.get(y); setSpans(y, q.cs, q.rs + extra); } });
+        for (let i = 0, after = g.rows[last]; i < extra; i++) { const tr = document.createElement('tr'); after.after(tr); after = tr; }
+        rSpans = share(rows, rows);
+        g = T.grid(table); p = g.pos.get(cell);
+      }
+      // in each row, the new cells go before the first cell that starts to the right of this one
+      const height = rSpans.reduce((a, b) => a + b, 0);
+      const refs = [];
+      for (let r = p.r; r < p.r + height; r++) refs[r] = Array.from(g.rows[r].cells).find((y) => y !== cell && g.pos.get(y).c > p.c) || null;
+      let r = p.r;
+      rSpans.forEach((rs, i) => {
+        cSpans.forEach((cs, j) => {
+          let n = cell;
+          if (i || j) {
+            n = T.newCell(cell.tagName.toLowerCase());
+            copyFormat(cell, n);
+            g.rows[r].insertBefore(n, refs[r]);
+          }
+          setSpans(n, cs, rs);
+        });
+        r += rs;
+      });
+    },
+
+    /** Split each selected cell into cols × rows cells (Table › Split Cells). */
+    split(cols, rows) {
+      cols = Math.max(1, Math.min(cols | 0, 40));
+      rows = Math.max(1, Math.min(rows | 0, 200));
+      E().change(() => {
+        const s = T.selection();
+        if (!s) return;
+        T.keepWidths(s.table, s.g);
+        s.cells.forEach((cell) => T.splitCell(s.table, cell, cols, rows));
+        Sel.caretStart(s.cells[0]);
+      });
+    },
+
+    /* ---- rows & columns ---- */
+    /** Insert a row below (or above) the selection, with the column layout of the row next to it.
+     *  Merged cells that reach across the new row's place grow taller instead. */
     insertRow(after) {
       E().change(() => {
-        const c = T.context();
-        if (!c) return;
+        const s = T.selection();
+        if (!s) return;
+        const { table, g, rect } = s;
+        T.keepWidths(table, g);
+        const r = after ? rect.r1 : rect.r0;
         const tr = document.createElement('tr');
-        Array.from(c.row.cells).forEach((cell) => {
-          const n = T.newCell(cell.tagName.toLowerCase());
-          if (cell.colSpan > 1) n.colSpan = cell.colSpan;
-          if (cell.style.backgroundColor) n.style.backgroundColor = cell.style.backgroundColor;
+        const grown = new Set<Cell>();
+        let focus = null;
+        for (let col = 0; col < g.cols;) {
+          const x = g.m[r][col];
+          if (!x) { col++; continue; }
+          const q = g.pos.get(x);
+          col = q.c + q.cs;
+          if (after ? q.r + q.rs - 1 > r : q.r < r) {
+            if (!grown.has(x)) { grown.add(x); setSpans(x, q.cs, q.rs + 1); }
+            continue;
+          }
+          const n = T.newCell(x.tagName.toLowerCase());
+          copyFormat(x, n);
+          setSpans(n, q.cs, 1);
           tr.appendChild(n);
-        });
-        if (after) c.row.after(tr); else c.row.before(tr);
-        Sel.caretStart(tr.cells[Math.min(c.colIndex, tr.cells.length - 1)].firstChild);
+          if (!focus || q.c <= rect.c0) focus = n;
+        }
+        if (after) g.rows[r].after(tr); else g.rows[r].before(tr);
+        if (focus) Sel.caretStart(focus);
       });
     },
 
-    /** side: 'left' | 'right' (visual, like Word). In right-to-left tables, right means "before". */
+    /** side: 'left' | 'right' (visual, like Word). In right-to-left tables, right means "before".
+     *  Merged cells that reach across the new column's place widen instead. */
     insertCol(side) {
       E().change(() => {
-        const c = T.context();
-        if (!c) return;
-        const rtl = getComputedStyle(c.table).direction === 'rtl';
+        const s = T.selection();
+        if (!s) return;
+        const { table, g, rect } = s;
+        T.keepWidths(table, g);
+        const rtl = getComputedStyle(table).direction === 'rtl';
         const after = (side === 'right') !== rtl;
+        const col = after ? rect.c1 : rect.c0;
+        const ws = T.colgroup(table) ? T.measure(table, g) : null; // set widths: the new column is as wide as this one
+        const done = new Set<Cell>();
         let focus = null;
-        T.rows(c.table).forEach((row) => {
-          const ref = row.cells[Math.min(c.colIndex, row.cells.length - 1)];
-          if (!ref) return;
-          const n = T.newCell(ref.tagName.toLowerCase());
-          if (after) ref.after(n); else ref.before(n);
-          if (row === c.row) focus = n;
+        g.rows.forEach((row, r) => {
+          const x = g.m[r][col];
+          if (!x) { row.appendChild(T.newCell('td')); return; } // a short row
+          if (done.has(x)) return;
+          done.add(x);
+          const q = g.pos.get(x);
+          if (after ? q.c + q.cs - 1 > col : q.c < col) { setSpans(x, q.cs + 1, q.rs); return; }
+          const n = T.newCell(x.tagName.toLowerCase());
+          copyFormat(x, n);
+          setSpans(n, 1, q.rs);
+          if (after) x.after(n); else x.before(n);
+          if (q.r <= rect.r0 && rect.r0 < q.r + q.rs) focus = n;
         });
-        if (focus) Sel.caretStart(focus.firstChild);
+        if (ws) { ws.splice(after ? col + 1 : col, 0, ws[col]); T.setCols(table, ws); }
+        if (focus) Sel.caretStart(focus);
       });
     },
 
+    /** Delete the rows the selection covers; merged cells that reach beyond them get shorter. */
     deleteRow() {
       E().change(() => {
-        const c = T.context();
-        if (!c) return;
-        const rows = T.rows(c.table);
-        if (rows.length <= 1) { T._removeTable(c.table); return; }
-        const next = rows[c.rowIndex + 1] || rows[c.rowIndex - 1];
-        c.row.remove();
-        Sel.caretStart(next.cells[Math.min(c.colIndex, next.cells.length - 1)].firstChild || next.cells[0]);
+        const s = T.selection();
+        if (!s) return;
+        const { table, g, rect: { r0, r1, c0 } } = s;
+        if (r0 === 0 && r1 >= g.rows.length - 1) { T._removeTable(table); return; }
+        T.keepWidths(table, g);
+        const done = new Set<Cell>();
+        for (let r = r0; r <= r1; r++) g.m[r].forEach((x) => {
+          if (!x || done.has(x)) return;
+          done.add(x);
+          const q = g.pos.get(x);
+          const keep = q.rs - (Math.min(q.r + q.rs - 1, r1) - Math.max(q.r, r0) + 1);
+          if (keep <= 0) return; // goes with its rows
+          setSpans(x, q.cs, keep);
+          if (q.r >= r0) { // starts in a deleted row and reaches below it: move it down to the first row that stays
+            const row = g.rows[r1 + 1];
+            row.insertBefore(x, Array.from(row.cells).find((y) => g.pos.get(y).c > q.c) || null);
+          }
+        });
+        for (let r = r0; r <= r1; r++) g.rows[r].remove();
+        T.tidy(table);
+        T.caretAt(table, r0, c0);
       });
     },
 
+    /** Delete the columns the selection covers; merged cells that reach beyond them get narrower. */
     deleteCol() {
       E().change(() => {
-        const c = T.context();
-        if (!c) return;
-        if (c.row.cells.length <= 1) { T._removeTable(c.table); return; }
-        T.rows(c.table).forEach((row) => { const cell = row.cells[Math.min(c.colIndex, row.cells.length - 1)]; if (cell) cell.remove(); });
-        const cell = c.row.cells[Math.min(c.colIndex, c.row.cells.length - 1)];
-        if (cell) Sel.caretStart(cell.firstChild || cell);
+        const s = T.selection();
+        if (!s) return;
+        const { table, g, rect: { r0, c0, c1 } } = s;
+        if (c0 === 0 && c1 >= g.cols - 1) { T._removeTable(table); return; }
+        T.keepWidths(table, g);
+        const ws = T.colgroup(table) ? T.measure(table, g) : null;
+        const done = new Set<Cell>();
+        g.m.forEach((slots) => {
+          for (let col = c0; col <= c1; col++) {
+            const x = slots[col];
+            if (!x || done.has(x)) continue;
+            done.add(x);
+            const q = g.pos.get(x);
+            const keep = q.cs - (Math.min(q.c + q.cs - 1, c1) - Math.max(q.c, c0) + 1);
+            if (keep > 0) setSpans(x, keep, q.rs); else x.remove();
+          }
+        });
+        if (ws) { ws.splice(c0, c1 - c0 + 1); T.setCols(table, ws); }
+        T.tidy(table);
+        T.caretAt(table, r0, c0);
       });
     },
 
@@ -105,6 +443,7 @@ namespace App {
       Sel.caret(p, 0);
     },
 
+    /* ---- look ---- */
     borders(on) {
       E().change(() => {
         const c = T.context();
@@ -118,20 +457,18 @@ namespace App {
     },
     shading(color) {
       E().change(() => {
-        const r = Sel.range();
-        const c = T.context();
-        if (!c) return;
-        const cells = Array.from(c.table.querySelectorAll('td,th')).filter((x) => !x.closest('.pg-spacer') && (r.intersectsNode(x) || x === c.cell));
-        cells.forEach((x) => { if (color) x.style.backgroundColor = color; else x.style.removeProperty('background-color'); if (!x.getAttribute('style')) x.removeAttribute('style'); });
+        const s = T.selection();
+        if (!s) return;
+        s.cells.forEach((x) => { if (color) x.style.backgroundColor = color; else x.style.removeProperty('background-color'); if (!x.getAttribute('style')) x.removeAttribute('style'); });
       });
     },
 
     /** Tab / Shift+Tab inside a table (Tab in the last cell adds a row, like Word). */
     moveCell(cell, dir) {
       const table = cell.closest('table');
-      const cells = Array.from(table.querySelectorAll('td,th')).filter((x) => x.closest('table') === table && !x.closest('.pg-spacer'));
+      const cells = Array.from(table.querySelectorAll('td,th')).filter((x: Element) => x.closest('table') === table && !x.closest('.pg-spacer'));
       const i = cells.indexOf(cell);
-      let target = cells[i + dir];
+      const target = cells[i + dir] as HTMLElement;
       if (!target && dir > 0) {
         T.insertRow(true);
         return;
@@ -157,6 +494,8 @@ namespace App {
     delRow: { label: 'cmd.delRow', icon: 'trash', run: () => T.deleteRow(), enabled: inTable },
     delCol: { label: 'cmd.delCol', icon: 'trash', run: () => T.deleteCol(), enabled: inTable },
     delTable: { label: 'cmd.delTable', icon: 'delTable', run: () => T.deleteTable(), enabled: inTable },
+    mergeCells: { label: 'cmd.mergeCells', tip: 'tip.mergeCells', icon: 'mergeCells', run: () => T.merge(), enabled: (s) => inTable(s) && T.canMerge() },
+    splitCells: { label: 'cmd.splitCells', tip: 'tip.splitCells', icon: 'splitCells', run: (rc) => { if (rc) T.split(rc[0], rc[1]); else App.dialogs.splitCells(); }, enabled: inTable },
     tableBorders: { label: 'cmd.tableBorders', icon: 'borderAll', run: (on) => T.borders(on !== false), enabled: inTable },
     headerRow: {
       label: 'cmd.headerRow', icon: 'headerRow', run: () => T.toggleHeaderRow(), enabled: inTable,

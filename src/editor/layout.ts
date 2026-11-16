@@ -210,24 +210,31 @@ namespace App {
         tbl.style.marginTop = start - prevBottom + 'px';
         tbl.setAttribute('data-pg', '');
       }
-      const cols = rows.reduce((m, r) => Math.max(m, Array.from(r.cells).reduce((s, c) => s + (c.colSpan || 1), 0)), 1);
-      for (const r of rows) {
+      const cols = Math.max(1, App.tables.grid(tbl).cols);
+      // Rows held together by a cell merged down over them move as one block: the spacer goes before the block's
+      // first row (never inside the merged cell), unless the block already starts at the top of a page or on an
+      // earlier one (it is taller than a page): then it runs on across the page edge.
+      let spanEnd = -1, lead = 0;
+      rows.forEach((r, i) => {
+        if (i > spanEnd) lead = i;
+        Array.from(r.cells).forEach((c) => { spanEnd = Math.max(spanEnd, i + (c.rowSpan || 1) - 1); });
         const top = start + r.offsetTop, h = r.offsetHeight;
         const q = Math.floor(top / g.STEP), qEnd = q * g.STEP + g.CH;
-        if (top + h > qEnd + 0.5 && top > q * g.STEP + 0.5) {
-          const target = (q + 1) * g.STEP;
-          const tr = document.createElement('tr');
-          tr.className = 'pg-spacer';
-          tr.setAttribute('contenteditable', 'false');
-          const td = document.createElement('td');
-          td.colSpan = cols;
-          td.style.height = target - top + 'px';
-          tr.appendChild(td);
-          r.parentNode.insertBefore(tr, r);
-          const actual = start + r.offsetTop;
-          if (Math.abs(actual - target) > 0.5) td.style.height = Math.max(0, target - top + (target - actual)) + 'px';
-        }
-      }
+        if (top + h <= qEnd + 0.5) return;
+        const first = rows[lead], ftop = start + first.offsetTop;
+        if (ftop <= q * g.STEP + 0.5 || Math.floor(ftop / g.STEP) !== q) return;
+        const target = (q + 1) * g.STEP;
+        const tr = document.createElement('tr');
+        tr.className = 'pg-spacer';
+        tr.setAttribute('contenteditable', 'false');
+        const td = document.createElement('td');
+        td.colSpan = cols;
+        td.style.height = target - ftop + 'px';
+        tr.appendChild(td);
+        first.parentNode.insertBefore(tr, first);
+        const actual = start + first.offsetTop;
+        if (Math.abs(actual - target) > 0.5) td.style.height = Math.max(0, target - ftop + (target - actual)) + 'px';
+      });
       const end = start + tbl.offsetHeight;
       for (let k = Math.floor(start / g.STEP); k * g.STEP + g.CH < end - 0.5; k++) suppressed.add(k);
       this.buildFloats(this.floatCount, suppressed);

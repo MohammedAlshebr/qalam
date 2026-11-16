@@ -427,32 +427,38 @@ namespace App {
     return x;
   }
 
+  /** Merged cells: colspan → gridSpan; rowspan → vMerge="restart" on the cell, then an empty vMerge cell in each row
+   *  below it that it covers (Word keeps one cell per row). */
   function tableXml(tbl, ctx, o) {
-    const rows = Array.from(tbl.rows).filter((r) => !r.classList.contains('pg-spacer'));
-    if (!rows.length) return '';
+    const G = App.tables.grid(tbl); // rows without the pagination spacers
+    if (!G.rows.length) return '';
     const rtl = getComputedStyle(tbl).direction === 'rtl';
     const plain = tbl.classList.contains('tbl-plain');
     const header = tbl.classList.contains('tbl-header');
     const rev = blockRev(tbl) || o.rev || null; // inserted/deleted table: every row and run is a revision
-    const widest = rows.reduce((a, r) => (Array.from(r.cells).reduce((s, c) => s + c.colSpan, 0) > Array.from(a.cells).reduce((s, c) => s + c.colSpan, 0) ? r : a), rows[0]);
-    const grid = [];
-    Array.from(widest.cells).forEach((c) => { const w = pxTw(c.offsetWidth) / c.colSpan; for (let i = 0; i < c.colSpan; i++) grid.push(Math.round(w)); });
+    const grid = App.tables.measure(tbl, G).map((px) => Math.max(15, pxTw(px))); // column widths
     const total = grid.reduce((a, b) => a + b, 0);
     let x = `<w:tbl><w:tblPr><w:tblStyle w:val="${plain ? 'TableNormal' : 'TableGrid'}"/>${rtl ? '<w:bidiVisual/>' : ''}<w:tblW w:w="${total}" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblLook w:val="04A0" w:firstRow="1" w:lastRow="0" w:firstColumn="1" w:lastColumn="0" w:noHBand="0" w:noVBand="1"/></w:tblPr>`;
     x += '<w:tblGrid>' + grid.map((w) => `<w:gridCol w:w="${w}"/>`).join('') + '</w:tblGrid>';
-    rows.forEach((r, ri) => {
+    G.rows.forEach((_, ri) => {
       const trPr = (ri === 0 && header ? '<w:tblHeader/>' : '') + (rev ? `<w:${rev.type} ${revAttrs(rev.a, rev.d)}/>` : '');
       x += '<w:tr>' + (trPr ? `<w:trPr>${trPr}</w:trPr>` : '');
-      Array.from(r.cells).forEach((c) => {
-        let tcPr = `<w:tcW w:w="${pxTw(c.offsetWidth)}" w:type="dxa"/>`;
-        if (c.colSpan > 1) tcPr += `<w:gridSpan w:val="${c.colSpan}"/>`;
-        const bg = hex(c.style.backgroundColor) || (ri === 0 && header ? 'D9E2F3' : null);
+      for (let col = 0; col < G.cols;) {
+        const c = G.m[ri][col];
+        if (!c) { col++; continue; } // past the end of a short row
+        const p = G.pos.get(c);
+        col += p.cs;
+        let tcPr = `<w:tcW w:w="${grid.slice(p.c, p.c + p.cs).reduce((a, b) => a + b, 0)}" w:type="dxa"/>`;
+        if (p.cs > 1) tcPr += `<w:gridSpan w:val="${p.cs}"/>`;
+        if (p.rs > 1) tcPr += p.r === ri ? '<w:vMerge w:val="restart"/>' : '<w:vMerge/>';
+        const bg = hex(c.style.backgroundColor) || (p.r === 0 && header ? 'D9E2F3' : null);
         if (bg) tcPr += `<w:shd w:val="clear" w:color="auto" w:fill="${bg}"/>`;
+        if (p.r !== ri) { x += `<w:tc><w:tcPr>${tcPr}</w:tcPr><w:p/></w:tc>`; continue; } // covered by the merged cell above
         let inner = blocksXml(c, ctx, Object.assign({}, o, { styleSource: c, rev }));
         if (!inner.trim().endsWith('</w:p>') && !inner.trim().endsWith('<w:p/>')) inner += '<w:p/>';
         if (ri === 0 && header) inner = inner.replace(/<w:r>(?!<w:rPr>)/g, '<w:r><w:rPr><w:b/><w:bCs/></w:rPr>');
         x += `<w:tc><w:tcPr>${tcPr}</w:tcPr>${inner}</w:tc>`;
-      });
+      }
       x += '</w:tr>';
     });
     return x + '</w:tbl>';
@@ -1450,8 +1456,8 @@ namespace App {
         const tcPr = kid(tc, 'tcPr');
         const span = +(at(kid(tcPr, 'gridSpan'), 'val') || 1);
         const vm = kid(tcPr, 'vMerge');
-        if (vm && at(vm, 'val') !== 'restart') {
-          if (vOrigin[col]) vOrigin[col].rowSpan = (vOrigin[col].rowSpan || 1) + 1;
+        if (vm && at(vm, 'val') !== 'restart' && vOrigin[col]) { // covered by the merged cell above
+          vOrigin[col].rowSpan = (vOrigin[col].rowSpan || 1) + 1;
           col += span;
           continue;
         }
@@ -1467,7 +1473,15 @@ namespace App {
         col += span;
       }
       first = false;
-      if (row.children.length) tbody.appendChild(row);
+      tbody.appendChild(row); // a row holding only continuations of merged cells is dropped by tidy() below
+    }
+    App.tables.tidy(table);
+    // column widths go into a <colgroup> when the grid matches the cells (see tables.ts): the first row's cells
+    // can't hold them when some of them are merged
+    const G = App.tables.grid(table);
+    if (grid.length && grid.every((w) => w > 0) && G.cols === grid.length) {
+      App.tables.setCols(table, grid);
+      G.pos.forEach((_, td) => { td.style.removeProperty('width'); if (!td.getAttribute('style')) td.removeAttribute('style'); });
     }
     return table;
   }

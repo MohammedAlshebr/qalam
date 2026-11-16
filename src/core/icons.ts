@@ -100,6 +100,8 @@ namespace App {
     colLeft: '<rect x="9.5" y="3" width="8" height="14" rx="1"/><path d="M13.5 3v14M9.5 10h8"/><path class="a" d="M2.5 10h5M5 7.5v5"/>',
     colRight: '<rect x="2.5" y="3" width="8" height="14" rx="1"/><path d="M6.5 3v14M2.5 10h8"/><path class="a" d="M12.5 10h5M15 7.5v5"/>',
     delTable: '<rect x="2.5" y="3.5" width="15" height="13" rx="1"/><path opacity=".45" d="M2.5 8h15M2.5 12.5h15M7.5 3.5v13M12.5 3.5v13"/><path class="rd" stroke-width="2" d="M7 7l6 6M13 7l-6 6"/>',
+    mergeCells: '<rect x="2.5" y="4.5" width="15" height="11" rx="1"/><path class="a" d="M5 10h4M7.5 8l1.5 2-1.5 2M15 10h-4M12.5 8L11 10l1.5 2"/>',
+    splitCells: '<rect x="2.5" y="4.5" width="15" height="11" rx="1"/><path d="M10 4.5v11"/><path class="a" d="M8 10H4.5M6 8l-1.5 2L6 12M12 10h3.5M14 8l1.5 2-1.5 2"/>',
     borderAll: '<rect x="3" y="3" width="14" height="14"/><path d="M3 10h14M10 3v14"/>',
     borderNone: '<g opacity=".6" stroke-dasharray="1.5 1.8"><rect x="3" y="3" width="14" height="14"/><path d="M3 10h14M10 3v14"/></g>',
     headerRow: '<rect x="2.5" y="3.5" width="15" height="13" rx="1"/><rect class="af" x="3" y="4" width="14" height="4"/><path d="M2.5 8h15M2.5 12.5h15M7.5 8v8.5M12.5 8v8.5"/>',

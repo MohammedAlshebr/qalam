@@ -185,6 +185,22 @@ namespace App {
     });
   }
 
+  /* ---------------- Split cells ---------------- */
+  function splitCells() {
+    const s = App.tables.selection();
+    if (!s) return;
+    // a merged cell splits back into the columns and rows it covers by default, other cells into two columns
+    const p = s.cells.length === 1 ? s.g.pos.get(s.cells[0]) : null;
+    const merged = p && (p.cs > 1 || p.rs > 1);
+    const cols = UI().num(merged ? p.cs : 2, { min: 1, max: 40, step: 1 });
+    const rows = UI().num(merged ? p.rs : 1, { min: 1, max: 200, step: 1 });
+    UI().dialog({
+      title: t('cmd.splitCells'), width: 320,
+      body: el('div', { class: 'form' }, UI().field(t('table.cols'), cols), UI().field(t('table.rows'), rows)),
+      buttons: [{ label: t('dlg.ok'), primary: true, action: () => { setTimeout(() => App.tables.split(+cols.value, +rows.value), 0); } }, { label: t('dlg.cancel'), cancel: true }],
+    });
+  }
+
   /* ---------------- Hyperlink ---------------- */
   function linkDialog() {
     const r = Sel.range();
@@ -505,7 +521,7 @@ namespace App {
   App.on('pref:theme', applyTheme);
   App.on('pref:look', () => { applyTheme(); App.layout.drawRuler(); });
 
-  export const dialogs = { find: findDialog, insertTable, link: linkDialog, pageSetup, paragraph: paragraphDialog, font: fontDialog, wordCount, symbol: symbolDialog, date: dateDialog, about, shortcuts };
+  export const dialogs = { find: findDialog, insertTable, splitCells, link: linkDialog, pageSetup, paragraph: paragraphDialog, font: fontDialog, wordCount, symbol: symbolDialog, date: dateDialog, about, shortcuts };
 
   App.commands.registerAll({
     find: { label: 'cmd.find', tip: 'tip.find', icon: 'find', shortcut: 'Mod+F', run: () => findDialog('find') },

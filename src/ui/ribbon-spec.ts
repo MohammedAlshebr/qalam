@@ -224,6 +224,7 @@ namespace App {
         { cmd: 'tableDelete', size: 'big', menu: () => [it('delRow'), it('delCol'), it('delTable')] },
         { cmd: 'rowAbove', size: 'big' }, { type: 'col', items: [{ cmd: 'rowBelow', label: true }, { cmd: 'colLeft', label: true }, { cmd: 'colRight', label: true }] },
       ] },
+      { id: 'merge', label: 'grp.merge', items: [{ cmd: 'mergeCells', size: 'big' }, { cmd: 'splitCells', size: 'big' }] },
       { id: 'tableStyle', label: 'grp.tableStyle', items: [
         { cmd: 'headerRow', size: 'big' },
         { cmd: 'tableBorders', size: 'big', menu: () => [{ label: t('tb.all'), icon: 'borderAll', action: () => App.commands.exec('tableBorders', true) }, { label: t('tb.none'), icon: 'borderNone', action: () => App.commands.exec('tableBorders', false) }] },

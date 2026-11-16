@@ -101,6 +101,25 @@ namespace App {
         dst.appendChild(cs);
         continue;
       }
+      if (tag === 'COLGROUP') { // column widths (Qalam keeps a table's set widths in a <colgroup>, see tables.ts)
+        if (dst.nodeName !== 'TABLE') continue;
+        const cg = document.createElement('colgroup');
+        Array.from(n.children).forEach((c: Element) => {
+          if (c.tagName.toUpperCase() !== 'COL') return;
+          const col = document.createElement('col');
+          const span = parseInt(c.getAttribute('span'), 10);
+          if (span > 1) col.setAttribute('span', String(Math.min(span, 1000)));
+          const tmp = document.createElement('span');
+          tmp.style.cssText = c.getAttribute('style') || '';
+          let w = tmp.style.width || (c.getAttribute('width') || '').trim();
+          if (/^\d+(\.\d+)?$/.test(w)) w += 'px';
+          if (/^\d+(\.\d+)?(px|pt|%|in|cm|mm)$/.test(w)) col.style.width = w;
+          cg.appendChild(col);
+        });
+        if (cg.children.length) dst.appendChild(cg);
+        continue;
+      }
+      if (tag === 'COL') continue; // outside a <colgroup> (the HTML parser always adds one)
       if (tag === 'SPAN' && (cls.includes('fld-page') || cls.includes('fld-pages'))) {
         const f = document.createElement('span');
         f.className = cls.includes('fld-page') ? 'fld-page' : 'fld-pages';
@@ -185,6 +204,7 @@ namespace App {
     frag.querySelectorAll('p,h1,h2,h3,h4,h5,h6,li,td,th').forEach((b) => {
       if (!b.firstChild) b.appendChild(document.createElement('br'));
     });
+    frag.querySelectorAll('table').forEach((t) => App.tables.tidy(t)); // rows holding only cells merged down from above
     frag.querySelectorAll('tr').forEach((tr) => { if (!tr.children.length) tr.remove(); });
     frag.querySelectorAll('table').forEach((t) => {
       if (!t.querySelector('td,th')) t.remove();
