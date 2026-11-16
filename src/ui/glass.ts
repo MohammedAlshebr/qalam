@@ -76,6 +76,8 @@ namespace App {
     add(rectOf('status', document.getElementById('statusbar'), { v: 'b', hz: 'w' }));
     const nav = document.getElementById('navpane');
     if (nav && !nav.hidden) add(rectOf('nav', nav, { v: 'f', hz: startSide() }));
+    const ai = document.getElementById('aipane');
+    if (ai && !ai.hidden) add(rectOf('ai', ai, { v: 'f', hz: endSide() }));
     return out;
   }
 
@@ -127,7 +129,7 @@ namespace App {
   const navPill = (animate: boolean) => glide('nav', document.querySelector('#navpane .np-list'), '.np-item.on', 'y', animate);
 
   /* ---------------- light that follows the pointer across the glass ---------------- */
-  const LIT = '.rgroup, #statusbar, .qat.in-tabbar, #navpane, .bs-nav';
+  const LIT = '.rgroup, #statusbar, .qat.in-tabbar, #navpane, #aipane, .bs-nav';
   let litEl: HTMLElement | null = null, litQueued = false, lx = 0, ly = 0;
   document.addEventListener('pointermove', (e) => {
     if (!isGlass()) return;
@@ -204,13 +206,14 @@ namespace App {
     const moved = () => nativeGlass.schedule(true);
     const resized = () => nativeGlass.schedule(false);
     const ro = new ResizeObserver(resized);
-    ['tabbar', 'ribbon', 'statusbar', 'navpane', 'main', 'backstage'].forEach((id) => { const e = document.getElementById(id); if (e) ro.observe(e); });
+    ['tabbar', 'ribbon', 'statusbar', 'navpane', 'aipane', 'main', 'backstage'].forEach((id) => { const e = document.getElementById(id); if (e) ro.observe(e); });
     const mo = new MutationObserver(moved);
     const watch = (id: string, o: MutationObserverInit) => { const e = document.getElementById(id); if (e) mo.observe(e, o); };
     watch('tabbar', { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'hidden'] });
     watch('ribbon', { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
     watch('backstage', { childList: true, attributes: true, attributeFilter: ['hidden'] });
     watch('navpane', { attributes: true, attributeFilter: ['hidden'] });
+    watch('aipane', { attributes: true, attributeFilter: ['hidden'] });
     mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
     window.addEventListener('resize', resized);
     document.getElementById('ribbon').addEventListener('scroll', resized, true);   // a ribbon panel scrolled sideways

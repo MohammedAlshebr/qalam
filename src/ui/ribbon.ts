@@ -39,6 +39,8 @@ namespace App {
         ribbon.appendChild(panel);
       });
       tabbar.appendChild(el('div', { class: 'tab-spacer' }));
+      // Claude, the assistant (ui/assistant.ts): at hand from every tab, like Copilot at the top of Word
+      tabbar.appendChild(App.assistant.tabButton());
       // the Mac app has no title bar of its own: its command search sits at the end of the tab row (shown in the Liquid Glass look)
       if (App.native.available && search) tabbar.appendChild(search);
       const col = el('button', { class: 'tab-collapse', html: App.icon('chevUp'), onmousedown: prevent, onclick: () => this.toggleCollapse() });

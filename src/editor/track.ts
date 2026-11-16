@@ -20,8 +20,15 @@ namespace App {
   let bars = null, authorStyle = null;
 
   /* ---------------- the current user ---------------- */
+  let actingAs = ''; // set by App.user.as() while someone else's changes are made
   export const user = {
-    name() { return String(App.prefs.get('author', '') || App.native.userName || t('user.default')).trim() || t('user.default'); },
+    name() { return actingAs || String(App.prefs.get('author', '') || App.native.userName || t('user.default')).trim() || t('user.default'); },
+    /** Make the changes in fn as another author: with Track Changes on, the assistant's edits are marked as Claude's. */
+    as<R>(name: string, fn: () => R): R {
+      const was = actingAs;
+      actingAs = name;
+      try { return fn(); } finally { actingAs = was; }
+    },
     initials(name?) {
       if (name == null) {
         const v = String(App.prefs.get('initials', '') || '').trim();

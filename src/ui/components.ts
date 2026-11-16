@@ -414,6 +414,8 @@ namespace App {
         UI.menu(items, { x, y });
         return;
       }
+      // the Claude assistant: what it can do with the selected text, or "Ask Claude"
+      items.push(App.assistant.contextItem(), { type: 'sep' });
       // review: the tracked change / comment under the mouse
       const chg = target && target.closest && root.contains(target) ? target.closest('ins, del, [data-tc]') : null;
       if (chg && root.contains(chg)) {

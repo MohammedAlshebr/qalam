@@ -32,11 +32,12 @@
 «التحكم الذكي في التطبيقات» (Smart App Control) يُمنع تشغيله تماماً. ولا يختفي التحذير عند الآخرين إلا بشهادة من جهة موثوقة، وبعد أن تكتسب سمعة لدى Microsoft.
 
 ### في المتصفح
-حوّل كود TypeScript أولاً بالأمر `tsc` (أو `tsc --watch` ليُعاد التحويل عند كل حفظ)، ثم افتح الملف `app/index.html` في Safari أو Chrome. أو شغّل خادماً محلياً:
+ثبّت مرة واحدة حزمة Anthropic التي يستخدمها مساعد Claude ‏(`npm install`)، ثم حوّل كود TypeScript بالأمر `tsc` (أو `tsc --watch` ليُعاد التحويل عند كل حفظ)، ثم افتح الملف `app/index.html` في Safari أو Chrome. أو شغّل خادماً محلياً:
 ```bash
 python3 -m http.server 8765 --directory app
 ```
 ثم افتح `http://localhost:8765`.
+يحتاج مساعد Claude أيضاً إلى الملف `app/vendor/anthropic-sdk.js`، ويبنيه `./build-web.sh` (شغّله مرة واحدة).
 
 ### النشر على الإنترنت
 ابنِ نسخة الويب للنشر (مثل Cloudflare Pages):
@@ -46,7 +47,7 @@ python3 -m http.server 8765 --directory app
 ينتج `dist/web/`: نسخة من `app/` بكود JavaScript مضغوط (minified: بلا تعليقات ولا مسافات، وبأسماء قصيرة) وبلا ملفات `.map` التي تحمل كود TypeScript الأصلي كاملاً. وكل ملف يحمّله `index.html` يأخذ عنواناً فيه بصمة محتواه (`?v=…`)، فيرى الزوار النسخة الجديدة عند أول تحديث للصفحة بعد النشر، مع أن المتصفح يحتفظ بالملفات 4 ساعات.
 في Cloudflare Pages: أمر البناء `bash build-web.sh` ومجلد الناتج `dist/web`، ويُنشر الموقع من جديد مع كل رفع (push) إلى `main`.
 يستخدمه `./build-mac.sh` و`./build-windows.sh` أيضاً، فتطبيقا الماك وويندوز يحملان الكود المضغوط. ولتتبّع الأخطاء ابنِ نسخة مقروءة: `QALAM_MINIFY=0 ./build-mac.sh` (ولا تنشرها).
-الضغط يصعّب قراءة الكود ولا يخفيه: لا تضع كلمات مرور أو مفاتيح API في كود الموقع.
+الضغط يصعّب قراءة الكود ولا يخفيه: لا تضع كلمات مرور أو مفاتيح API في كود الموقع (مساعد Claude يستخدم مفتاح كل مستخدم الذي يُدخله بنفسه ويُحفظ على جهازه).
 
 ### تثبيت الموقع كتطبيق (Edge وChrome)
 يمكن تثبيت نسخة الويب كتطبيق: من «ملف ← تثبيت قلم» أو من زر التثبيت في شريط العنوان. بعدها يظهر قلم في «فتح باستخدام» لملفات Word ‏(‎.docx‎) في ويندوز والماك، فيفتح الملف عند النقر عليه مرتين (اختر «استخدام هذا التطبيق دائمًا» ليصبح الافتراضي، ويبقى LibreOffice أو Word خيارًا ثانيًا في «فتح باستخدام»)، والحفظ يكتب في الملف نفسه. يعتمد ذلك على `app/manifest.webmanifest` و`app/sw.js` (يُبقي آخر نسخة تعمل دون إنترنت).
@@ -65,6 +66,7 @@ python3 -m http.server 8765 --directory app
 | **الصور** | تبويب «تنسيق الصورة» مثل Word: تصحيحات (السطوع والتباين)، اللون (التشبع وإعادة التلوين: تدرّج رمادي، بني داكن، باهت، أبيض وأسود)، الشفافية، تغيير الصورة، إعادة تعيين الصورة · أنماط الصور (12 نمطاً: إطارات، ظلال، زوايا مستديرة، بيضاوي، انعكاس، حواف ناعمة) وحد الصورة وتأثيراتها · اقتصاص بسحب المقابض السوداء · **التفاف النص** كما في Word: على السطر مع النص، مربع، ضيق، خلال، أعلى وأسفل، خلف النص، أمام النص — من زر «خيارات التخطيط» بجانب الصورة أو من الشريط أو القائمة المختصرة أو قائمة «تنسيق» في شريط قوائم الماك؛ يلتف النص على الجانب الأعرض وتتحرك الصورة مع فقرتها · الموضع (على السطر أو 9 مواضع في الصفحة) · إحضار للأمام/إرسال للخلف، محاذاة، تدوير وقلب، الارتفاع والعرض مع الحفاظ على النسبة · نص بديل · كل ذلك يُحفظ في ملفات Word ويُقرأ منها |
 | **الأشكال** | إدراج ← الأشكال: أكثر من 140 شكلاً بتصنيفات Word (خطوط وموصلات وأسهم، مستطيلات، أشكال أساسية، أسهم كتلية، أشكال المعادلات، مخطط انسيابي، نجوم وشعارات، وسائل شرح) ومربع نص · ارسم بالسحب (مع Shift لشكل متناسق) أو بنقرة واحدة · تحريك وتغيير الحجم وتدوير ومقابض صفراء لتعديل الشكل · كتابة نص داخل أي شكل · تبويب «تنسيق الشكل»: أنماط سريعة، تعبئة، مخطط، وزن، خطوط متقطعة، أسهم، ظل، محاذاة النص · التفاف النص بخياراته السبعة كما في الصور · إحضار للأمام/إرسال للخلف، محاذاة، قلب وتدوير، الارتفاع والعرض · يُحفظ في ملفات Word ويُقرأ منها |
 | **المراجعة** | تعقب التغييرات (⇧⌘E): الإضافات تظهر بخط تحتها والمحذوفات يتوسطها خط، بلون لكل مؤلف مع اسمه وتاريخ التغيير، وأشرطة تغيير في الهامش · قبول/رفض (هذا التغيير، أو الكل، أو الانتقال إلى التالي) · التغيير السابق/التالي · طرق العرض: علامات بسيطة، كافة العلامات، بلا علامات، الأصلي · تعليقات (⌥⌘A) في عمود بجانب الصفحة مع الردود وحل سلسلة المحادثة وإعادة فتحها وحذفها · كل ذلك يُحفظ في ملفات Word ويُقرأ منها |
+| **Claude** | مساعد ذكي مثل Copilot في Word: زر «✦ Claude» في آخر صف التبويبات يفتح جزءاً بجانب الصفحة تسأل فيه Claude (من Anthropic) عن مستندك وتطلب منه الكتابة · إجراءات سريعة على النص المحدد (من سهم الزر، أو القائمة المختصرة، أو اقتراحات الجزء): تحسين الكتابة، اختصار، توسيع، تصحيح الإملاء والقواعد، تغيير الأسلوب، ترجمة، شرح، تلخيص · وللمستند كله: تلخيص، اقتراح عنوان، مراجعة الكتابة، متابعة الكتابة · الإجابة تستبدل النص المحدد أو تُدرج عند المؤشر بتنسيقها (عناوين وقوائم وجداول)، ومع تعقب التغييرات تظهر تعديلاته باسم «Claude» · يحتاج مفتاح Anthropic API خاصاً بك، يُحفظ على جهازك فقط (ملف ← خيارات ← Claude، ومنها اختيار النموذج؛ الافتراضي Claude Opus 5.5) |
 | **الملفات** | حفظ/فتح ‎.docx · ‏‎.html · ‏‎.txt / ‎.md · تصدير PDF · طباعة مطابقة للشاشة · قوالب (رسالة رسمية، تقرير، سيرة ذاتية) · المستندات الأخيرة · حفظ تلقائي واسترداد |
 | **أخرى** | تراجع/إعادة · بحث واستبدال · جزء التنقل (العناوين) · عدد الكلمات · قراءة بصوت عالٍ · بحث عن الأوامر (⌥Q) · الوضع الداكن · مظهر «الزجاج السائل» الاختياري في تطبيق الماك (عرض ← الزجاج السائل) بطبقات زجاجية شفافة مثل أحدث macOS، والمظهر الأصلي يبقى الافتراضي · واجهة إنجليزية |
 
@@ -80,7 +82,9 @@ python3 -m http.server 8765 --directory app
 
 **Run:** double-click `Qalam.app` (macOS). Rebuild after changes with `./build-mac.sh` (it compiles the TypeScript too);
 `./build-mac.sh --install` also installs it in /Applications.
-In a browser: run `tsc` (or `tsc --watch`), then open `app/index.html` (or serve it: `python3 -m http.server 8765 --directory app`).
+In a browser: run `npm install` once (Anthropic's SDK, for the Claude assistant), then `tsc` (or `tsc --watch`), then open
+`app/index.html` (or serve it: `python3 -m http.server 8765 --directory app`). The assistant also needs
+`app/vendor/anthropic-sdk.js`, which `./build-web.sh` makes (run it once).
 
 **Publish (web):** `./build-web.sh` compiles the TypeScript and copies `app/` to `dist/web/` with the JavaScript minified
 by esbuild (no comments or spaces, short local names) and without source maps, which would carry the full TypeScript
@@ -88,7 +92,8 @@ source. Every file `index.html` loads gets a versioned address (`?v=` + the star
 those files for 4 hours, but `index.html` is checked on every visit, so a new version shows at the next reload. On Cloudflare Pages: build command `bash build-web.sh`, build output directory `dist/web`; every push to `main`
 deploys. `./build-mac.sh` and `./build-windows.sh` package `dist/web/` too, so the apps ship minified code. Put
 `QALAM_MINIFY=0` before any of the three for a readable build with source maps (for debugging; don't publish it).
-Minified code is hard to read, not secret: never put passwords or API keys in the web app.
+Minified code is hard to read, not secret: never put passwords or API keys in the web app. (The Claude assistant uses
+each person's own API key, which they type in and which stays on their device.)
 
 **Install the website as an app (Edge, Chrome):** File › Install Qalam (shown when the browser offers it) or the install
 button in the address bar. The installed app is listed under *Open with* for Word files (`.docx`) on Windows and macOS,
@@ -165,13 +170,35 @@ their window, and imitating the glass with CSS blur looks different and moves le
 Comments (⌥⌘A) appear in a column beside the page, with replies, resolve/reopen and delete. Both are saved to and read from
 Word files. Your name comes from **Review › Change User Name** (on the Mac it defaults to your account name).
 
+**Claude** (the AI assistant, like Copilot in Word): the **✦ Claude** button at the end of the tab row opens a pane beside
+the page where you ask Claude, Anthropic's AI model, about your document or have it write. Quick actions for selected text
+(the button's arrow, the right-click menu, or the pane's suggestions): Improve Writing, Make Shorter, Make Longer, Fix
+Spelling and Grammar, Change Tone, Translate, Explain, Summarize; for the whole document: Summarize, Suggest a Title, Review
+My Writing, Continue Writing. An answer can replace the selected text or go in at the cursor, with its formatting
+(headings, lists, tables, bold); with Track Changes on, Claude's edits are tracked under the name "Claude", and Undo takes
+them back. It needs your own Anthropic API key (console.anthropic.com), asked for the first time you open the pane and kept
+in that browser's local storage on your device; change it, or the model, in **File › Options › Claude** (Claude Opus 5.5 by
+default; Sonnet 5.5 and Haiku 5.5 are faster and cost less). What you ask goes from the app straight to Anthropic's API,
+with the selected text and the document as Markdown; the document is sent again only when it has changed. How it works:
+- `src/io/claude.ts` talks to the API through Anthropic's official TypeScript SDK (`package.json`), which `build-web.sh`
+  installs (`npm ci`) and bundles for the browser into `app/vendor/anthropic-sdk.js` (its licences in
+  `anthropic-sdk.LICENSE.txt` beside it); the app loads it the first time the assistant is used. Replies stream in; a
+  request a model declines for safety reasons is answered by another model where the API offers one (server-side
+  fallbacks); quick edits use low effort, questions medium.
+- `src/ui/assistant.ts` is the pane, the quick actions and putting answers into the document. The conversation only ever
+  grows (earlier turns, and the fixed system prompt, are never edited), so Claude's earlier reasoning stays valid and the
+  prompt cache keeps working; a request that fails or is stopped is taken back out whole.
+- `src/editor/markdown.ts` turns Claude's Markdown into safe HTML (escaped text, a fixed set of tags; the document gets it
+  through `App.sanitize`) and the document into Markdown.
+
 ---
 
 ## Making it better (how the code is organised)
 
 The app is written in TypeScript (in `src/`) and compiled by `tsc` to plain JavaScript in `app/js/`, the files
-`index.html` loads. For publishing and for the apps, `./build-web.sh` also minifies it with esbuild (fetched by `npx`);
-there are no other build tools or dependencies. The macOS app is a small Swift program that shows the
+`index.html` loads. For publishing and for the apps, `./build-web.sh` also minifies it with esbuild (fetched by `npx`).
+The one package is Anthropic's SDK for the Claude assistant (`package.json`, installed into `node_modules/`, which `tsc`
+reads its types from); there are no other build tools or dependencies. The macOS app is a small Swift program that shows the
 same web app in a native window.
 
 ```
@@ -185,18 +212,22 @@ src/                      TypeScript sources (compiled to app/js/ — that folde
                           wrapping, stacking order) · pictures.ts (Picture Format: crop, corrections, styles, position)
                           ink.ts (the Draw tab: pens, eraser, lasso, Ink to Shape, Ink Replay)
                           selection.ts · sanitize.ts (paste cleanup) · doc-styles.ts (document CSS)
+                          markdown.ts (Markdown ↔ document, for the Claude assistant)
   io/                     zip.ts · docx.ts (Word import/export) · files.ts (formats registry, open/save, autosave)
+                          claude.ts (Claude: the API key, the model, streaming requests through Anthropic's SDK)
   ui/                     ribbon-spec.ts (★ the ribbon definition) · ribbon.ts · components.ts (menus, dialogs…)
                           dialogs.ts · panes.ts (status bar, navigation pane) · backstage.ts (File tab, templates)
-                          glass.ts (tells the Mac app where to draw real Liquid Glass)
+                          assistant.ts (the Claude pane and quick actions) · glass.ts (where the Mac app draws real Liquid Glass)
   main.ts · globals.d.ts  start-up · declarations for browser APIs and the Mac bridge
 app/
   index.html              page skeleton + script load order
   css/ui.css              interface styles (logical properties → mirrors for RTL automatically)
   css/glass.css           the Mac app's optional Liquid Glass look (everything under :root[data-look="glass"])
+  vendor/                 Anthropic's SDK bundled for the browser, and its licences (made by build-web.sh, not in git)
 mac/                      main.swift (native shell) · Info.plist · make_icon.swift
 windows/                  main.js (Electron shell) · preload.js · package.json (installer settings)
 tsconfig.json             TypeScript settings
+package.json              the one package: Anthropic's SDK (exact version; package-lock.json pins it)
 build-web.sh              compiles the TypeScript and builds the minified web app in dist/web/ (what gets published)
 build-mac.sh              builds Qalam.app around dist/web/
 build-windows.sh          builds the signed Windows installers around dist/web/

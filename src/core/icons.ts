@@ -141,6 +141,7 @@ namespace App {
     changeNext: page + '<path class="a" stroke-width="1.8" d="M9 8.7l2.5 2.5L9 13.7"/>',
     user: '<circle cx="10" cy="7" r="3.2"/><path d="M4 17c.6-3.4 3-5.2 6-5.2s5.4 1.8 6 5.2"/>',
     more: '<circle class="f" cx="4.5" cy="10" r="1.4"/><circle class="f" cx="10" cy="10" r="1.4"/><circle class="f" cx="15.5" cy="10" r="1.4"/>',
+    sparkle: '<path class="af" d="M9 2.5c.6 3.9 2 5.4 5.9 6-3.9.6-5.3 2-5.9 5.9-.6-3.9-2-5.3-5.9-5.9 3.9-.6 5.3-2.1 5.9-6z"/><path class="af" d="M15 12.4c.3 1.9 1 2.6 2.9 2.9-1.9.3-2.6 1-2.9 2.9-.3-1.9-1-2.6-2.9-2.9 1.9-.3 2.6-1 2.9-2.9z"/>',
     send: '<path d="M3 9.6L17 3.5l-4.2 13.2-3.1-5.4z"/><path d="M9.7 11.3L17 3.5"/>',
     reopen: '<path d="M4 10a6 6 0 1 0 2-4.5"/><path d="M4 3.5V6h2.5"/>',
     // shapes
