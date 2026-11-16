@@ -35,8 +35,20 @@ function filesFromArgv(argv) {
     .map((a) => path.resolve(a));
 }
 function noteRecent(p) { try { app.addRecentDocument(p); } catch (e) { /* ignore */ } }
+// The few words the Windows app shows itself, in the page's interface language (the page says which: 'ready', 'lang').
+const STRINGS = {
+  ar: { documents: 'المستندات', allFiles: 'كل الملفات' },
+  en: { documents: 'Documents', allFiles: 'All Files' },
+  de: { documents: 'Dokumente', allFiles: 'Alle Dateien' },
+};
+let uiLang = 'en';
+const T = (key) => (STRINGS[uiLang] || STRINGS.en)[key];
 function extFilters(exts) {
-  return exts && exts.length ? [{ name: 'Documents', extensions: exts }, { name: 'All Files', extensions: ['*'] }] : [];
+  return exts && exts.length ? [{ name: T('documents'), extensions: exts }, { name: T('allFiles'), extensions: ['*'] }] : [];
+}
+/** The system's preferred languages, most preferred first (e.g. ['de-DE', 'en-US']), for the page's automatic language. */
+function systemLanguages() {
+  try { return app.getPreferredSystemLanguages(); } catch (e) { return [app.getLocale()]; }
 }
 
 class Doc {
@@ -56,6 +68,7 @@ class Doc {
       webPreferences: {
         preload: path.join(__dirname, 'preload.js'),
         contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: true,
+        additionalArguments: ['--qalam-languages=' + systemLanguages().join(',')],
       },
     };
     if (key) { const [x, y] = key.getPosition(); opts.x = x + 28; opts.y = y + 28; opts.width = key.getSize()[0]; opts.height = key.getSize()[1]; }
@@ -94,6 +107,7 @@ class Doc {
     const id = m.id;
     switch (m.cmd) {
       case 'ready': {
+        if (STRINGS[m.lang]) uiLang = m.lang;
         const init = { type: 'init', windowIndex: this.index, userName: os.userInfo().username };
         if (this.file) init.file = this.file;
         if (this.template) init.template = this.template;
@@ -154,7 +168,8 @@ class Doc {
       case 'close': this.win.close(); break;
       case 'closeNow': this.allowClose = true; this.win.close(); break;
       case 'closeCancelled': quitting = false; break;
-      default: break;   // 'glass', 'look', 'lang': Mac-only window effects
+      case 'lang': if (STRINGS[m.lang]) uiLang = m.lang; break;
+      default: break;   // 'glass', 'look': Mac-only window effects
     }
   }
 

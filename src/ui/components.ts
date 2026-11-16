@@ -73,11 +73,15 @@ namespace App {
     const x = lum(a), y = lum(b);
     return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
   }
-  /* Office's colour names. 'dark red' is "Dark Red" (أحمر داكن): a name from color.n.* with color.dark / color.light. */
+  /* Office's colour names. 'dark red' is "Dark Red" (أحمر داكن): a name from color.n.* with color.dark / color.light,
+   * which get it as {c}, and lower-case as {cl} for languages that join the words ("Dunkelrot"). */
   const ROLES = ['bg 1', 'tx 1', 'bg 2', 'tx 2', 'accent 1', 'accent 2', 'accent 3', 'accent 4', 'accent 5', 'accent 6'];
   const STANDARD_NAMES = ['dark red', 'red', 'orange', 'yellow', 'light green', 'green', 'light blue', 'blue', 'dark blue', 'purple'];
   const HIGHLIGHT_NAMES = ['yellow', 'brightGreen', 'turquoise', 'pink', 'blue', 'red', 'dark blue', 'teal', 'green', 'violet', 'dark red', 'dark yellow', 'gray50', 'gray25', 'black'];
-  const colorLabel = (name: string) => { const w = name.split(' '); return w[1] ? t('color.' + w[0], { c: t('color.n.' + w[1]) }) : t('color.n.' + w[0]); };
+  const colorLabel = (name: string) => {
+    const w = name.split(' '), c = t('color.n.' + w[w.length - 1]);
+    return w[1] ? t('color.' + w[0], { c, cl: c.toLocaleLowerCase() }) : c;
+  };
   /** A plain name for any colour ('blue', 'light gray', 'blueGray' …), for the names of theme colours. */
   function nameOf(hex: string) {
     if (hex.toUpperCase() === '#E7E6E6') return 'gray25';

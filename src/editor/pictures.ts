@@ -22,18 +22,18 @@ namespace App {
     cropping: null,
 
     STYLES: [
-      { id: 'simpleWhite', ar: 'إطار بسيط، أبيض', en: 'Simple Frame, White', line: '#FFFFFF', lw: 8, shadow: '1' },
-      { id: 'beveledMatte', ar: 'إطار مطفأ، أبيض', en: 'Beveled Matte, White', line: '#FFFFFF', lw: 13, shadow: 'c' },
-      { id: 'metalFrame', ar: 'إطار معدني', en: 'Metal Frame', line: '#A6A6A6', lw: 7 },
-      { id: 'dropShadow', ar: 'مستطيل مع ظل', en: 'Drop Shadow Rectangle', shadow: '1' },
-      { id: 'roundedDiagonal', ar: 'زوايا قطرية مستديرة، أبيض', en: 'Rounded Diagonal Corner, White', pgeo: 'diag', line: '#FFFFFF', lw: 7, shadow: '1' },
-      { id: 'simpleBlack', ar: 'إطار بسيط، أسود', en: 'Simple Frame, Black', line: '#000000', lw: 6 },
-      { id: 'thickBlack', ar: 'إطار سميك مطفأ، أسود', en: 'Thick Matte, Black', line: '#262626', lw: 14, shadow: 'c' },
-      { id: 'roundedRect', ar: 'مستطيل مستدير', en: 'Rounded Rectangle', pgeo: 'round' },
-      { id: 'softEdge', ar: 'مستطيل بحواف ناعمة', en: 'Soft Edge Rectangle', soft: 14 },
-      { id: 'reflected', ar: 'مستطيل مستدير منعكس', en: 'Reflected Rounded Rectangle', pgeo: 'round', reflect: '1' },
-      { id: 'centerShadow', ar: 'مستطيل مع ظل مركزي', en: 'Center Shadow Rectangle', shadow: 'c' },
-      { id: 'ovalBlack', ar: 'شكل بيضاوي، أسود', en: 'Oval, Black', pgeo: 'oval', line: '#262626', lw: 6, shadow: '1' },
+      { id: 'simpleWhite', ar: 'إطار بسيط، أبيض', en: 'Simple Frame, White', de: 'Einfacher Rahmen, weiß', line: '#FFFFFF', lw: 8, shadow: '1' },
+      { id: 'beveledMatte', ar: 'إطار مطفأ، أبيض', en: 'Beveled Matte, White', de: 'Abgeschrägter matter Rahmen, weiß', line: '#FFFFFF', lw: 13, shadow: 'c' },
+      { id: 'metalFrame', ar: 'إطار معدني', en: 'Metal Frame', de: 'Metallrahmen', line: '#A6A6A6', lw: 7 },
+      { id: 'dropShadow', ar: 'مستطيل مع ظل', en: 'Drop Shadow Rectangle', de: 'Rechteck mit Schlagschatten', shadow: '1' },
+      { id: 'roundedDiagonal', ar: 'زوايا قطرية مستديرة، أبيض', en: 'Rounded Diagonal Corner, White', de: 'Diagonal abgerundete Ecken, weiß', pgeo: 'diag', line: '#FFFFFF', lw: 7, shadow: '1' },
+      { id: 'simpleBlack', ar: 'إطار بسيط، أسود', en: 'Simple Frame, Black', de: 'Einfacher Rahmen, schwarz', line: '#000000', lw: 6 },
+      { id: 'thickBlack', ar: 'إطار سميك مطفأ، أسود', en: 'Thick Matte, Black', de: 'Breiter matter Rahmen, schwarz', line: '#262626', lw: 14, shadow: 'c' },
+      { id: 'roundedRect', ar: 'مستطيل مستدير', en: 'Rounded Rectangle', de: 'Abgerundetes Rechteck', pgeo: 'round' },
+      { id: 'softEdge', ar: 'مستطيل بحواف ناعمة', en: 'Soft Edge Rectangle', de: 'Rechteck mit weichen Kanten', soft: 14 },
+      { id: 'reflected', ar: 'مستطيل مستدير منعكس', en: 'Reflected Rounded Rectangle', de: 'Abgerundetes Rechteck mit Spiegelung', pgeo: 'round', reflect: '1' },
+      { id: 'centerShadow', ar: 'مستطيل مع ظل مركزي', en: 'Center Shadow Rectangle', de: 'Rechteck mit zentriertem Schatten', shadow: 'c' },
+      { id: 'ovalBlack', ar: 'شكل بيضاوي، أسود', en: 'Oval, Black', de: 'Oval, schwarz', pgeo: 'oval', line: '#262626', lw: 6, shadow: '1' },
     ],
 
     target() { const s = S().current(); return s && S().isPicture(s) ? s : null; },
@@ -318,7 +318,7 @@ namespace App {
       box.appendChild(P.grid(P.STYLES.map((st) => {
         const frame: Record<string, string> = { borderRadius: st.pgeo === 'oval' ? '50%' : st.pgeo === 'round' ? '6px' : st.pgeo === 'diag' ? '6px 0' : '', outline: st.line ? `${Math.max(1.5, st.lw / 3)}px solid ${st.line}` : '', outlineOffset: st.line ? `-${Math.max(1, st.lw / 6)}px` : '', boxShadow: st.shadow === '1' ? '2px 2px 4px rgba(0,0,0,.45)' : st.shadow === 'c' ? '0 0 6px rgba(0,0,0,.55)' : '' };
         if (st.soft) frame.webkitMaskImage = 'radial-gradient(closest-side, #000 60%, transparent)';
-        return P.cell(P.thumb(sh, {}, frame), App.i18n.lang === 'ar' ? st.ar : st.en, false, () => P.preset(st));
+        return P.cell(P.thumb(sh, {}, frame), st[App.i18n.lang] || st.en, false, () => P.preset(st));
       }), 4, 'styles'));
       return box;
     },

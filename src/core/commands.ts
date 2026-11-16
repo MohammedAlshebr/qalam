@@ -75,8 +75,9 @@ namespace App {
       const sym = { ctrl: '⌃', alt: '⌥', shift: '⇧', mod: '⌘' };
       return ['ctrl', 'alt', 'shift', 'mod'].filter((m) => mods.includes(m)).map((m) => sym[m]).join('') + (key === 'Enter' ? '↩' : key.toUpperCase());
     }
-    const names = { mod: 'Ctrl', ctrl: 'Ctrl', alt: 'Alt', shift: 'Shift' };
-    return ['mod', 'alt', 'shift'].filter((m) => mods.includes(m)).map((m) => names[m]).concat(key.length === 1 ? key.toUpperCase() : key).join('+');
+    const names = { mod: App.t('key.ctrl'), ctrl: App.t('key.ctrl'), alt: 'Alt', shift: App.t('key.shift') };
+    const keyName = key.length === 1 ? key.toUpperCase() : key === 'Enter' || key === 'Space' ? App.t('key.' + key.toLowerCase()) : key;
+    return ['mod', 'alt', 'shift'].filter((m) => mods.includes(m)).map((m) => names[m]).concat(keyName).join('+');
   }
 
   const Commands = {

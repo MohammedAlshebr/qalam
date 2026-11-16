@@ -3,6 +3,11 @@
 'use strict';
 const { contextBridge, ipcRenderer } = require('electron');
 
+// The system's preferred languages (main.js passes them as --qalam-languages=de-DE,en-US), there before the page's scripts
+// run: the page picks its interface language from them when the user hasn't chosen one (src/core/i18n.ts).
+const langArg = process.argv.find((a) => a.startsWith('--qalam-languages='));
+contextBridge.exposeInMainWorld('systemLanguages', langArg ? langArg.slice('--qalam-languages='.length).split(',').filter(Boolean) : []);
+
 contextBridge.exposeInMainWorld('webkit', {
   messageHandlers: {
     qalam: { shell: 'windows', postMessage: (msg) => ipcRenderer.send('qalam', msg) },

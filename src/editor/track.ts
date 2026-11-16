@@ -200,7 +200,7 @@ namespace App {
       if (!iso || isNaN(+d)) return '';
       const s = (Date.now() - d.getTime()) / 1000;
       const ar = App.i18n.lang === 'ar';
-      const loc = ar ? 'ar-u-nu-latn' : 'en';
+      const loc = ar ? 'ar-u-nu-latn' : App.i18n.lang;
       if (s < 45) return t('cmt.justNow');
       try {
         const rtf = new Intl.RelativeTimeFormat(loc, { numeric: 'auto' });
@@ -213,7 +213,7 @@ namespace App {
     fullDate(iso) {
       const d = new Date(iso);
       if (!iso || isNaN(+d)) return '';
-      return d.toLocaleString(App.i18n.lang === 'ar' ? 'ar-u-nu-latn' : 'en', { dateStyle: 'medium', timeStyle: 'short' });
+      return d.toLocaleString(App.i18n.lang === 'ar' ? 'ar-u-nu-latn' : App.i18n.lang, { dateStyle: 'medium', timeStyle: 'short' });
     },
   };
   export const review = R;

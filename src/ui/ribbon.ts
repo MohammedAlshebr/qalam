@@ -68,7 +68,7 @@ namespace App {
     renderSearch() {
       const host = document.getElementById('cmd-search');
       host.innerHTML = '';
-      const input = el('input', { class: 'search-input', type: 'search', placeholder: (App.i18n.lang === 'ar' ? 'بحث عن أمر' : 'Search commands') + (App.isMac ? ' (⌥Q)' : ' (Alt+Q)'), spellcheck: 'false' });
+      const input = el('input', { class: 'search-input', type: 'search', placeholder: t('search.placeholder') + (App.isMac ? ' (⌥Q)' : ' (Alt+Q)'), spellcheck: 'false' });
       host.append(el('span', { class: 'search-icon', html: App.icon('find') }), input);
       let matches = [];
       const show = () => {
@@ -87,7 +87,7 @@ namespace App {
           if (n.toLowerCase().includes(q) || (App.i18n.strings.en['style.' + s.id] || '').toLowerCase().includes(q)) matches.push({ id: 'style', arg: s.id, label: 'style.' + s.id, icon: 'style' });
         });
         const items: MenuItem[] = matches.map((c) => ({ label: t(c.label), icon: c.icon, shortcut: c.shortcut ? [].concat(c.shortcut)[0] : null, action: () => { input.value = ''; App.commands.exec(c.id, c.arg); } }));
-        items.push({ type: 'sep' }, { label: (App.i18n.lang === 'ar' ? 'البحث في المستند عن "' : 'Find "') + input.value.trim() + '"', icon: 'find', action: () => { const v = input.value.trim(); input.value = ''; App.dialogs.find('find', v); } });
+        items.push({ type: 'sep' }, { label: t('search.inDoc', { q: input.value.trim() }), icon: 'find', action: () => { const v = input.value.trim(); input.value = ''; App.dialogs.find('find', v); } });
         const pop = App.ui.menu(items, host, { cls: 'search-menu' });
         pop.el.style.minWidth = host.offsetWidth + 'px';
         setTimeout(() => input.focus(), 0);

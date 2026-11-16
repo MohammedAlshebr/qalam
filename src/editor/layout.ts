@@ -46,7 +46,12 @@ namespace App {
       docroot.addEventListener('dblclick', (e) => this.onDblClick(e));
       docroot.addEventListener('mousedown', (e) => this.onMouseDown(e));
       App.on('selection', U.rafThrottle(() => this.drawRuler()));
-      App.on('lang', () => { docroot.style.setProperty('--pb-label', JSON.stringify(t('cmd.pageBreak'))); this._hfVersion++; this.renderSheets(); });
+      App.on('lang', () => {
+        docroot.style.setProperty('--pb-label', JSON.stringify(t('cmd.pageBreak')));
+        editor.setAttribute('lang', App.i18n.textLang(App.doc.settings.dir === 'ltr' ? 'ltr' : 'rtl'));   // left-to-right text follows the interface (German or English)
+        this._hfVersion++;
+        this.renderSheets();
+      });
       if (App.prefs.get('showMarks', false)) docroot.classList.add('show-marks');
     },
 
@@ -70,7 +75,7 @@ namespace App {
     applySettings() {
       const s = App.doc.settings;
       editor.setAttribute('dir', s.dir || 'rtl');
-      editor.setAttribute('lang', s.dir === 'ltr' ? 'en' : 'ar');
+      editor.setAttribute('lang', App.i18n.textLang(s.dir === 'ltr' ? 'ltr' : 'rtl'));
       editor.style.fontFamily = fontStack(s.font || 'Arial');
       editor.style.fontSize = (s.fontSize || 14) + 'pt';
       docroot.style.setProperty('--pb-label', JSON.stringify(t('cmd.pageBreak')));
@@ -384,7 +389,7 @@ namespace App {
           const d = document.createElement('div');
           d.innerHTML = App.doc[k] || '';
           d.querySelectorAll('.fld-page,.fld-pages').forEach((f) => f.remove());
-          d.querySelectorAll('p').forEach((p) => { if (!p.textContent.trim().replace(/^(الصفحة|من|Page|of|\s)+$/g, '') && !p.querySelector('img')) p.remove(); });
+          d.querySelectorAll('p').forEach((p) => { if (!p.textContent.trim().replace(/^(الصفحة|من|Page|of|Seite|von|\s)+$/g, '') && !p.querySelector('img')) p.remove(); });
           this.setHF(k, d.innerHTML.trim());
         });
         return;
@@ -392,7 +397,9 @@ namespace App {
       const [where, align] = pos.split('-');
       let inner = fld;
       if (align === 'total') {
-        inner = (ar ? 'الصفحة ' : 'Page ') + fld + (ar ? ' من ' : ' of ') + '<span class="fld-pages" contenteditable="false">1</span>';
+        // in the document's language: Arabic for a right-to-left document, else German or English like the interface
+        const w = { ar: ['الصفحة', 'من'], de: ['Seite', 'von'] }[App.i18n.textLang(ar ? 'rtl' : 'ltr')] || ['Page', 'of'];
+        inner = w[0] + ' ' + fld + ' ' + w[1] + ' <span class="fld-pages" contenteditable="false">1</span>';
       }
       const a = align === 'total' ? 'center' : align;
       this.setHF(where === 'top' ? 'header' : 'footer', `<p style="text-align:${a}">${inner}</p>`);

@@ -1,15 +1,17 @@
 /* Qalam — File tab ("backstage"): New (templates), Open (recent), Info, Save, Save As, Print, Export, Close, Options, About.
- * Add a template: App.templates.push({ id, label: 'tpl.x', html: { ar: '...', en: '...' }, settings: {...} }). */
+ * Add a template: App.templates.push({ id, label: 'tpl.x', html: { ar: '...', en: '...', de: '...' }, settings: {...} })
+ * (a language without its own text gets the English one). */
 namespace App {
   const U = App.util, t = App.t, el = U.el;
 
   export const templates = [
-    { id: 'blank', label: 'bs.blank', html: { ar: '<p><br></p>', en: '<p><br></p>' } },
+    { id: 'blank', label: 'bs.blank', html: { ar: '<p><br></p>', en: '<p><br></p>', de: '<p><br></p>' } },
     {
       id: 'letter', label: 'tpl.letter',
       html: {
         ar: '<p style="text-align:left">التاريخ: ١٤ / ١١ / ٢٠٢٦</p><p><b>السيد/ ............................ المحترم</b></p><p>السلام عليكم ورحمة الله وبركاته،</p><p style="text-align:center"><b>الموضوع: ............................</b></p><p>تحية طيبة وبعد،</p><p>يسرّني أن أتقدم إليكم بهذه الرسالة بخصوص ............................ واكتب هنا نص الرسالة بالتفصيل.</p><p>وتفضلوا بقبول فائق الاحترام والتقدير،</p><p><br></p><p style="text-align:left"><b>الاسم: ......................</b></p><p style="text-align:left">التوقيع: ......................</p>',
         en: '<p style="text-align:right">November 14, 2026</p><p><b>Mr./Ms. ............................</b></p><p>Dear ............................,</p><p style="text-align:center"><b>Subject: ............................</b></p><p>I am writing to you regarding ............................ Write the body of your letter here.</p><p>Yours sincerely,</p><p><br></p><p><b>Name: ......................</b></p><p>Signature: ......................</p>',
+        de: '<p style="text-align:right">14. November 2026</p><p><b>Frau/Herrn ............................</b></p><p style="text-align:center"><b>Betreff: ............................</b></p><p>Sehr geehrte Damen und Herren,</p><p>ich wende mich mit diesem Schreiben an Sie bezüglich ............................ Schreiben Sie hier den Text Ihres Briefes.</p><p>Mit freundlichen Grüßen</p><p><br></p><p><b>Name: ......................</b></p><p>Unterschrift: ......................</p>',
       },
     },
     {
@@ -17,6 +19,7 @@ namespace App {
       html: {
         ar: '<p class="st-title">عنوان التقرير</p><p class="st-subtitle">عنوان فرعي — اسم الجهة أو الكاتب</p><h1>المقدمة</h1><p>اكتب هنا مقدمة التقرير وأهدافه الرئيسية.</p><h1>النتائج</h1><ul><li>النتيجة الأولى</li><li>النتيجة الثانية</li><li>النتيجة الثالثة</li></ul><table class="tbl-grid tbl-header"><tbody><tr><td><p>البند</p></td><td><p>القيمة</p></td><td><p>ملاحظات</p></td></tr><tr><td><p>البند الأول</p></td><td><p>١٠٠</p></td><td><p><br></p></td></tr><tr><td><p>البند الثاني</p></td><td><p>٢٥٠</p></td><td><p><br></p></td></tr></tbody></table><h1>الخلاصة</h1><p>اكتب هنا خلاصة التقرير والتوصيات.</p>',
         en: '<p class="st-title">Report Title</p><p class="st-subtitle">Subtitle — organization or author</p><h1>Introduction</h1><p>Describe the purpose and main goals of the report here.</p><h1>Findings</h1><ul><li>First finding</li><li>Second finding</li><li>Third finding</li></ul><table class="tbl-grid tbl-header"><tbody><tr><td><p>Item</p></td><td><p>Value</p></td><td><p>Notes</p></td></tr><tr><td><p>First item</p></td><td><p>100</p></td><td><p><br></p></td></tr><tr><td><p>Second item</p></td><td><p>250</p></td><td><p><br></p></td></tr></tbody></table><h1>Conclusion</h1><p>Summarize the report and recommendations here.</p>',
+        de: '<p class="st-title">Titel des Berichts</p><p class="st-subtitle">Untertitel – Organisation oder Verfasser</p><h1>Einleitung</h1><p>Beschreiben Sie hier den Zweck und die wichtigsten Ziele des Berichts.</p><h1>Ergebnisse</h1><ul><li>Erstes Ergebnis</li><li>Zweites Ergebnis</li><li>Drittes Ergebnis</li></ul><table class="tbl-grid tbl-header"><tbody><tr><td><p>Position</p></td><td><p>Wert</p></td><td><p>Anmerkungen</p></td></tr><tr><td><p>Erste Position</p></td><td><p>100</p></td><td><p><br></p></td></tr><tr><td><p>Zweite Position</p></td><td><p>250</p></td><td><p><br></p></td></tr></tbody></table><h1>Fazit</h1><p>Fassen Sie hier den Bericht und die Empfehlungen zusammen.</p>',
       },
       footer: '<p style="text-align:center"><span class="fld-page" contenteditable="false">1</span></p>',
     },
@@ -25,6 +28,7 @@ namespace App {
       html: {
         ar: '<p class="st-title">الاسم الكامل</p><p class="st-subtitle">المسمى الوظيفي · البريد الإلكتروني · رقم الجوال · المدينة</p><h1>نبذة مختصرة</h1><p>اكتب فقرة قصيرة تلخص خبراتك وأهدافك المهنية.</p><h1>الخبرات العملية</h1><h3>المسمى الوظيفي — اسم الشركة (٢٠٢٢ - الآن)</h3><ul><li>إنجاز أو مسؤولية رئيسية</li><li>إنجاز أو مسؤولية رئيسية</li></ul><h1>التعليم</h1><p><b>الدرجة العلمية</b> — اسم الجامعة (سنة التخرج)</p><h1>المهارات</h1><ul><li>مهارة</li><li>مهارة</li><li>مهارة</li></ul>',
         en: '<p class="st-title">Full Name</p><p class="st-subtitle">Job Title · Email · Phone · City</p><h1>Summary</h1><p>Write a short paragraph summarizing your experience and goals.</p><h1>Experience</h1><h3>Job Title — Company (2022 – Present)</h3><ul><li>Key achievement or responsibility</li><li>Key achievement or responsibility</li></ul><h1>Education</h1><p><b>Degree</b> — University (Graduation year)</p><h1>Skills</h1><ul><li>Skill</li><li>Skill</li><li>Skill</li></ul>',
+        de: '<p class="st-title">Vor- und Nachname</p><p class="st-subtitle">Berufsbezeichnung · E-Mail · Telefon · Ort</p><h1>Kurzprofil</h1><p>Fassen Sie in einem kurzen Absatz Ihre Erfahrung und Ihre beruflichen Ziele zusammen.</p><h1>Berufserfahrung</h1><h3>Berufsbezeichnung – Unternehmen (2022 – heute)</h3><ul><li>Wichtiger Erfolg oder wichtige Aufgabe</li><li>Wichtiger Erfolg oder wichtige Aufgabe</li></ul><h1>Ausbildung</h1><p><b>Abschluss</b> – Hochschule (Abschlussjahr)</p><h1>Kenntnisse und Fähigkeiten</h1><ul><li>Fähigkeit</li><li>Fähigkeit</li><li>Fähigkeit</li></ul>',
       },
     },
   ];
@@ -74,7 +78,7 @@ namespace App {
     heading(main, key) { main.appendChild(el('h1', { class: 'bs-h1', text: t(key) })); },
 
     tplTile(tpl) {
-      const lang = App.i18n.lang === 'ar' ? 'ar' : 'en';
+      const lang = tpl.html[App.i18n.lang] ? App.i18n.lang : 'en';
       const dir = lang === 'ar' ? 'rtl' : 'ltr';
       const prev = el('div', { class: 'tpl-page doc', dir, html: tpl.html[lang] });
       prev.style.fontFamily = App.layout.fontStack(App.prefs.get('defFont', 'Arial'));
@@ -101,7 +105,7 @@ namespace App {
       main.appendChild(list);
       const items = await App.files.recent();
       if (!items.length) { list.appendChild(el('div', { class: 'muted', text: t('bs.noRecent') })); return; }
-      const fmtDate = (ms) => new Date(ms).toLocaleString(App.i18n.lang === 'ar' ? 'ar-u-nu-latn' : 'en', { dateStyle: 'medium', timeStyle: 'short' });
+      const fmtDate = (ms) => new Date(ms).toLocaleString(App.i18n.lang === 'ar' ? 'ar-u-nu-latn' : App.i18n.lang, { dateStyle: 'medium', timeStyle: 'short' });
       items.forEach((it) => list.appendChild(el('button', { class: 'recent-item', onclick: async () => { this.close(); await App.files.openRecent(it); } },
         el('span', { class: 'ri-icon', html: App.icon((App.formats.get(it.format) || {}).icon || 'docx') }),
         el('span', { class: 'ri-text' }, el('span', { class: 'ri-title', text: it.title || it.fileName }), el('span', { class: 'ri-sub', text: (it.path || it.fileName || '') })),
@@ -111,7 +115,7 @@ namespace App {
     page_info(main) {
       this.heading(main, 'bs.info');
       const s = App.stats(App.editor.text(), null);
-      const fmt = (ms) => new Date(ms).toLocaleString(App.i18n.lang === 'ar' ? 'ar-u-nu-latn' : 'en', { dateStyle: 'medium', timeStyle: 'short' });
+      const fmt = (ms) => new Date(ms).toLocaleString(App.i18n.lang === 'ar' ? 'ar-u-nu-latn' : App.i18n.lang, { dateStyle: 'medium', timeStyle: 'short' });
       const author = el('input', { class: 'inp', value: App.prefs.get('author', ''), onchange: (e) => App.prefs.set('author', e.target.value) });
       const row = (k, v) => el('tr', {}, el('th', { text: t(k) }), el('td', {}, v));
       main.appendChild(el('div', { class: 'info-card' },
@@ -166,7 +170,7 @@ namespace App {
       const row = (label, ctl) => el('div', { class: 'opt-row' }, el('label', { text: t(label) }), ctl);
       main.append(
         el('h2', { class: 'bs-h2', text: t('opt.general') }),
-        row('opt.lang', sel('lang', 'ar', App.i18n.languages.map((l) => ({ value: l.id, label: l.name })), (v) => { App.i18n.lang = null; App.i18n.setLang(v); })),
+        row('opt.lang', sel('lang', App.i18n.lang, App.i18n.languages.map((l) => ({ value: l.id, label: l.name })), (v) => { App.i18n.lang = null; App.i18n.setLang(v); })),
         row('opt.theme', sel('theme', 'light', [{ value: 'light', label: t('opt.light') }, { value: 'dark', label: t('opt.dark') }])),
         ...(App.native.glass ? [row('opt.look', sel('look', 'classic', [{ value: 'classic', label: t('opt.lookClassic') }, { value: 'glass', label: t('opt.lookGlass') }]))] : []),
         row('opt.units', sel('units', 'cm', [{ value: 'cm', label: t('opt.cm') }, { value: 'in', label: t('opt.in') }], () => { App.ribbon.render(); App.layout.drawRuler(); })),
@@ -174,7 +178,7 @@ namespace App {
         row('opt.initials', el('input', { class: 'inp', value: App.prefs.get('initials', ''), placeholder: App.user.initials(), maxlength: '6', onchange: (e) => { App.prefs.set('initials', e.target.value.trim()); App.emit('user'); } })),
         row('opt.autosave', sel('autosave', true, [{ value: 'true', label: t('opt.on') }, { value: 'false', label: t('opt.off') }].map((o) => o), (v) => App.prefs.set('autosave', v === 'true'))),
         el('h2', { class: 'bs-h2', text: t('opt.newDocs') }),
-        row('opt.dir', sel('defDir', App.i18n.lang === 'ar' ? 'rtl' : 'ltr', [{ value: 'rtl', label: t('ps.dirRtl') }, { value: 'ltr', label: t('ps.dirLtr') }])),
+        row('opt.dir', sel('defDir', App.i18n.dir(), [{ value: 'rtl', label: t('ps.dirRtl') }, { value: 'ltr', label: t('ps.dirLtr') }])),
         row('opt.font', sel('defFont', 'Arial', fonts)),
         row('opt.size', sel('defSize', App.i18n.lang === 'ar' ? 14 : 11, App.format.SIZES.map((v) => ({ value: v, label: String(v) })))),
         row('opt.paper', sel('defPaper', 'A4', Object.keys(App.layout.PAPERS).map((k) => ({ value: k, label: k })))));

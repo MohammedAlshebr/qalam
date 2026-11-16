@@ -320,7 +320,7 @@ namespace App {
     onHover(e) {
       const a = e.target.closest && e.target.closest('a[href]');
       if (!a || a.title) return;
-      a.title = a.getAttribute('href') + '\n' + App.t('link.follow', { key: App.isMac ? '⌘' : 'Ctrl' });
+      a.title = a.getAttribute('href') + '\n' + App.t('link.follow', { key: App.isMac ? '⌘' : App.t('key.ctrl') });
       a.addEventListener('mouseleave', () => a.removeAttribute('title'), { once: true });
     },
 

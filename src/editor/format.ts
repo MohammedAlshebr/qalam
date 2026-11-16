@@ -446,7 +446,6 @@ namespace App {
 
   /* ---------------- commands ---------------- */
   const st = (k) => (s) => !!(s && s[k]);
-  const key = App.isMac ? '⌘' : 'Ctrl';
   App.commands.registerAll({
     cut: { label: 'cmd.cut', tip: 'tip.cut', icon: 'cut', run: () => { E().focus(); exec('cut'); } },
     copy: { label: 'cmd.copy', tip: 'tip.copy', icon: 'copy', run: () => { E().focus(); exec('copy'); } },
@@ -472,7 +471,7 @@ namespace App {
             }
           }
         } catch (e) {
-          App.ui.toast(t('msg.pasteHint', { key }));
+          App.ui.toast(t('msg.pasteHint', { key: App.isMac ? '⌘' : t('key.ctrl') }));
         } finally { E()._pasteTextOnly = false; }
       },
     },

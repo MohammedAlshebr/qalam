@@ -24,7 +24,7 @@ let STRINGS: [String: [String: String]] = [
         "date": "التاريخ والوقت…", "header": "رأس الصفحة", "footer": "تذييل الصفحة", "pageNumber": "رقم الصفحة", "view": "عرض",
         "printLayout": "تخطيط الطباعة", "webLayout": "تخطيط ويب", "focus": "وضع التركيز", "zoomIn": "تكبير", "zoomOut": "تصغير",
         "actualSize": "الحجم الفعلي", "ruler": "المسطرة", "navPane": "جزء التنقل", "darkMode": "الوضع الداكن", "liquidGlass": "الزجاج السائل",
-        "language": "English Interface", "window": "نافذة", "minimize": "تصغير", "zoom": "تكبير النافذة",
+        "language": "اللغة", "window": "نافذة", "minimize": "تصغير", "zoom": "تكبير النافذة",
         "front": "إحضار الكل إلى الأمام", "help": "تعليمات", "shortcuts": "اختصارات لوحة المفاتيح",
         "review": "مراجعة", "newComment": "تعليق جديد", "nextComment": "التعليق التالي", "prevComment": "التعليق السابق",
         "showComments": "إظهار التعليقات أو إخفاؤها", "trackChanges": "تعقب التغييرات", "acceptAll": "قبول كافة التغييرات",
@@ -51,7 +51,7 @@ let STRINGS: [String: [String: String]] = [
         "picture": "Picture…", "link": "Link…", "pageBreak": "Page Break", "symbol": "Symbol…", "date": "Date & Time…", "header": "Header",
         "footer": "Footer", "pageNumber": "Page Number", "view": "View", "printLayout": "Print Layout", "webLayout": "Web Layout",
         "focus": "Focus Mode", "zoomIn": "Zoom In", "zoomOut": "Zoom Out", "actualSize": "Actual Size", "ruler": "Ruler",
-        "navPane": "Navigation Pane", "darkMode": "Dark Mode", "liquidGlass": "Liquid Glass", "language": "الواجهة العربية", "window": "Window", "minimize": "Minimize",
+        "navPane": "Navigation Pane", "darkMode": "Dark Mode", "liquidGlass": "Liquid Glass", "language": "Language", "window": "Window", "minimize": "Minimize",
         "zoom": "Zoom", "front": "Bring All to Front", "help": "Help", "shortcuts": "Keyboard Shortcuts",
         "review": "Review", "newComment": "New Comment", "nextComment": "Next Comment", "prevComment": "Previous Comment",
         "showComments": "Show or Hide Comments", "trackChanges": "Track Changes", "acceptAll": "Accept All Changes",
@@ -65,9 +65,51 @@ let STRINGS: [String: [String: String]] = [
         "bringFront": "Bring to Front", "bringForward": "Bring Forward", "sendBackward": "Send Backward", "sendBack": "Send to Back",
         "crop": "Crop Picture",
     ],
+    "de": [
+        "about": "Über Qalam", "settings": "Einstellungen …", "services": "Dienste", "hide": "Qalam ausblenden", "hideOthers": "Andere ausblenden",
+        "showAll": "Alle einblenden", "quit": "Qalam beenden", "file": "Datei", "new": "Neues Dokument", "open": "Öffnen …", "openRecent": "Zuletzt verwendete öffnen",
+        "clearRecent": "Liste löschen", "close": "Schließen", "save": "Speichern", "saveAs": "Speichern unter …", "exportPDF": "Als PDF exportieren …",
+        "pageSetup": "Seite einrichten …", "print": "Drucken …", "edit": "Bearbeiten", "undo": "Rückgängig", "redo": "Wiederholen", "cut": "Ausschneiden", "copy": "Kopieren",
+        "paste": "Einfügen", "pasteText": "Nur Text einfügen", "selectAll": "Alles markieren", "find": "Suchen", "findDots": "Suchen …", "replace": "Ersetzen …",
+        "goTo": "Gehe zu …", "spelling": "Rechtschreibung und Grammatik", "showSpelling": "Rechtschreibung und Grammatik einblenden", "checkNow": "Dokument jetzt prüfen",
+        "checkWhileTyping": "Rechtschreibung während der Eingabe prüfen", "format": "Format", "font": "Schriftart …", "paragraph": "Absatz …", "bold": "Fett",
+        "italic": "Kursiv", "underline": "Unterstreichen", "alignLeft": "Linksbündig", "center": "Zentriert", "alignRight": "Rechtsbündig",
+        "justify": "Blocksatz", "rtl": "Text von rechts nach links", "ltr": "Text von links nach rechts", "insert": "Einfügen", "table": "Tabelle …",
+        "picture": "Bild …", "link": "Link …", "pageBreak": "Seitenumbruch", "symbol": "Symbol …", "date": "Datum und Uhrzeit …", "header": "Kopfzeile",
+        "footer": "Fußzeile", "pageNumber": "Seitenzahl", "view": "Ansicht", "printLayout": "Drucklayout", "webLayout": "Weblayout",
+        "focus": "Fokusmodus", "zoomIn": "Vergrößern", "zoomOut": "Verkleinern", "actualSize": "Originalgröße", "ruler": "Lineal",
+        "navPane": "Navigationsbereich", "darkMode": "Dunkelmodus", "liquidGlass": "Liquid Glass", "language": "Sprache", "window": "Fenster", "minimize": "Im Dock ablegen",
+        "zoom": "Zoomen", "front": "Alle nach vorne bringen", "help": "Hilfe", "shortcuts": "Tastenkombinationen",
+        "review": "Überprüfen", "newComment": "Neuer Kommentar", "nextComment": "Nächster Kommentar", "prevComment": "Vorheriger Kommentar",
+        "showComments": "Kommentare ein- oder ausblenden", "trackChanges": "Änderungen nachverfolgen", "acceptAll": "Alle Änderungen annehmen",
+        "rejectAll": "Alle Änderungen ablehnen", "nextChange": "Nächste Änderung", "prevChange": "Vorherige Änderung",
+        "acceptChange": "Annehmen und zur nächsten wechseln", "rejectChange": "Ablehnen und zur nächsten wechseln", "userName": "Benutzernamen ändern …",
+        "shapes": "Formen", "textBox": "Textfeld", "shLine": "Linie", "shArrow": "Linienpfeil", "shRect": "Rechteck", "shRoundRect": "Rechteck: abgerundete Ecken",
+        "shOval": "Ellipse", "shTriangle": "Dreieck", "shRightArrow": "Pfeil: nach rechts", "shStar": "Stern: 5 Zacken", "shCallout": "Sprechblase",
+        "shMore": "Weitere Formen …",
+        "wrapText": "Textumbruch", "wrapInline": "Mit Text in Zeile", "wrapSquare": "Quadrat", "wrapTight": "Passend", "wrapThrough": "Transparent",
+        "wrapTopBottom": "Oben und unten", "wrapBehind": "Hinter den Text", "wrapFront": "Vor den Text", "arrange": "Anordnen",
+        "bringFront": "In den Vordergrund", "bringForward": "Ebene nach vorne", "sendBackward": "Ebene nach hinten", "sendBack": "In den Hintergrund",
+        "crop": "Bild zuschneiden",
+    ],
 ]
 
-var uiLang: String = UserDefaults.standard.string(forKey: "uiLang") ?? "ar"
+/// The interface languages, each named in its own language (View › Language).
+let LANGUAGES: [(id: String, name: String)] = [("ar", "العربية"), ("en", "English"), ("de", "Deutsch")]
+
+/// The interface language when the user hasn't picked one: the first of the Mac's preferred languages that Qalam has
+/// (Arabic, German or English), else English. The page makes the same choice from the same list (src/core/i18n.ts),
+/// which it gets as window.systemLanguages (see DocWindowController).
+func systemLang() -> String {
+    for tag in Locale.preferredLanguages {
+        let code = tag.lowercased().split(whereSeparator: { $0 == "-" || $0 == "_" }).first.map(String.init) ?? ""
+        if STRINGS[code] != nil { return code }
+    }
+    return "en"
+}
+/// The menus' language: the one the user picked (saved by saveLang), else the system's. The page says which it uses
+/// when it starts ("ready") and when the user picks another ("lang").
+var uiLang: String = UserDefaults.standard.string(forKey: "uiLang") ?? systemLang()
 /// Developer test runs (QALAM_TEST_JS, see runTestHookIfRequested) leave no trace: private in-memory web storage, no saved settings.
 let isTestRun = ProcessInfo.processInfo.environment["QALAM_TEST_JS"] != nil
 func saveLang(_ l: String) { uiLang = l; if !isTestRun { UserDefaults.standard.set(l, forKey: "uiLang") } }
@@ -181,6 +223,9 @@ final class DocWindowController: NSWindowController, NSWindowDelegate, WKScriptM
         let resources = Bundle.main.resourceURL!.appendingPathComponent("app")
         cfg.setURLSchemeHandler(AppSchemeHandler(root: resources), forURLScheme: "qalam")
         cfg.userContentController.add(WeakHandler(self), name: "qalam")
+        // the Mac's preferred languages, there before the page's scripts run: the page picks its language from them
+        cfg.userContentController.addUserScript(WKUserScript(source: "window.systemLanguages = \(jsonString(Locale.preferredLanguages));",
+                                                             injectionTime: .atDocumentStart, forMainFrameOnly: true))
         cfg.preferences.javaScriptCanOpenWindowsAutomatically = false
         let container = NSView(frame: win.contentView!.bounds)
         backdrop.frame = container.bounds
@@ -342,7 +387,8 @@ final class DocWindowController: NSWindowController, NSWindowDelegate, WKScriptM
         let id = m["id"]
         switch cmd {
         case "ready":
-            if let l = m["lang"] as? String, l != uiLang { saveLang(l); app?.buildMenu() }
+            // the page's language (picked by the user, or the system's): the menus follow it, but only a pick is saved
+            if let l = m["lang"] as? String, l != uiLang, STRINGS[l] != nil { uiLang = l; app?.buildMenu() }
             var initMsg: [String: Any] = ["type": "init", "windowIndex": index, "userName": NSFullUserName()]
             if #available(macOS 26.0, *) { initMsg["nativeGlass"] = true }   // real Liquid Glass panels are available
             if let f = initialFile { initMsg["file"] = f }
@@ -353,8 +399,8 @@ final class DocWindowController: NSWindowController, NSWindowDelegate, WKScriptM
             setGlassPanels((m["rects"] as? [[String: Any]]) ?? [], animate: (m["animate"] as? Bool) ?? false)
         case "look":
             applyLook(glass: (m["look"] as? String) == "glass", dark: (m["dark"] as? Bool) ?? false)
-        case "lang":
-            if let l = m["lang"] as? String { saveLang(l); app?.buildMenu() }
+        case "lang":   // the user picked another language
+            if let l = m["lang"] as? String, STRINGS[l] != nil { saveLang(l); app?.buildMenu() }
         case "title":
             let title = (m["title"] as? String) ?? ""
             dirty = (m["dirty"] as? Bool) ?? false
@@ -792,7 +838,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             js("printLayout", "printLayout"), js("webLayout", "webLayout"), js("focus", "focusMode"), .separator(),
             js("zoomIn", "zoomIn", "="), js("zoomOut", "zoomOut", "-"), js("actualSize", "zoom100", "0"), .separator(),
             js("ruler", "ruler"), js("navPane", "navPane"), js("darkMode", "darkMode"), js("liquidGlass", "liquidGlass"), .separator(),
-            js("language", "uiLanguage"),
+            submenu("language", LANGUAGES.map { lang in
+                let it = js("language", "uiLanguage", arg: lang.id)
+                it.title = lang.name
+                it.state = lang.id == uiLang ? .on : .off
+                return it
+            }),
         ]))
         let windowMenu = NSMenu(title: T("window"))
         windowMenu.addItem(item("minimize", #selector(NSWindow.performMiniaturize(_:)), "m"))

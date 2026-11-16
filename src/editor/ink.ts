@@ -153,10 +153,11 @@ namespace App {
       const row = el('div', { class: 'ink-thick' });
       THICK[k].forEach((mm) => {
         const px = mm * MM, d = Math.max(2, Math.min(20, k === 'h' ? px * 0.55 : px * 1.5 + 1.5));
-        const label = String(mm).replace('.', App.i18n.lang === 'ar' ? '٫' : '.') + ' ' + t('unit.mm');
+        const num = String(mm).replace('.', App.i18n.lang === 'de' ? ',' : '.');   // German writes 0,5
+        const label = String(mm).replace('.', { ar: '٫', de: ',' }[App.i18n.lang] || '.') + ' ' + t('unit.mm');
         const b = el('button', { class: 'ink-th' + (Math.abs(px - pen.w) < 0.05 ? ' on' : ''), type: 'button', 'aria-label': label },
           el('span', { class: 'ink-dot' + (k === 'h' ? ' sq' : ''), style: { width: d + 'px', height: d + 'px', background: pen.color, opacity: k === 'h' ? '.7' : '1' } }),
-          el('span', { class: 'ink-mm', text: String(mm) }));
+          el('span', { class: 'ink-mm', text: num }));
         b.addEventListener('click', () => { App.ui.closeAll(); I.setPen(k, { w: px }); });
         row.appendChild(b);
       });

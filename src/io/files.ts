@@ -63,7 +63,7 @@ namespace App {
       const json = JSON.stringify({ app: 'Qalam', version: App.version, settings: s, header: doc.header || '', footer: doc.footer || '', comments: doc.comments || {}, track: !!doc.track }).replace(/</g, '\\u003c');
       const page = `@page { size: ${g.PW / 96}in ${g.PH / 96}in; margin: ${s.margins.top}pt ${s.margins.right}pt ${s.margins.bottom}pt ${s.margins.left}pt; }`;
       const html = `<!DOCTYPE html>
-<html lang="${s.dir === 'rtl' ? 'ar' : 'en'}" dir="${s.dir}">
+<html lang="${App.i18n.textLang(s.dir)}" dir="${s.dir}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">

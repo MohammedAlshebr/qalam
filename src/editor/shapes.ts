@@ -915,11 +915,10 @@ namespace App {
     /** The Shapes gallery (categories like Word). onPick(type). */
     gallery(onPick) {
       const box = el('div', { class: 'shape-gallery' });
-      const ar = App.i18n.lang === 'ar';
       const recent = App.prefs.get('recentShapes', []).filter((id) => D().get(id)).slice(0, 12);
-      const sections = (recent.length ? [{ id: 'recent', ar: t('shape.recent'), en: t('shape.recent'), shapes: recent }] : []).concat(D().CATEGORIES);
+      const sections: { id: string; shapes: string[]; [lang: string]: any }[] = (recent.length ? [{ id: 'recent', shapes: recent }] : []).concat(D().CATEGORIES);
       sections.forEach((c) => {
-        box.appendChild(el('div', { class: 'mhead', text: ar ? c.ar : c.en }));
+        box.appendChild(el('div', { class: 'mhead', text: c.id === 'recent' ? t('shape.recent') : c[App.i18n.lang] || c.en }));
         const grid = el('div', { class: 'sg-grid' });
         c.shapes.forEach((id) => {
           const name = D().name(id);

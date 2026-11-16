@@ -119,6 +119,7 @@ namespace App {
   const markupOptions = () => App.track.MODES.map((m) => ({ value: m, label: t('markup.' + m) }));
   const acceptMenu = () => [it('acceptChange', null, { label: t('cmd.acceptNext') }), it('acceptThis'), { type: 'sep' }, it('acceptAll'), it('acceptAllStop')];
   const rejectMenu = () => [it('rejectChange', null, { label: t('cmd.rejectNext') }), it('rejectThis'), { type: 'sep' }, it('rejectAll'), it('rejectAllStop')];
+  const languageMenu = () => App.i18n.languages.map((l) => ({ label: l.name, checked: App.i18n.lang === l.id, action: () => App.commands.exec('uiLanguage', l.id) }));
   const sortMenu = () => [{ label: t('sort.asc'), action: () => App.commands.exec('sort', false) }, { label: t('sort.desc'), action: () => App.commands.exec('sort', true) }];
 
   const fontOptions = () => {
@@ -126,10 +127,10 @@ namespace App {
     const fonts = App.format.getFonts();
     const opts = [];
     if (recent.length) {
-      opts.push({ head: ar() ? 'الخطوط المستخدمة مؤخراً' : 'Recently Used Fonts' });
+      opts.push({ head: t('font.recent') });
       recent.forEach((f) => opts.push({ value: f, arabic: (fonts.find((x) => x.name === f) || {}).arabic }));
     }
-    opts.push({ head: ar() ? 'كافة الخطوط' : 'All Fonts' });
+    opts.push({ head: t('font.all') });
     fonts.forEach((f) => opts.push({ value: f.name, arabic: f.arabic }));
     return opts;
   };
@@ -219,7 +220,7 @@ namespace App {
       { id: 'views', label: 'grp.views', items: [{ cmd: 'printLayout', size: 'big' }, { cmd: 'webLayout', size: 'big' }, { cmd: 'focusMode', size: 'big' }] },
       { id: 'show', label: 'grp.show', items: [{ type: 'col', items: [{ type: 'check', cmd: 'ruler' }, { type: 'check', cmd: 'navPane' }, { type: 'check', cmd: 'showMarks' }] }] },
       { id: 'zoom', label: 'grp.zoom', items: [{ cmd: 'zoom', size: 'big', menu: zoomMenu }, { cmd: 'zoom100', size: 'big' }, { type: 'col', items: [{ cmd: 'onePage', label: true }, { cmd: 'pageWidth', label: true }] }] },
-      { id: 'appearance', label: 'grp.appearance', items: [{ cmd: 'darkMode', size: 'big' }, ...(App.native.glass ? [{ cmd: 'liquidGlass', size: 'big' }] : []), { cmd: 'uiLanguage', size: 'big' }] },
+      { id: 'appearance', label: 'grp.appearance', items: [{ cmd: 'darkMode', size: 'big' }, ...(App.native.glass ? [{ cmd: 'liquidGlass', size: 'big' }] : []), { cmd: 'uiLanguage', size: 'big', menu: languageMenu }] },
     ] },
 
     { id: 'help', label: 'tab.help', groups: [

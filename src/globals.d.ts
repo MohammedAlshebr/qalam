@@ -5,6 +5,9 @@ interface Window {
   __errs?: string[];
   /** The macOS app's script message bridge (WKWebView); the Windows app provides the same one, with shell: 'windows'. */
   webkit?: { messageHandlers?: { qalam?: { postMessage(msg: unknown): void; shell?: string } } };
+  /** The Mac or Windows app's preferred system languages (BCP 47 tags, most preferred first), set before the page's
+   *  scripts run; it picks the interface language when the user hasn't chosen one (core/i18n.ts). */
+  systemLanguages?: string[];
 }
 
 /* Qalam's DOM queries are for HTML elements, so the query helpers default to HTMLElement (TypeScript's own default

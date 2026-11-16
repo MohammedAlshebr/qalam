@@ -400,7 +400,7 @@ namespace App {
     const r = Sel.range();
     const sel = r && !r.collapsed ? window.getSelection().toString() : null;
     const s = stats(sel != null ? sel : E().text(), sel != null ? null : E().el);
-    const row = (k, v) => el('tr', {}, el('td', { text: t(k) }), el('td', { class: 'num', text: v.toLocaleString(App.i18n.lang === 'ar' ? 'ar-EG' : 'en') }));
+    const row = (k, v) => el('tr', {}, el('td', { text: t(k) }), el('td', { class: 'num', text: v.toLocaleString(App.i18n.lang === 'ar' ? 'ar-EG' : App.i18n.lang) }));
     const body = el('table', { class: 'stats' }, el('tbody', {},
       sel == null ? row('wc.pages', App.layout.pages) : null, row('wc.words', s.words), row('wc.chars', s.chars), row('wc.charsSp', s.charsSp),
       sel == null ? row('wc.paras', s.paras) : null, sel == null ? row('wc.lines', s.lines) : null));
@@ -434,14 +434,15 @@ namespace App {
 
   /* ---------------- Date & time ---------------- */
   function dateDialog() {
-    const lang = UI().select([{ value: 'ar', label: t('dt.arabic') }, { value: 'en', label: t('dt.english') }], App.prefs.get('dtLang', App.doc.settings.dir === 'rtl' ? 'ar' : 'en'));
+    const lang = UI().select([{ value: 'ar', label: t('dt.arabic') }, { value: 'en', label: t('dt.english') }, { value: 'de', label: t('dt.german') }],
+      App.prefs.get('dtLang', App.i18n.textLang(App.doc.settings.dir)));
     const cal = UI().select([{ value: 'gregory', label: t('dt.gregorian') }, { value: 'islamic-umalqura', label: t('dt.hijri') }], App.prefs.get('dtCal', 'gregory'));
     const list = el('select', { class: 'inp list', size: '9' });
     const fill = () => {
       App.prefs.set('dtLang', lang.value);
       App.prefs.set('dtCal', cal.value);
       const now = new Date();
-      const L = lang.value === 'ar' ? 'ar' : 'en-GB';
+      const L = { ar: 'ar', de: 'de-DE' }[lang.value] || 'en-GB';
       const ext = '-u-ca-' + cal.value;
       const fmts: [string, Intl.DateTimeFormatOptions][] = [
         [L + ext, { dateStyle: 'full' }], [L + ext + '-nu-latn', { dateStyle: 'full' }], [L + ext + '-nu-latn', { dateStyle: 'long' }],
@@ -482,7 +483,7 @@ namespace App {
   }
   function shortcuts() {
     const rows = App.commands.all().filter((c) => c.shortcut && c.label).map((c) => el('tr', {}, el('td', { text: t(c.label) }), el('td', { class: 'kbd', text: [].concat(c.shortcut).map(App.commands.shortcutLabel).join('   ') })));
-    rows.push(el('tr', {}, el('td', { text: t('cmd.rtl') + ' / ' + t('cmd.ltr') }), el('td', { class: 'kbd', text: App.i18n.lang === 'ar' ? 'Ctrl + Shift الأيمن / الأيسر' : 'Ctrl + Right / Left Shift' })));
+    rows.push(el('tr', {}, el('td', { text: t('cmd.rtl') + ' / ' + t('cmd.ltr') }), el('td', { class: 'kbd', text: t('keys.dirShift') })));
     UI().dialog({ title: t('keys.title'), width: 520, body: el('div', { class: 'keys-wrap' }, el('table', { class: 'stats keys' }, el('tbody', {}, rows))), buttons: [{ label: t('dlg.close'), primary: true }] });
   }
 
@@ -496,9 +497,9 @@ namespace App {
     const text = r && !r.collapsed ? r.toString() : E().text();
     if (!text.trim()) return;
     const u = new SpeechSynthesisUtterance(text.slice(0, 30000));
-    const arabic = U.hasRTL(text);
-    u.lang = arabic ? 'ar-SA' : 'en-US';
-    const v = synth.getVoices().find((x) => x.lang && x.lang.toLowerCase().startsWith(arabic ? 'ar' : 'en'));
+    const lang = App.i18n.textLang(U.hasRTL(text) ? 'rtl' : 'ltr');   // Arabic text, else the interface's language (German or English)
+    u.lang = { ar: 'ar-SA', de: 'de-DE' }[lang] || 'en-US';
+    const v = synth.getVoices().find((x) => x.lang && x.lang.toLowerCase().startsWith(lang));
     if (v) u.voice = v;
     u.onend = u.onerror = () => { speaking = false; App.emit('selection', App.state); };
     speaking = true;
@@ -567,6 +568,10 @@ namespace App {
       liquidGlass: { label: 'cmd.liquidGlass', tip: 'tip.liquidGlass', icon: 'glass', active: () => look() === 'glass', run: () => { App.prefs.set('look', look() === 'glass' ? 'classic' : 'glass'); App.emit('selection', App.state); } },
     } : {}),
     darkMode: { label: 'cmd.darkMode', tip: 'tip.darkMode', icon: 'moon', run: () => { App.prefs.set('theme', App.prefs.get('theme', 'light') === 'dark' ? 'light' : 'dark'); App.emit('selection', App.state); App.layout.drawRuler(); }, active: () => App.prefs.get('theme', 'light') === 'dark' },
-    uiLanguage: { label: 'cmd.uiLanguage', tip: 'tip.uiLanguage', icon: 'globe', run: () => App.i18n.setLang(App.i18n.lang === 'ar' ? 'en' : 'ar') },
+    // View › Language: the arg is a language id (the menu and the Mac's View › Language); without one, the next language
+    uiLanguage: {
+      label: 'cmd.uiLanguage', tip: 'tip.uiLanguage', icon: 'globe',
+      run: (lang) => { const ids = App.i18n.languages.map((l) => l.id); App.i18n.setLang(ids.includes(lang) ? lang : ids[(ids.indexOf(App.i18n.lang) + 1) % ids.length]); },
+    },
   });
 }

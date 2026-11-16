@@ -176,13 +176,14 @@ namespace App {
   };
   export const icons = I;
 
-  /* Letter glyph icons. Arabic UI uses Arabic letters like Arabic MS Word: غ (bold), م (italic), ت (underline). */
+  /* Letter glyph icons. Arabic UI uses Arabic letters like Arabic MS Word: غ (bold), م (italic), ت (underline);
+   * German UI uses German Word's F (fett), K (kursiv), U (unterstrichen); otherwise B, I, U. */
   function glyphIcon(name) {
-    const ar = App.i18n && App.i18n.lang === 'ar';
+    const lang = App.i18n && App.i18n.lang, ar = lang === 'ar', de = lang === 'de';
     const arFont = 'font-family="\'Geeza Pro\', \'SF Arabic\', Tahoma, Arial, sans-serif"';
     switch (name) {
-      case 'bold': return ar ? T(10, 15.5, 14, 'غ', arFont + ' font-weight="800" text-anchor="middle"') : T(10, 15.5, 14, 'B', serif + ' font-weight="800" text-anchor="middle"');
-      case 'italic': return ar ? T(10, 15.5, 14, 'م', arFont + ' font-style="italic" text-anchor="middle" transform="skewX(-12) translate(3 0)"') : T(10, 15.5, 14, 'I', serif + ' font-style="italic" text-anchor="middle"');
+      case 'bold': return ar ? T(10, 15.5, 14, 'غ', arFont + ' font-weight="800" text-anchor="middle"') : T(10, 15.5, 14, de ? 'F' : 'B', serif + ' font-weight="800" text-anchor="middle"');
+      case 'italic': return ar ? T(10, 15.5, 14, 'م', arFont + ' font-style="italic" text-anchor="middle" transform="skewX(-12) translate(3 0)"') : T(10, 15.5, 14, de ? 'K' : 'I', serif + ' font-style="italic" text-anchor="middle"');
       case 'underline': return (ar ? T(10, 13.5, 13, 'ت', arFont + ' text-anchor="middle"') : T(10, 13.5, 12.5, 'U', serif + ' text-anchor="middle"')) + '<path d="M4.5 17.3h11"/>';
       case 'strike': return T(10, 14.5, 11.5, 'ab', sans + ' text-anchor="middle"') + '<path d="M3 10.6h14"/>';
       case 'subscript': return T(2.5, 13, 12, 'x', sans) + T(10.8, 17, 7.5, '2', 'class="at" ' + sans);

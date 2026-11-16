@@ -561,7 +561,7 @@ namespace App {
     const sz = (em) => `<w:sz w:val="${hp(em)}"/><w:szCs w:val="${hp(em)}"/>`;
     const heading = (n, em, before, after, color, extraR?) => pst('Heading' + n, 'heading ' + n, `<w:keepNext/><w:keepLines/><w:spacing w:before="${before}" w:after="${after}"/><w:outlineLvl w:val="${n - 1}"/>`, `<w:b/><w:bCs/>${extraR || ''}<w:color w:val="${color}"/>${sz(em)}`, '<w:uiPriority w:val="9"/>');
     return XML + `<w:styles ${NS}>` +
-      `<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="${font}" w:hAnsi="${font}" w:eastAsia="${font}" w:cs="${font}"/><w:sz w:val="${hp(1)}"/><w:szCs w:val="${hp(1)}"/><w:lang w:val="${rtl ? 'ar-SA' : 'en-US'}" w:eastAsia="en-US" w:bidi="ar-SA"/></w:rPr></w:rPrDefault>` +
+      `<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="${font}" w:hAnsi="${font}" w:eastAsia="${font}" w:cs="${font}"/><w:sz w:val="${hp(1)}"/><w:szCs w:val="${hp(1)}"/><w:lang w:val="${rtl ? 'ar-SA' : App.i18n.textLang('ltr') === 'de' ? 'de-DE' : 'en-US'}" w:eastAsia="en-US" w:bidi="ar-SA"/></w:rPr></w:rPrDefault>` +
       `<w:pPrDefault><w:pPr><w:spacing w:after="160" w:line="259" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>` +
       `<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/>${rtl ? '<w:pPr><w:bidi/></w:pPr>' : ''}</w:style>` +
       heading(1, 1.45, 240, 80, '2F5496') + heading(2, 1.2, 160, 60, '2F5496') + heading(3, 1.08, 120, 40, '1F3763') + heading(4, 1, 120, 40, '2F5496', '<w:i/><w:iCs/>') +
