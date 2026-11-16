@@ -8,9 +8,6 @@ interface Window {
   /** The Mac or Windows app's preferred system languages (BCP 47 tags, most preferred first), set before the page's
    *  scripts run; it picks the interface language when the user hasn't chosen one (core/i18n.ts). */
   systemLanguages?: string[];
-  /** Anthropic's TypeScript SDK, bundled for the browser by build-web.sh (app/vendor/anthropic-sdk.js) and loaded the
-   *  first time the Claude assistant needs it (io/claude.ts). Its types come from node_modules/@anthropic-ai/sdk. */
-  AnthropicSDK?: typeof import('@anthropic-ai/sdk');
 }
 
 /* Qalam's DOM queries are for HTML elements, so the query helpers default to HTMLElement (TypeScript's own default

@@ -52,7 +52,6 @@ namespace App {
     App.ribbon.render();
     App.statusbar.render();
     if (App.prefs.get('navPane', false)) App.navpane.toggle(true);
-    if (App.prefs.get('aiPane', false)) App.assistant.toggle(true, false);
     App.files.load({ html: '<p><br></p>' });
 
     if (App.native.available) App.native.post({ cmd: 'ready', lang: App.i18n.lang });

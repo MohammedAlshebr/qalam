@@ -1,7 +1,6 @@
 {
   // Qalam's TypeScript sources (src/) compile to plain JavaScript in app/js/, the files index.html loads.
   //   tsc            build once            tsc --watch    rebuild on every save
-  // The Claude assistant's types come from Anthropic's SDK in node_modules (run `npm install` once; build-web.sh does it).
   "compilerOptions": {
     "target": "ES2022",
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
@@ -16,8 +15,6 @@
     "inlineSources": true,
     "newLine": "lf",
     "skipLibCheck": true,
-    "moduleResolution": "node",   // finds the SDK's types for import('@anthropic-ai/sdk') type references (io/claude.ts)
-    "types": [],                  // the app runs in the browser: no Node.js globals
     "forceConsistentCasingInFileNames": true
   },
   "include": ["src"]

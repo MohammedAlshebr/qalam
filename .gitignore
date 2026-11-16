@@ -8,9 +8,6 @@ Qalam.app/
 app/js/
 # The minified web app for publishing and for the apps — recreate it with ./build-web.sh
 dist/
-# Anthropic's SDK (npm install) and its browser bundle for the Claude assistant — ./build-web.sh recreates both
-node_modules/
-app/vendor/
 
 # Editor and tool settings
 .idea/

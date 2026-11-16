@@ -70,7 +70,7 @@
 
 /* the glass material: translucent fill, blur of what lies behind, a hairline edge, a lit rim and a soft shadow.
  * (Separate selectors, not one :is(), so each keeps its own specificity and the rules below can refine it.) */
-:root[data-look="glass"] :is(#statusbar, #navpane, #aipane),
+:root[data-look="glass"] :is(#statusbar, #navpane),
 :root[data-look="glass"] :is(.rgroup, .cmt-card, .bs-nav, .lo-btn, .menu, .tooltip, .dlg),
 :root[data-look="glass"] .qat.in-tabbar {
   background: var(--glass-gloss), var(--glass);
@@ -78,7 +78,7 @@
   border: .5px solid var(--glass-edge);
   box-shadow: var(--glass-hi), var(--glass-shadow);
 }
-:root[data-look="glass"] :is(#statusbar, #navpane, #aipane)::before,
+:root[data-look="glass"] :is(#statusbar, #navpane)::before,
 :root[data-look="glass"] :is(.rgroup, .menu, .dlg, .cmt-card, .bs-nav)::before {
   content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; z-index: 0;
   background: var(--rim);
@@ -89,13 +89,13 @@
 :root[data-look="glass"] .dlg { background: var(--glass-gloss), var(--sheet-bg); }
 
 /* Mac app on macOS 26+: Apple's real Liquid Glass is drawn behind these (src/ui/glass.ts), so the page leaves them clear */
-:root[data-look="glass"][data-native-glass] :is(#statusbar, #navpane, #aipane),
+:root[data-look="glass"][data-native-glass] :is(#statusbar, #navpane),
 :root[data-look="glass"][data-native-glass] body:not(.ribbon-peek) .rgroup,
 :root[data-look="glass"][data-native-glass] :is(.bs-nav, .qat.in-tabbar),
 :root[data-look="glass"][data-native-glass] body.native #tabbar > #cmd-search {
   background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; border-color: transparent; box-shadow: none;
 }
-:root[data-look="glass"][data-native-glass] :is(#statusbar, #navpane, #aipane)::before,
+:root[data-look="glass"][data-native-glass] :is(#statusbar, #navpane)::before,
 :root[data-look="glass"][data-native-glass] body:not(.ribbon-peek) .rgroup::before,
 :root[data-look="glass"][data-native-glass] .bs-nav::before { display: none; }
 
@@ -124,8 +124,6 @@
 :root[data-look="glass"] .tab.ctx { background: var(--ctx-bg); color: var(--accent-text); }
 :root[data-look="glass"] .tab.ctx.active { background: transparent; color: var(--accent-text); }
 :root[data-look="glass"] .tab-collapse { width: 30px; height: 30px; margin: 0; border-radius: 999px; }
-:root[data-look="glass"] .tab-claude { height: 30px; margin-bottom: 0; border-radius: 999px; border-color: transparent; background: var(--field); }
-:root[data-look="glass"] .tab-claude.on { background: var(--segment-on, var(--checked)); }
 :root[data-look="glass"] .qat.in-tabbar { height: 32px; padding: 0 3px; margin-inline-end: 8px; border-radius: 999px; gap: 0; position: relative; }
 :root[data-look="glass"] .qat.in-tabbar .qbtn { width: 30px; height: 28px; }
 /* the Mac app's command search sits at the end of the tab row (only in this look) */
@@ -203,12 +201,6 @@ body.native #tabbar > #cmd-search { display: none; }
 :root[data-look="glass"] .np-item { border-radius: 8px; }
 :root[data-look="glass"] .np-item.on { background: transparent; box-shadow: none; font-weight: 600; }
 :root[data-look="glass"] .np-tab { border-bottom-color: var(--accent); }
-/* the Claude pane: the same floating glass sidebar, at the other end */
-:root[data-look="glass"] #aipane { margin-block: 0 10px; margin-inline: 0 10px; border-radius: 18px; position: relative; border-inline-start: .5px solid var(--glass-edge); }
-:root[data-look="glass"] #aipane > * { position: relative; z-index: 1; }
-:root[data-look="glass"] :is(.ai-head, .ai-foot) { border-color: transparent; }
-:root[data-look="glass"] :is(.ai-box, .ai-chip, .ai-act) { background: var(--field, var(--input-bg)); }
-:root[data-look="glass"] .ai-act.primary { background: var(--accent); }
 
 /* ---------------- menus, tooltips, toasts: highlighted rows use the accent, like macOS menus ---------------- */
 :root[data-look="glass"] .menu { padding: 5px; border-radius: 13px; }
@@ -287,12 +279,12 @@ body.native #tabbar > #cmd-search { display: none; }
 
 /* ---------------- motion: light, springs and flowing glass (all off with Reduce Motion) ---------------- */
 /* light follows the pointer across glass */
-:root[data-look="glass"] :is(.rgroup, #statusbar, .qat.in-tabbar, #navpane, #aipane, .bs-nav)::after {
+:root[data-look="glass"] :is(.rgroup, #statusbar, .qat.in-tabbar, #navpane, .bs-nav)::after {
   content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 0;
   background: radial-gradient(150px circle at var(--mx, 50%) var(--my, 50%), var(--glass-lit), transparent 70%);
   opacity: 0; transition: opacity .4s ease;
 }
-:root[data-look="glass"] :is(.rgroup, #statusbar, .qat.in-tabbar, #navpane, #aipane, .bs-nav).lit::after { opacity: 1; }
+:root[data-look="glass"] :is(.rgroup, #statusbar, .qat.in-tabbar, #navpane, .bs-nav).lit::after { opacity: 1; }
 
 @keyframes glass-pop { from { opacity: 0; transform: scale(.94) translateY(5px); } to { opacity: 1; transform: none; } }
 @keyframes glass-fade { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }

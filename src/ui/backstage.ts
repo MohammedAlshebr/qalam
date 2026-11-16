@@ -168,11 +168,6 @@ namespace App {
       };
       const fonts = App.format.getFonts().map((f) => ({ value: f.name, label: f.name }));
       const row = (label, ctl) => el('div', { class: 'opt-row' }, el('label', { text: t(label) }), ctl);
-      // the Claude assistant: the person's own Anthropic API key (kept on this device) and the model
-      const keyInput = el('input', { type: 'password', class: 'inp', value: App.claude.key(), placeholder: 'sk-ant-…', autocomplete: 'off', spellcheck: 'false', dir: 'ltr',
-        onchange: () => { App.claude.setKey(keyInput.value); keyRemove.hidden = !App.claude.key(); } });
-      const keyRemove = el('button', { class: 'btn', text: t('opt.claudeRemove'), onclick: () => { keyInput.value = ''; App.claude.setKey(''); keyRemove.hidden = true; } });
-      keyRemove.hidden = !App.claude.key();
       main.append(
         el('h2', { class: 'bs-h2', text: t('opt.general') }),
         row('opt.lang', sel('lang', App.i18n.lang, App.i18n.languages.map((l) => ({ value: l.id, label: l.name })), (v) => { App.i18n.lang = null; App.i18n.setLang(v); })),
@@ -186,11 +181,7 @@ namespace App {
         row('opt.dir', sel('defDir', App.i18n.dir(), [{ value: 'rtl', label: t('ps.dirRtl') }, { value: 'ltr', label: t('ps.dirLtr') }])),
         row('opt.font', sel('defFont', 'Arial', fonts)),
         row('opt.size', sel('defSize', App.i18n.lang === 'ar' ? 14 : 11, App.format.SIZES.map((v) => ({ value: v, label: String(v) })))),
-        row('opt.paper', sel('defPaper', 'A4', Object.keys(App.layout.PAPERS).map((k) => ({ value: k, label: k })))),
-        el('h2', { class: 'bs-h2', text: t('opt.claude') }),
-        row('opt.claudeKey', el('div', { class: 'opt-key' }, keyInput, keyRemove)),
-        row('opt.claudeModel', sel('claudeModel', App.claude.MODELS[0].id, App.claude.MODELS.map((m) => ({ value: m.id, label: t(m.desc) })))),
-        el('p', { class: 'muted opt-note' }, t('ai.privacy') + ' ', el('a', { href: 'https://console.anthropic.com/settings/keys', target: '_blank', rel: 'noopener noreferrer', text: t('ai.setup.get') })));
+        row('opt.paper', sel('defPaper', 'A4', Object.keys(App.layout.PAPERS).map((k) => ({ value: k, label: k })))));
     },
 
     page_about(main) {
