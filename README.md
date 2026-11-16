@@ -43,7 +43,7 @@ python3 -m http.server 8765 --directory app
 ```bash
 ./build-web.sh
 ```
-ينتج `dist/web/`: نسخة من `app/` بكود JavaScript مضغوط (minified: بلا تعليقات ولا مسافات، وبأسماء قصيرة) وبلا ملفات `.map` التي تحمل كود TypeScript الأصلي كاملاً.
+ينتج `dist/web/`: نسخة من `app/` بكود JavaScript مضغوط (minified: بلا تعليقات ولا مسافات، وبأسماء قصيرة) وبلا ملفات `.map` التي تحمل كود TypeScript الأصلي كاملاً. وكل ملف يحمّله `index.html` يأخذ عنواناً فيه بصمة محتواه (`?v=…`)، فيرى الزوار النسخة الجديدة عند أول تحديث للصفحة بعد النشر، مع أن المتصفح يحتفظ بالملفات 4 ساعات.
 في Cloudflare Pages: أمر البناء `bash build-web.sh` ومجلد الناتج `dist/web`، ويُنشر الموقع من جديد مع كل رفع (push) إلى `main`.
 يستخدمه `./build-mac.sh` و`./build-windows.sh` أيضاً، فتطبيقا الماك وويندوز يحملان الكود المضغوط. ولتتبّع الأخطاء ابنِ نسخة مقروءة: `QALAM_MINIFY=0 ./build-mac.sh` (ولا تنشرها).
 الضغط يصعّب قراءة الكود ولا يخفيه: لا تضع كلمات مرور أو مفاتيح API في كود الموقع.
@@ -81,7 +81,8 @@ In a browser: run `tsc` (or `tsc --watch`), then open `app/index.html` (or serve
 
 **Publish (web):** `./build-web.sh` compiles the TypeScript and copies `app/` to `dist/web/` with the JavaScript minified
 by esbuild (no comments or spaces, short local names) and without source maps, which would carry the full TypeScript
-source. On Cloudflare Pages: build command `bash build-web.sh`, build output directory `dist/web`; every push to `main`
+source. Every file `index.html` loads gets a versioned address (`?v=` + the start of its SHA-1): browsers may keep
+those files for 4 hours, but `index.html` is checked on every visit, so a new version shows at the next reload. On Cloudflare Pages: build command `bash build-web.sh`, build output directory `dist/web`; every push to `main`
 deploys. `./build-mac.sh` and `./build-windows.sh` package `dist/web/` too, so the apps ship minified code. Put
 `QALAM_MINIFY=0` before any of the three for a readable build with source maps (for debugging; don't publish it).
 Minified code is hard to read, not secret: never put passwords or API keys in the web app.
