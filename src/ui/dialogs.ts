@@ -201,6 +201,26 @@ namespace App {
     });
   }
 
+  /* ---------------- Delete cells (Backspace over some cells of a table, Table › Delete › Delete Cells) ---------------- */
+  function deleteCells() {
+    const s = App.tables.selection();
+    if (!s) return;
+    // like Word; in a right-to-left table the cells after the deleted ones move right, toward the start of their rows
+    const rtl = getComputedStyle(s.table).direction === 'rtl', up = App.tables.canShiftUp(s);
+    const opts: [string, string, boolean][] = [['left', rtl ? 'delCells.right' : 'delCells.left', true], ['up', 'delCells.up', up], ['row', 'delCells.row', true], ['col', 'delCells.col', true]];
+    const radios = opts.map(([value, label, on], i) => {
+      const r = el('input', { type: 'radio', name: 'q-delcells', value });
+      r.checked = i === 0;
+      r.disabled = !on;
+      return r;
+    });
+    UI().dialog({
+      title: t('delCells.title'), width: 300,
+      body: el('div', { class: 'form' }, ...opts.map(([, label], i) => el('label', { class: 'chk' }, radios[i], el('span', { text: t(label) })))),
+      buttons: [{ label: t('dlg.ok'), primary: true, action: () => { const how = radios.find((r) => r.checked).value as any; setTimeout(() => App.tables.deleteCells(how), 0); } }, { label: t('dlg.cancel'), cancel: true }],
+    });
+  }
+
   /* ---------------- Hyperlink ---------------- */
   function linkDialog() {
     const r = Sel.range();
@@ -520,7 +540,7 @@ namespace App {
   App.on('pref:theme', applyTheme);
   App.on('pref:look', () => { applyTheme(); App.layout.drawRuler(); });
 
-  export const dialogs = { find: findDialog, insertTable, splitCells, link: linkDialog, pageSetup, paragraph: paragraphDialog, font: fontDialog, wordCount, symbol: symbolDialog, date: dateDialog, about, shortcuts };
+  export const dialogs = { find: findDialog, insertTable, splitCells, deleteCells, link: linkDialog, pageSetup, paragraph: paragraphDialog, font: fontDialog, wordCount, symbol: symbolDialog, date: dateDialog, about, shortcuts };
 
   App.commands.registerAll({
     find: { label: 'cmd.find', tip: 'tip.find', icon: 'find', shortcut: 'Mod+F', run: () => findDialog('find') },

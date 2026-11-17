@@ -434,7 +434,7 @@ namespace App {
       if (s.inTable) {
         items.push({ type: 'sep' },
           { label: t('ctx.insert'), icon: 'rowBelow', submenu: [it('rowAbove'), it('rowBelow'), it('colLeft'), it('colRight')] },
-          { label: t('ctx.delete'), icon: 'trash', submenu: [it('delRow'), it('delCol'), it('delTable')] },
+          { label: t('ctx.delete'), icon: 'trash', submenu: [it('delCells'), it('delCol'), it('delRow'), it('delTable')] },
           ...(App.commands.available('mergeCells', s) ? [it('mergeCells')] : []), it('splitCells', null, { label: t('ctx.splitCells') }),
           { label: t('cmd.cellShading'), icon: 'shading', submenu: () => [{ type: 'custom', el: UI.colorPanel({ none: t('color.none'), onPick: (c) => App.commands.exec('cellShading', c) }) }] });
       }

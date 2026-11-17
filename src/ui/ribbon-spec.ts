@@ -234,8 +234,9 @@ namespace App {
       { id: 'close', label: 'grp.close', items: [{ cmd: 'closeHF', size: 'big' }] },
     ] },
     { id: 'tableTab', label: 'tab.table', contextual: (s) => !!s.inTable && !s.hf, groups: [
+      { id: 'tableSel', label: 'grp.table', items: [{ cmd: 'tableSelect', size: 'big', menu: () => [it('selectCell'), it('selectCol'), it('selectRow'), it('selectTable')] }] },
       { id: 'rowsCols', label: 'grp.rowsCols', items: [
-        { cmd: 'tableDelete', size: 'big', menu: () => [it('delRow'), it('delCol'), it('delTable')] },
+        { cmd: 'tableDelete', size: 'big', menu: () => [it('delCells'), it('delCol'), it('delRow'), it('delTable')] },
         { cmd: 'rowAbove', size: 'big' }, { type: 'col', items: [{ cmd: 'rowBelow', label: true }, { cmd: 'colLeft', label: true }, { cmd: 'colRight', label: true }] },
       ] },
       { id: 'merge', label: 'grp.merge', items: [{ cmd: 'mergeCells', size: 'big' }, { cmd: 'splitCells', size: 'big' }] },

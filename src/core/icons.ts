@@ -8,6 +8,7 @@ namespace App {
   const T = (x, y, size, txt, extra) => `<text x="${x}" y="${y}" font-size="${size}" ${extra || sans}>${txt}</text>`;
   const page = '<path d="M5 2.5h7l3.5 3.5v11.5H5z"/><path d="M12 2.5V6h3.5"/>';
   const PAGE2 = '<path class="w" d="M6 1.5h7l3.5 3.5v11.5H6z"/><path d="M13 1.5V5h3.5"/>';
+  const GRID3 = '<rect x="2.5" y="3.5" width="15" height="13" rx="1"/><path d="M2.5 7.8h15M2.5 12.2h15M7.5 3.5v13M12.5 3.5v13"/>';
   const BUBBLE = '<path d="M5 3.5h10a1.5 1.5 0 0 1 1.5 1.5v7a1.5 1.5 0 0 1-1.5 1.5H9.5L6 16.5v-3H5A1.5 1.5 0 0 1 3.5 12V5A1.5 1.5 0 0 1 5 3.5z"/>';
 
   const I = {
@@ -107,6 +108,13 @@ namespace App {
     borderAll: '<rect x="3" y="3" width="14" height="14"/><path d="M3 10h14M10 3v14"/>',
     borderNone: '<g opacity=".6" stroke-dasharray="1.5 1.8"><rect x="3" y="3" width="14" height="14"/><path d="M3 10h14M10 3v14"/></g>',
     headerRow: '<rect x="2.5" y="3.5" width="15" height="13" rx="1"/><rect class="af" x="3" y="4" width="14" height="4"/><path d="M2.5 8h15M2.5 12.5h15M7.5 8v8.5M12.5 8v8.5"/>',
+    // Table › Select (the part that gets selected is tinted) and Delete Cells
+    selCell: '<rect class="af" x="7.5" y="7.8" width="5" height="4.4" opacity=".6"/>' + GRID3,
+    selCol: '<rect class="af" x="7.5" y="3.5" width="5" height="13" opacity=".6"/>' + GRID3,
+    selRow: '<rect class="af" x="2.5" y="7.8" width="15" height="4.4" opacity=".6"/>' + GRID3,
+    selTable: '<rect class="af" x="2.5" y="3.5" width="15" height="13" rx="1" opacity=".45"/>' + GRID3,
+    tableSelect: '<rect x="2.5" y="2.5" width="11" height="10" rx="1"/><path d="M2.5 5.8h11M2.5 9.2h11M6.2 2.5v10M9.8 2.5v10"/><path class="w" transform="translate(7.5 7.5) scale(.6)" stroke-width="2.2" d="M5 2.5v13l3.3-3.2 2.4 5 2.2-1-2.4-5H15z"/>',
+    delCells: '<rect x="2.5" y="3.5" width="15" height="13" rx="1"/><path d="M2.5 10h15M10 3.5v13"/><path class="rd" stroke-width="1.8" d="M12 11.6l3.5 3.3M15.5 11.6L12 14.9"/>',
     imgReset: '<path d="M4 10a6 6 0 1 0 2-4.5"/><path d="M4 3.5V6h2.5"/>',
     imgBorder: '<rect x="3" y="3" width="14" height="14" rx="1" stroke-width="2"/><path opacity=".6" d="M3 13l4-4 3 3 2-2 5 5"/>',
     trash: '<path d="M3.5 5.5h13M8 5.5v-2h4v2M5.5 5.5l.8 11h7.4l.8-11"/>',

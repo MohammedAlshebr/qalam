@@ -32,6 +32,16 @@ namespace App {
     to.style.removeProperty('width');
     if (!to.getAttribute('style')) to.removeAttribute('style');
   };
+  const sameRange = (a: Range, b: Range) => a.startContainer === b.startContainer && a.startOffset === b.startOffset && a.endContainer === b.endContainer && a.endOffset === b.endOffset;
+  /** The cell covering slot (r, c), or the nearest cell in that row (rows can be short). */
+  const slotNear = (g: Grid, r: number, c: number): Cell | null => {
+    const slots = g.m[r] || [];
+    for (let d = 0; d <= Math.max(c, slots.length); d++) {
+      if (slots[c - d]) return slots[c - d];
+      if (slots[c + d]) return slots[c + d];
+    }
+    return null;
+  };
 
   const T = {
     build(rows, cols) {
@@ -144,8 +154,11 @@ namespace App {
     /* ---- a block of selected cells ----
      * When the selection runs from one cell to another of the same table, the cells of its rectangle are selected as a
      * block, like Word: they are tinted (the browser's own highlight, which runs through the cells in reading order, is
-     * hidden) and what you do acts on them: formatting goes to each cell, Delete clears them, typing and pasting replace
-     * their contents, copy and cut take them as a table, and anything else inserted goes into the first cell. */
+     * hidden) and what you do acts on them: formatting goes to each cell, Delete clears them, Backspace deletes them
+     * (deleteBlock), typing and pasting replace their contents, copy and cut take them as a table, and anything else
+     * inserted goes into the first cell. A single cell is a block too when it was picked as a cell (pick: the cell
+     * selection bar, Table › Select › Select Cell), as in Word, where that selects the cell, not just its text. */
+    picked: null as Range | null,
     block(): CellSelection | null {
       const r = Sel.range();
       if (!r || r.collapsed) return null;
@@ -154,8 +167,43 @@ namespace App {
       const a = T.cellAt(s.table, r.startContainer, r.startOffset, false), b = T.cellAt(s.table, r.endContainer, r.endOffset, true);
       const ws = window.getSelection();
       const many = !!ws && ws.rangeCount > 1; // Firefox: one range per selected cell
-      return a && b && (a !== b || many) && s.cells.length > 1 ? s : null;
+      if (a && b && (a !== b || many) && s.cells.length > 1) return s;
+      if (a && a === b && T.picked && sameRange(r, T.picked)) return s;
+      T.picked = null;
+      return null;
     },
+
+    /** Select cells a to z (in either order) as a block of whole cells, even when it is one cell (see block()). */
+    pick(a: Cell, z: Cell) {
+      if (a !== z && a.compareDocumentPosition(z) & Node.DOCUMENT_POSITION_PRECEDING) [a, z] = [z, a];
+      E().focus(false);
+      T.selectCells(a, z);
+      const r = Sel.get();
+      T.picked = r ? r.cloneRange() : null;
+      T.paint();
+    },
+    /** Pick the cells of grid rows r0…r1 and columns c0…c1 (given in any order; merged cells make it bigger). */
+    pickRect(table, r0: number, c0: number, r1: number, c1: number) {
+      const g = T.grid(table), last = g.rows.length - 1;
+      if (last < 0 || !g.cols) return;
+      const ra = U.clamp(Math.min(r0, r1), 0, last), rb = U.clamp(Math.max(r0, r1), 0, last);
+      const ca = U.clamp(Math.min(c0, c1), 0, g.cols - 1), cb = U.clamp(Math.max(c0, c1), 0, g.cols - 1);
+      const a = slotNear(g, ra, ca), z = slotNear(g, rb, cb);
+      if (a && z) T.pick(a, z);
+    },
+    /** Table › Select, like Word: the cells, rows or columns the selection is in, or the whole table. */
+    selectPart(kind: 'cell' | 'row' | 'col' | 'table') {
+      const s = T.selection();
+      if (!s) return;
+      const { table, g, rect: { r0, r1, c0, c1 } } = s, R = g.rows.length - 1, C = g.cols - 1;
+      if (kind === 'cell') T.pickRect(table, r0, c0, r1, c1);
+      else if (kind === 'row') T.pickRect(table, r0, 0, r1, C);
+      else if (kind === 'col') T.pickRect(table, 0, c0, R, c1);
+      else T.pickRect(table, 0, 0, R, C);
+    },
+    /** The block takes whole rows (nothing else in its rows) or whole columns (nothing else in its columns). */
+    wholeRows: (b: CellSelection) => b.g.m.slice(b.rect.r0, b.rect.r1 + 1).every((slots) => slots.every((x, c) => !x || (c >= b.rect.c0 && c <= b.rect.c1))),
+    wholeCols: (b: CellSelection) => b.g.m.every((slots, r) => (r >= b.rect.r0 && r <= b.rect.r1) || slots.slice(b.rect.c0, b.rect.c1 + 1).every((x) => !x)),
 
     /** Tint the selected block; runs on every selection change and after each layout pass (which strips the tint). */
     paint() {
@@ -182,9 +230,8 @@ namespace App {
     /** Select the block again (from its top-left cell to its bottom-right one), e.g. after formatting each cell. */
     selectBlock(b: CellSelection) {
       if (!b.table.isConnected) return;
-      const g = T.grid(b.table), { r0, r1, c0, c1 } = b.rect;
-      const a = g.m[r0] && g.m[r0][c0], z = g.m[r1] && g.m[r1][c1];
-      if (a && z) T.selectCells(a, z);
+      const { r0, r1, c0, c1 } = b.rect;
+      T.pickRect(b.table, r0, c0, r1, c1);
     },
 
     /** Run fn once per cell of a selected block, with the selection on that cell's contents (one undo step; the block
@@ -226,6 +273,8 @@ namespace App {
       const b = T.block();
       if (!b) return false;
       e.preventDefault();
+      // Backspace deletes the cells themselves, Delete only their contents (with Track Changes on, both clear them)
+      if (t === 'deleteContentBackward' && !(App.track && App.track.active())) { T.deleteBlock(b); return true; }
       const text = typing ? (e.data != null ? e.data : e.dataTransfer ? e.dataTransfer.getData('text/plain') : '') : '';
       E().change(() => {
         T.clearBlock(b);
@@ -564,6 +613,57 @@ namespace App {
       });
     },
 
+    /** Backspace over a selected block, like Word: whole rows, whole columns or the whole table are deleted; for other
+     *  cells the Delete Cells dialog asks how. */
+    deleteBlock(b: CellSelection) {
+      const rows = T.wholeRows(b), cols = T.wholeCols(b);
+      if (rows && cols) T.deleteTable();
+      else if (rows) T.deleteRow();
+      else if (cols) T.deleteCol();
+      else App.dialogs.deleteCells();
+    },
+
+    /** Shift cells up moves contents within columns, so it needs plain (unmerged) cells from the selection down. */
+    canShiftUp(s: CellSelection) {
+      const { g, rect: { r0, c0, c1 } } = s;
+      for (let r = r0; r < g.rows.length; r++) for (let c = c0; c <= c1; c++) {
+        const x = g.m[r][c], p = x && g.pos.get(x);
+        if (!p || p.rs > 1 || p.cs > 1) return false;
+      }
+      return true;
+    },
+    /** Table › Delete › Delete Cells (how Word does each):
+     *  'left'  the selected cells go and the cells after them in their rows move up to the start (rows get shorter);
+     *  'up'    the contents of the cells below move up into their place and the bottom cells are left empty;
+     *  'row' / 'col'  their whole rows or columns are deleted. */
+    deleteCells(how: 'left' | 'up' | 'row' | 'col') {
+      if (how === 'row') { T.deleteRow(); return; }
+      if (how === 'col') { T.deleteCol(); return; }
+      E().change(() => {
+        const s = T.selection();
+        if (!s) return;
+        const { table, g, rect: { r0, r1, c0, c1 } } = s;
+        if (how === 'left') {
+          T.keepWidths(table, g);
+          s.cells.forEach((x) => x.remove());
+          T.tidy(table);
+          if (!table.querySelector('td,th')) T._removeTable(table);
+          else T.caretAt(table, r0, c0);
+          return;
+        }
+        if (!T.canShiftUp(s)) return;
+        const h = r1 - r0 + 1;
+        for (let c = c0; c <= c1; c++) {
+          const col = g.m.slice(r0).map((slots) => slots[c]);
+          col.forEach((x, i) => { // each source is read before its own turn comes
+            if (col[i + h]) x.replaceChildren(...Array.from(col[i + h].childNodes));
+            else x.innerHTML = '<p><br></p>';
+          });
+        }
+        Sel.caretStart(g.m[r0][c0]);
+      });
+    },
+
     deleteTable() { E().change(() => { const c = T.context(); if (c) T._removeTable(c.table); }); },
     _removeTable(table) {
       const p = document.createElement('p');
@@ -623,6 +723,12 @@ namespace App {
     delRow: { label: 'cmd.delRow', icon: 'trash', run: () => T.deleteRow(), enabled: inTable },
     delCol: { label: 'cmd.delCol', icon: 'trash', run: () => T.deleteCol(), enabled: inTable },
     delTable: { label: 'cmd.delTable', icon: 'delTable', run: () => T.deleteTable(), enabled: inTable },
+    delCells: { label: 'cmd.delCells', icon: 'delCells', run: () => App.dialogs.deleteCells(), enabled: inTable },
+    tableSelect: { label: 'cmd.select', tip: 'tip.tableSelect', icon: 'tableSelect', run: () => T.selectPart('cell'), enabled: inTable },
+    selectCell: { label: 'cmd.selectCell', icon: 'selCell', run: () => T.selectPart('cell'), enabled: inTable },
+    selectCol: { label: 'cmd.selectCol', icon: 'selCol', run: () => T.selectPart('col'), enabled: inTable },
+    selectRow: { label: 'cmd.selectRow', icon: 'selRow', run: () => T.selectPart('row'), enabled: inTable },
+    selectTable: { label: 'cmd.selectTable', icon: 'selTable', run: () => T.selectPart('table'), enabled: inTable },
     mergeCells: { label: 'cmd.mergeCells', tip: 'tip.mergeCells', icon: 'mergeCells', run: () => T.merge(), enabled: (s) => inTable(s) && T.canMerge() },
     splitCells: { label: 'cmd.splitCells', tip: 'tip.splitCells', icon: 'splitCells', run: (rc) => { if (rc) T.split(rc[0], rc[1]); else App.dialogs.splitCells(); }, enabled: inTable },
     tableBorders: { label: 'cmd.tableBorders', icon: 'borderAll', run: (on) => T.borders(on !== false), enabled: inTable },

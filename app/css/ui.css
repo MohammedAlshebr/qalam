@@ -207,6 +207,11 @@ html[lang="ar"] .rbtn { font-size: 12.5px; }
 body.view-web #workspace { background: var(--page-color); }
 #overlay { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
 .img-overlay { position: absolute; outline: 1.5px solid var(--accent); pointer-events: none; }
+/* Word's table move handle at a table's top start corner: selects the table (table-select.ts) */
+.tbl-handle { position: absolute; display: none; box-sizing: border-box; border: 1px solid #8a8a8a; background: #fff; color: #3b3b3b; cursor: move; pointer-events: auto; }
+.tbl-handle.on { display: block; }
+.tbl-handle svg { display: block; width: 100%; height: 100%; }
+@media print { .tbl-handle { display: none !important; } }
 .img-overlay[hidden] { display: none; }
 .img-handle { position: absolute; width: 10px; height: 10px; background: #fff; border: 1.5px solid var(--accent); border-radius: 50%; pointer-events: auto; }
 .h-nw { left: -6px; top: -6px; cursor: nwse-resize; } .h-ne { right: -6px; top: -6px; cursor: nesw-resize; }

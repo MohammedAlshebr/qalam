@@ -46,6 +46,7 @@ namespace App {
     App.comments.init();
     App.shapes.init();
     App.ink.init();
+    App.tableSelect.init();
     App.layout.applySettings();
     App.images.init();
     App.ui.initTooltips();
