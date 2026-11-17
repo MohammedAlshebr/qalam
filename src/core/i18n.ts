@@ -772,11 +772,14 @@ namespace App {
     },
   };
 
-  /** The interface language when the user hasn't picked one (File › Options, View › Language): the first of the
-   *  system's or browser's preferred languages that Qalam has (Arabic, German, English), else English. The Mac and
-   *  Windows apps give the system's own list as window.systemLanguages before this runs. */
+  /** The interface language when the user hasn't picked one (File › Options, View › Language).
+   *  - The website (and the app installed from it) opens in English, whatever the browser's language.
+   *  - The Mac and Windows apps follow the system: the first of its preferred languages that Qalam has (Arabic, German,
+   *    English), else English. They give the system's list as window.systemLanguages before this runs.
+   *  (The same in Jadwal and Bayan, at the user's request.) */
   function autoLang(): string {
-    const wanted: readonly string[] = window.systemLanguages || navigator.languages || [navigator.language];
+    const wanted = window.systemLanguages;
+    if (!wanted) return 'en';
     for (const tag of wanted) {
       const code = String(tag || '').toLowerCase().split(/[-_]/)[0];
       if (code in STRINGS) return code;

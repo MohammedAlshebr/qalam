@@ -117,7 +117,9 @@ the right one). `--x64` builds x64 only. The app, uninstaller and installer are 
   (EV certificates no longer skip this). An MSIX package published in the Microsoft Store is re-signed by Microsoft and doesn't warn.
 - The installer lets you pick the folder, adds Start-menu and desktop shortcuts, and offers Qalam for .docx, .html, .txt and .md.
 
-The interface is Arabic by default; switch to English from **View › English** (عرض ← English) or **File › Options**.
+The interface speaks Arabic, English and German. The website opens in English the first time; the Mac and Windows apps
+follow the system's language (Arabic, German, otherwise English). Switch from **View › Language** (عرض ← اللغة) or
+**File › Options**; the choice is remembered.
 
 **Tables:** Insert › Table (grid picker or dialog). The Table tab, shown while the caret is in a table, inserts and deletes
 rows and columns, merges and splits cells (Merge Cells joins the selected block of cells, Split Cells divides cells into
