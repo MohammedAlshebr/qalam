@@ -2,8 +2,9 @@
  *
  * Pen, Pencil and Highlighter strokes become ink drawings: shapes of type 'ink' (see shapes.ts) that float in front
  * of the text, so they can be selected, moved, resized, rotated, wrapped, stacked and deleted like any shape. A new
- * stroke joins the drawing it touches (or the one just drawn), otherwise it starts a drawing of its own.
- * A drawing keeps its strokes in data-ink, checked whenever a document is opened or pasted:
+ * stroke joins the drawing it touches (or the one just drawn), otherwise it starts a drawing of its own. Pens draw on
+ * the paper only: nothing in the gaps between pages or beside them, and a stroke that runs off the sheet it started on
+ * is cut off at its edge. A drawing keeps its strokes in data-ink, checked whenever a document is opened or pasted:
  *   tool;#RRGGBB;width;x,y x,y …|tool;…    tool p = pen, c = pencil, h = highlighter; width and points in px,
  *   points measured from the drawing's top-left at the size data-inkw × data-inkh (resizing scales them).
  * Eraser removes the strokes it touches; Lasso Select lifts the strokes inside a loop into a drawing of their own;
@@ -52,6 +53,27 @@ namespace App {
     }
     return inside;
   }
+  /** The parts of a stroke (its points) inside the box b: where it leaves the box it is cut at the edge, so one stroke
+   *  can come out as several pieces, or none. A lone point (a tap) is moved inside instead. */
+  function clipToBox(pts: number[][], b: { x0: number; y0: number; x1: number; y1: number }): number[][][] {
+    if (pts.length === 1) return [[[Math.min(b.x1, Math.max(b.x0, pts[0][0])), Math.min(b.y1, Math.max(b.y0, pts[0][1]))]]];
+    const at = (p: number[], q: number[], k: number) => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k];
+    const out: number[][][] = [];
+    let cur: number[][] = null;
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], c = pts[i], dx = c[0] - a[0], dy = c[1] - a[1];
+      let k0 = 0, k1 = 1;                                    // Liang–Barsky: the stretch k0…k1 of a→c inside the box
+      for (const [p, q] of [[-dx, a[0] - b.x0], [dx, b.x1 - a[0]], [-dy, a[1] - b.y0], [dy, b.y1 - a[1]]]) {
+        if (!p) { if (q < 0) { k0 = 1; k1 = 0; } continue; }
+        if (p < 0) k0 = Math.max(k0, q / p); else k1 = Math.min(k1, q / p);
+      }
+      if (k0 > k1) { cur = null; continue; }
+      if (!cur || k0 > 0) out.push((cur = [at(a, c, k0)]));
+      cur.push(k1 < 1 ? at(a, c, k1) : c);
+      if (k1 < 1) cur = null;
+    }
+    return out;
+  }
 
   const I = {
     tool: null as null | InkTool | 'eraser' | 'lasso',
@@ -63,6 +85,11 @@ namespace App {
     init() {
       const docroot = document.getElementById('docroot');
       docroot.addEventListener('pointerdown', (e) => I.onDown(e), true);
+      // a pen off the paper (between pages, beside them) won't draw: the usual pointer shows it there
+      docroot.addEventListener('pointermove', (e) => {
+        const off = isPen(I.tool) && !I.paperAt(e.clientX, e.clientY);
+        if (off !== docroot.classList.contains('ink-off')) docroot.classList.toggle('ink-off', off);
+      }, { passive: true });
       // while a drawing tool is on, the page doesn't select text, shapes or pictures
       ['mousedown', 'click', 'dblclick'].forEach((type) => window.addEventListener(type, (e) => {
         if (I.tool && I.inPage(e.target)) { e.preventDefault(); e.stopPropagation(); }
@@ -82,6 +109,14 @@ namespace App {
     inPage: (n) => !!n && n.nodeType === 1 && document.getElementById('docroot').contains(n),
     isInk: (sh) => !!sh && sh.dataset && sh.dataset.shape === 'ink',
     drawings: () => S().all().filter((x) => I.isInk(x)),
+    /** The sheet of paper under a point on screen (its box in document px), or null between pages and beside them. */
+    paperAt(cx: number, cy: number) {
+      const g = L().g;
+      if (!g || L().view !== 'print') return null;
+      const p = S().toDoc(cx, cy), i = Math.floor(p.y / g.STEP);
+      if (i < 0 || i >= (L().pages || 1) || p.x < 0 || p.x > g.PW || p.y > i * g.STEP + g.PH) return null;
+      return { x: 0, y: i * g.STEP, w: g.PW, h: g.PH };
+    },
 
     /* ---------------- tools and pens ---------------- */
     setTool(tool) {
@@ -97,6 +132,7 @@ namespace App {
       I.tool = tool;
       I.active = null;
       document.body.classList.toggle('ink-mode', !!tool);
+      document.getElementById('docroot').classList.remove('ink-off');
       I.updateCursor();
       E().updateState();
     },
@@ -286,11 +322,13 @@ namespace App {
       e.preventDefault();
       e.stopPropagation();
       App.ui.closeAll();
+      const paper = isPen(I.tool) ? I.paperAt(e.clientX, e.clientY) : null;
+      if (isPen(I.tool) && !paper) return;                    // off the paper a pen doesn't draw
       const root = e.currentTarget as HTMLElement;
       try { root.setPointerCapture(e.pointerId); } catch (err) { /* the pointer may be gone already */ }
       if (I.tool === 'eraser') I.erase(e, root);
       else if (I.tool === 'lasso') I.lasso(e, root);
-      else I.draw(e, root);
+      else I.draw(e, root, paper);
     },
     /** Follow one pointer until it is lifted: onMove(event) for every position (coalesced ones too), then onUp(). */
     track(e: PointerEvent, root: HTMLElement, onMove: (ev: PointerEvent) => void, onUp: () => void) {
@@ -319,27 +357,35 @@ namespace App {
       document.getElementById('overlay').appendChild(svg);
       return svg;
     },
-    draw(e: PointerEvent, root: HTMLElement) {
+    /** A pen stroke on the sheet of paper it starts on (paper: its box). Where the pointer leaves the paper the stroke
+     *  is cut off, half its width inside the edge so that none of the ink, its round ends included, lies outside. */
+    draw(e: PointerEvent, root: HTMLElement, paper: { x: number; y: number; w: number; h: number }) {
       const tool = I.tool as InkTool, pen = I.pen(tool), pts: number[][] = [];
       const st: InkStroke = { tool, color: pen.color, w: pen.w, pts };
+      const m = Math.min(pen.w / 2, paper.w / 4, paper.h / 4);
+      const box = { x0: paper.x + m, y0: paper.y + m, x1: paper.x + paper.w - m, y1: paper.y + paper.h - m };
       const live = I.liveSvg(I.strokeAttrs(st).replace(/ filter="[^"]*"/, '')), path = live.firstChild as SVGPathElement;
       const add = (ev: PointerEvent) => {
         const p = S().toDoc(ev.clientX, ev.clientY), last = pts[pts.length - 1];
         if (!last || Math.hypot(p.x - last[0], p.y - last[1]) * (L().zoom || 1) >= 0.6) pts.push([p.x, p.y]);
       };
+      const show = () => path.setAttribute('d', clipToBox(pts, box).map((q) => I.pathD(q, 1, 1)).join(''));
       add(e);
-      path.setAttribute('d', I.pathD(pts, 1, 1));
-      I.track(e, root, (ev) => { add(ev); path.setAttribute('d', I.pathD(pts, 1, 1)); }, () => { live.remove(); I.finishStroke(st); });
+      show();
+      I.track(e, root, (ev) => { add(ev); show(); }, () => { live.remove(); I.finishStroke(st, clipToBox(pts, box)); });
     },
-    finishStroke(st: InkStroke) {
-      if (!st.pts.length) return;
-      st.pts = simplify(st.pts, 0.3 / (L().zoom || 1));
-      if (I.toShape && st.tool !== 'h' && I.toShapeStroke(st)) return;
-      const box = I.bboxOf([st]);
+    /** A finished stroke (the pieces of it on the paper) goes into a drawing: the one just drawn or one it touches,
+     *  otherwise a new one. */
+    finishStroke(st: InkStroke, pieces: number[][][]) {
+      const eps = 0.3 / (L().zoom || 1);
+      const list: InkStroke[] = pieces.map((q) => Object.assign({}, st, { pts: simplify(q, eps) }));
+      if (!list.length) return;
+      if (list.length === 1 && I.toShape && st.tool !== 'h' && I.toShapeStroke(list[0])) return;
+      const box = I.bboxOf(list);
       E().change(() => {
         const target = I.target(box);
-        if (target) { I.refit(target, I.docStrokes(target).concat([st])); I.active = target; }
-        else I.active = I.create([st]);
+        if (target) { I.refit(target, I.docStrokes(target).concat(list)); I.active = target; }
+        else I.active = I.create(list);
       }, { focus: false });
       if (I.active && S().TEXT_WRAPS.has(S().wrap(I.active))) L().schedule();
     },

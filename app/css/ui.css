@@ -486,6 +486,7 @@ body.shape-moving, body.shape-moving * { cursor: move !important; }
 .shape-ui.editing .sh-rot, .shape-ui.editing .sh-rotline { display: none; }
 /* Draw tab: ink */
 body.ink-mode #docroot, body.ink-mode #docroot * { cursor: var(--ink-cursor, crosshair) !important; }
+body.ink-mode #docroot.ink-off, body.ink-mode #docroot.ink-off * { cursor: default !important; } /* a pen off the paper */
 body.ink-mode #docroot { touch-action: none; }
 body.ink-mode #editor { caret-color: transparent; }
 .ink-live { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; z-index: 7; }

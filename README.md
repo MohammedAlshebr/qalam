@@ -133,7 +133,8 @@ order, align, rotate/flip and size. Shapes are saved to and read from Word files
 
 **Draw:** the Draw tab writes and draws on the page with ink, like Word: Pen, Pencil (grainy) and Highlighter (see-through),
 each with its own colour and thickness (click a chosen pen again, or its arrow); Eraser rubs out whole strokes; Lasso Select
-lifts the strokes inside a loop into their own drawing; Select (or Esc, or another tab) goes back to editing. Strokes drawn
+lifts the strokes inside a loop into their own drawing; Select (or Esc, or another tab) goes back to editing. Pens draw on
+the paper only: not between or beside the pages, and a stroke that runs off its page is cut off at the edge. Strokes drawn
 close together form one ink drawing, which floats in front of the text and is moved, resized, rotated, wrapped, recoloured
 (Shape Outline) and thickened (Weight) like a shape. Ink to Shape turns lines, rectangles, diamonds, triangles and ovals you
 draw into neat shapes; Ink Replay draws the ink again stroke by stroke. Ink is saved to Word files as freeform shapes, which
