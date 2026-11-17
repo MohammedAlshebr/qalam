@@ -59,7 +59,7 @@ python3 -m http.server 8765 --directory app
 |---|---|
 | **العربية** | واجهة عربية بالكامل ومعكوسة (من اليمين لليسار) · اتجاه النص لكل فقرة (Ctrl + Shift الأيمن/الأيسر مثل Word) · ترقيم عربي (١، ٢، ٣ / أ، ب، ت / أبجد) · تاريخ هجري وميلادي · بحث يتجاهل التشكيل والتطويل وأشكال الألف · خطوط عربية من النظام · تصدير ‎.docx مع خصائص الاتجاه والخط العربي (`bidi`/`rtl`/`bCs`/`szCs`) |
 | **الصفحات** | صفحات حقيقية بتخطيط الطباعة (A4، Letter، …) · هوامش واتجاه عمودي/أفقي · انتقال الأسطر بين الصفحات تلقائياً · فواصل صفحات · تقسيم الجداول بين الصفحات · رأس وتذييل وأرقام صفحات «الصفحة X من Y» · مسطرة · تكبير/تصغير · تخطيط ويب · وضع التركيز |
-| **التنسيق** | شريط الأدوات المصغر فوق القائمة المختصرة مثل Word (الخط والحجم وغامق ومائل وتسطير ولون الخط والتمييز ونسخ التنسيق والتعداد النقطي والأنماط وتعليق جديد) · الخط والحجم واللون والتمييز · غامق/مائل/تسطير/يتوسطه خط/مرتفع/منخفض · تغيير حالة الأحرف · نسخ التنسيق · مسح التنسيق · المحاذاة · التباعد · المسافة البادئة · التظليل والحدود · قوائم نقطية ومرقمة متعددة المستويات |
+| **التنسيق** | شريط الأدوات المصغر مثل Word (الخط والحجم وغامق ومائل وتسطير ولون الخط والتمييز ونسخ التنسيق والتعداد النقطي والأنماط وتعليق جديد) فوق القائمة المختصرة، ويظهر باهتاً عند تحديد نص بالفأرة (يمكن إيقافه من ملف ← خيارات) · الخط والحجم واللون والتمييز · غامق/مائل/تسطير/يتوسطه خط/مرتفع/منخفض · تغيير حالة الأحرف · نسخ التنسيق · مسح التنسيق · المحاذاة · التباعد · المسافة البادئة · التظليل والحدود · قوائم نقطية ومرقمة متعددة المستويات |
 | **الأنماط** | عادي، بلا تباعد، العنوان، عنوان فرعي، عنوان 1–4، اقتباس، اقتباس مكثف |
 | **الإدراج** | جداول (منتقي الشبكة؛ ومن تبويب «جدول»: إدراج الصفوف والأعمدة وحذفها، دمج الخلايا وتقسيمها، صف الرأس، الحدود، التظليل؛ والسحب عبر الخلايا يحددها ككتلة مثل Word فيُطبَّق التنسيق والحذف والكتابة والنسخ على الخلايا كاملة؛ وتحديد أجزاء الجدول كما في Word: نقرة على الحافة الداخلية لبداية الخلية تحدد الخلية ونقرتان تحددان صفها، ونقرة بجانب الصف في الهامش تحدد الصف، ونقرة فوق الحد العلوي للعمود تحدد العمود، والمقبض في زاوية الجدول يحدده كله؛ وBackspace يحذف الصفوف أو الأعمدة المحددة أو الجدول، ولغيرها يفتح «حذف خلايا»)، صور (من الملف أو بالسحب والإفلات أو اللصق)، ارتباطات، رموز، تاريخ ووقت، خط أفقي، صفحة فارغة |
 | **الصور** | تبويب «تنسيق الصورة» مثل Word: تصحيحات (السطوع والتباين)، اللون (التشبع وإعادة التلوين: تدرّج رمادي، بني داكن، باهت، أبيض وأسود)، الشفافية، تغيير الصورة، إعادة تعيين الصورة · أنماط الصور (12 نمطاً: إطارات، ظلال، زوايا مستديرة، بيضاوي، انعكاس، حواف ناعمة) وحد الصورة وتأثيراتها · اقتصاص بسحب المقابض السوداء · **التفاف النص** كما في Word: على السطر مع النص، مربع، ضيق، خلال، أعلى وأسفل، خلف النص، أمام النص — من زر «خيارات التخطيط» بجانب الصورة أو من الشريط أو القائمة المختصرة أو قائمة «تنسيق» في شريط قوائم الماك؛ يلتف النص على الجانب الأعرض وتتحرك الصورة مع فقرتها · الموضع (على السطر أو 9 مواضع في الصفحة) · إحضار للأمام/إرسال للخلف، محاذاة، تدوير وقلب، الارتفاع والعرض مع الحفاظ على النسبة · نص بديل · كل ذلك يُحفظ في ملفات Word ويُقرأ منها |
@@ -121,9 +121,11 @@ The interface speaks Arabic, English and German. The website opens in English th
 follow the system's language (Arabic, German, otherwise English). Switch from **View › Language** (عرض ← اللغة) or
 **File › Options**; the choice is remembered.
 
-**Mini toolbar:** right-clicking text opens Word's mini toolbar above the menu: font, size, bold, italic, underline,
-font color, highlight, Format Painter, bullets, styles and New Comment. It stays open while you use it and closes when
-you click elsewhere, type, press Escape or pick a command from the menu.
+**Mini toolbar:** Word's mini toolbar has font, size, bold, italic, underline, font color, highlight, Format Painter,
+bullets, styles and New Comment. Right-clicking text opens it above the menu, and it stays open while you use it.
+Selecting text with the mouse shows it faded above the pointer, like Word for Windows: it comes clear as the pointer
+nears it and goes away when the pointer moves off (File › Options › Show Mini Toolbar on selection turns that off).
+It closes when you click elsewhere, type, press Escape or pick a command from the menu.
 
 **Tables:** Insert › Table (grid picker or dialog). The Table tab, shown while the caret is in a table, inserts and deletes
 rows and columns, merges and splits cells (Merge Cells joins the selected block of cells, Split Cells divides cells into

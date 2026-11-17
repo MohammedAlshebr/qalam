@@ -174,6 +174,7 @@ namespace App {
         row('opt.theme', sel('theme', 'light', [{ value: 'light', label: t('opt.light') }, { value: 'dark', label: t('opt.dark') }])),
         ...(App.native.glass ? [row('opt.look', sel('look', 'classic', [{ value: 'classic', label: t('opt.lookClassic') }, { value: 'glass', label: t('opt.lookGlass') }]))] : []),
         row('opt.units', sel('units', 'cm', [{ value: 'cm', label: t('opt.cm') }, { value: 'in', label: t('opt.in') }], () => { App.ribbon.render(); App.layout.drawRuler(); })),
+        row('opt.miniToolbar', sel('miniToolbar', true, [{ value: 'true', label: t('opt.on') }, { value: 'false', label: t('opt.off') }], (v) => App.prefs.set('miniToolbar', v === 'true'))),
         row('opt.author', el('input', { class: 'inp', value: App.prefs.get('author', ''), placeholder: App.user.name(), onchange: (e) => { App.prefs.set('author', e.target.value.trim()); App.emit('user'); } })),
         row('opt.initials', el('input', { class: 'inp', value: App.prefs.get('initials', ''), placeholder: App.user.initials(), maxlength: '6', onchange: (e) => { App.prefs.set('initials', e.target.value.trim()); App.emit('user'); } })),
         row('opt.autosave', sel('autosave', true, [{ value: 'true', label: t('opt.on') }, { value: 'false', label: t('opt.off') }].map((o) => o), (v) => App.prefs.set('autosave', v === 'true'))),
