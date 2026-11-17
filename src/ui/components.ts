@@ -439,7 +439,8 @@ namespace App {
           { label: t('cmd.cellShading'), icon: 'shading', submenu: () => [{ type: 'custom', el: UI.colorPanel({ none: t('color.none'), onPick: (c) => App.commands.exec('cellShading', c) }) }] });
       }
       items.push({ type: 'sep' }, { label: t('ctx.spellHint'), disabled: true, cls: 'hint' });
-      UI.menu(items, { x, y });
+      const pop = UI.menu(items, { x, y });
+      App.miniToolbar.open(pop.el, { x, y }); // Word's mini toolbar above the menu
     },
   };
   export const ui = UI;

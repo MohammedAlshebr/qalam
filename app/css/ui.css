@@ -253,6 +253,12 @@ body.focus-mode #workspace { background: var(--focus-bg); }
 
 /* ---------------- menus & popups ---------------- */
 #layer { position: fixed; inset: 0; pointer-events: none; z-index: 2500; }
+/* Word's mini toolbar above the right-click menu (mini-toolbar.ts): the ribbon's own controls in a floating bar */
+.mini-tb { position: fixed; pointer-events: auto; display: flex; align-items: center; gap: 2px; padding: 5px 6px; white-space: nowrap;
+  background: var(--menu-bg); color: var(--fg); border: 1px solid var(--menu-border); border-radius: 8px; box-shadow: var(--menu-shadow); }
+.mini-tb .rcombo { margin-inline-end: 0; }
+.mini-tb .rsep { height: 22px; margin: 0 3px; }
+.mini-styles { display: grid; grid-template-columns: repeat(4, 82px); gap: 2px; padding: 2px; }
 .menu { position: fixed; pointer-events: auto; min-width: 190px; max-width: 420px; max-height: 76vh; overflow: auto; padding: 4px; background: var(--menu-bg); color: var(--fg); border: 1px solid var(--menu-border); border-radius: 8px; box-shadow: var(--menu-shadow); }
 .mi { display: flex; align-items: center; gap: 10px; min-height: 30px; padding: 0 10px; border-radius: 5px; white-space: nowrap; cursor: default; outline: none; }
 .mi:hover, .mi:focus { background: var(--hover); }

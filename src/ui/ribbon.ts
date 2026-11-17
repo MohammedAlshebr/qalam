@@ -308,9 +308,39 @@ namespace App {
       if (panel.scrollWidth > panel.clientWidth + 2) ribbon.classList.add('compact');
     },
 
+    /** Build controls for somewhere other than the ribbon (the mini toolbar): their nodes, and the list sync() keeps
+     *  showing the selection's formatting. */
+    build(items: any[]) {
+      const saved = this.controls;
+      this.controls = [];
+      try {
+        const nodes = items.map((c) => this.control(c));
+        return { nodes, list: this.controls };
+      } finally {
+        this.controls = saved;
+      }
+    },
+
     update(force?) {
+      this.sync(this.controls, force);
       const s = App.state || ({} as EditorState);
-      for (const { node, c, cmd } of this.controls) {
+      const tabbar = document.getElementById('tabbar');
+      App.ribbonSpec.forEach((tab) => {
+        if (!tab.contextual) return;
+        const vis = !!tab.contextual(s);
+        const btn = tabbar.querySelector(`[data-tab="${tab.id}"]`);
+        if (!btn || btn.hidden === !vis) return;
+        btn.hidden = !vis;
+        if (vis && tab.autoSelect) this.select(tab.id, true);
+        if (!vis && this.active === tab.id) this.select('home', true);
+      });
+      this.updateQat();
+    },
+
+    /** Enable/disable controls and show the selection's state on them (on, values). */
+    sync(list, force?) {
+      const s = App.state || ({} as EditorState);
+      for (const { node, c, cmd } of list) {
         if (!cmd) continue;
         {
           const en = App.commands.available(cmd.id, s);
@@ -329,17 +359,6 @@ namespace App {
           default: if (cmd.active) node.classList.toggle('on', !!cmd.active(s));
         }
       }
-      const tabbar = document.getElementById('tabbar');
-      App.ribbonSpec.forEach((tab) => {
-        if (!tab.contextual) return;
-        const vis = !!tab.contextual(s);
-        const btn = tabbar.querySelector(`[data-tab="${tab.id}"]`);
-        if (!btn || btn.hidden === !vis) return;
-        btn.hidden = !vis;
-        if (vis && tab.autoSelect) this.select(tab.id, true);
-        if (!vis && this.active === tab.id) this.select('home', true);
-      });
-      this.updateQat();
     },
 
     updateQat() {

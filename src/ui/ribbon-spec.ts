@@ -135,6 +135,21 @@ namespace App {
     return opts;
   };
 
+  /** The mini toolbar's Styles button: the style gallery as a drop-down. */
+  const styleMenu = () => {
+    const el = App.util.el, cur = App.commands.get('style').value(App.state || ({} as EditorState));
+    const box = el('div', { class: 'mini-styles' });
+    App.format.STYLES.filter((s) => s.id !== 'code').forEach((s) => {
+      const name = t('style.' + s.id);
+      const item = el('button', { class: 'gal-item' + (s.id === cur ? ' on' : ''), 'data-style': s.id, title: name },
+        el('div', { class: 'gal-prev doc' }, el(s.tag.toLowerCase(), { class: s.cls || null, text: ar() ? 'أبجد هـ' : 'AaBbCc' })), el('div', { class: 'gal-name', text: name }));
+      item.addEventListener('mousedown', (e) => e.preventDefault());
+      item.addEventListener('click', () => { App.ui.closeAll(); App.commands.exec('style', s.id); });
+      box.appendChild(item);
+    });
+    return [{ type: 'custom', el: box }];
+  };
+
   export const ribbonSpec = [
     { id: 'home', label: 'tab.home', groups: [
       { id: 'clipboard', label: 'grp.clipboard', items: [
@@ -286,5 +301,17 @@ namespace App {
       ] },
       { id: 'size', label: 'grp.size', items: [{ cmd: 'picCrop', size: 'big' }, { type: 'col', items: [{ type: 'spin', cmd: 'shapeHeight', step: 'len' }, { type: 'spin', cmd: 'shapeWidth', step: 'len' }] }] },
     ] },
+  ];
+
+  /** Word's mini toolbar over the right-click menu on text (ui/mini-toolbar.ts), with Word's buttons in Word's order. */
+  export const miniToolbarSpec = [
+    { type: 'combo', cmd: 'fontName', width: 92, options: fontOptions },
+    { type: 'combo', cmd: 'fontSize', width: 30, options: () => App.format.SIZES.map((v) => ({ value: v })) },
+    { cmd: 'bold' }, { cmd: 'italic' }, { cmd: 'underline' },
+    { type: 'color', cmd: 'fontColor', palette: 'theme' }, { type: 'color', cmd: 'highlight', palette: 'highlight' },
+    { cmd: 'formatPainter', desc: 'tip.formatPainterSticky' }, { type: 'sep' },
+    { cmd: 'bullets', split: true, menu: bulletMenu }, { type: 'sep' },
+    { cmd: 'style', menu: styleMenu }, { type: 'sep' },
+    { cmd: 'newComment' },
   ];
 }
