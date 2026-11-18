@@ -333,11 +333,13 @@ namespace App {
     /** Rendered width (px) of each grid column, worked out from the cells (merged cells share theirs out). */
     measure(table, g: Grid): number[] {
       const ws: number[] = new Array(g.cols).fill(null);
+      const box = table.getBoundingClientRect(), f = box.width ? table.offsetWidth / box.width : 1; // exact widths, without the zoom
       Array.from(g.pos.entries()).sort((a, b) => a[1].cs - b[1].cs).forEach(([cell, p]) => {
         const open = [];
         let known = 0;
         for (let i = p.c; i < p.c + p.cs; i++) { if (ws[i] == null) open.push(i); else known += ws[i]; }
-        open.forEach((i) => { ws[i] = Math.max(1, (cell.offsetWidth - known) / open.length); });
+        const w = cell.getBoundingClientRect().width * f || cell.offsetWidth;
+        open.forEach((i) => { ws[i] = Math.max(1, (w - known) / open.length); });
       });
       const set = ws.filter((w) => w != null);
       const avg = set.length ? set.reduce((a, b) => a + b, 0) / set.length : 1;
@@ -355,6 +357,29 @@ namespace App {
         const col = document.createElement('col');
         col.style.width = Math.max(0.1, U.round((w / total) * 100, 3)) + '%';
         cg.appendChild(col);
+      });
+    },
+
+    /** Resize the whole table, as with Word's resize handle at its bottom corner: w is its new width in px (null keeps
+     *  it; the full width of the text, maxW, goes back to 100% so the table follows the margins again), h its new
+     *  height in px (null keeps it), shared out over the rows in proportion. Row heights are minimums, as Word's "at
+     *  least": a row never gets shorter than its text. The columns keep their proportions. */
+    resize(table: HTMLTableElement, w: number | null, h: number | null, maxW: number) {
+      E().change(() => {
+        if (w != null) {
+          T.keepWidths(table, T.grid(table));
+          if (w >= maxW - 1) table.style.removeProperty('width');
+          else table.style.width = U.round(w, 1) + 'px';
+        }
+        if (h != null) {
+          const rows = T.rows(table), k = h / (table.offsetHeight || 1);
+          if (Math.abs(k - 1) > 0.005) rows.forEach((r) => {
+            const nh = r.offsetHeight * k;
+            if (nh < r.offsetHeight - 0.5 && !r.style.height) return; // already as short as its text allows
+            r.style.height = U.round(nh, 1) + 'px';
+          });
+        }
+        if (!table.getAttribute('style')) table.removeAttribute('style');
       });
     },
 

@@ -61,7 +61,7 @@ python3 -m http.server 8765 --directory app
 | **الصفحات** | صفحات حقيقية بتخطيط الطباعة (A4، Letter، …) · هوامش واتجاه عمودي/أفقي · انتقال الأسطر بين الصفحات تلقائياً · فواصل صفحات · تقسيم الجداول بين الصفحات · رأس وتذييل وأرقام صفحات «الصفحة X من Y» · مسطرة · تكبير/تصغير · تخطيط ويب · وضع التركيز |
 | **التنسيق** | شريط الأدوات المصغر مثل Word (الخط والحجم وغامق ومائل وتسطير ولون الخط والتمييز ونسخ التنسيق والتعداد النقطي والأنماط وتعليق جديد) فوق القائمة المختصرة، ويظهر باهتاً عند تحديد نص بالفأرة (يمكن إيقافه من ملف ← خيارات) · الخط والحجم واللون والتمييز · غامق/مائل/تسطير/يتوسطه خط/مرتفع/منخفض · تغيير حالة الأحرف · نسخ التنسيق · مسح التنسيق · المحاذاة · التباعد · المسافة البادئة · التظليل والحدود · قوائم نقطية ومرقمة متعددة المستويات |
 | **الأنماط** | عادي، بلا تباعد، العنوان، عنوان فرعي، عنوان 1–4، اقتباس، اقتباس مكثف |
-| **الإدراج** | جداول (منتقي الشبكة؛ ومن تبويب «جدول»: إدراج الصفوف والأعمدة وحذفها، دمج الخلايا وتقسيمها، صف الرأس، الحدود، التظليل؛ والسحب عبر الخلايا يحددها ككتلة مثل Word فيُطبَّق التنسيق والحذف والكتابة والنسخ على الخلايا كاملة؛ وتحديد أجزاء الجدول كما في Word: نقرة على الحافة الداخلية لبداية الخلية تحدد الخلية ونقرتان تحددان صفها، ونقرة بجانب الصف في الهامش تحدد الصف، ونقرة فوق الحد العلوي للعمود تحدد العمود، والمقبض في زاوية الجدول يحدده كله؛ وBackspace يحذف الصفوف أو الأعمدة المحددة أو الجدول، ولغيرها يفتح «حذف خلايا»)، صور (من الملف أو بالسحب والإفلات أو اللصق)، ارتباطات، رموز، تاريخ ووقت، خط أفقي، صفحة فارغة |
+| **الإدراج** | جداول (منتقي الشبكة؛ ومن تبويب «جدول»: إدراج الصفوف والأعمدة وحذفها، دمج الخلايا وتقسيمها، صف الرأس، الحدود، التظليل؛ والسحب عبر الخلايا يحددها ككتلة مثل Word فيُطبَّق التنسيق والحذف والكتابة والنسخ على الخلايا كاملة؛ وتحديد أجزاء الجدول كما في Word: نقرة على الحافة الداخلية لبداية الخلية تحدد الخلية ونقرتان تحددان صفها، ونقرة بجانب الصف في الهامش تحدد الصف، ونقرة فوق الحد العلوي للعمود تحدد العمود، والمقبض في زاوية الجدول يحدده كله، والمربع الصغير في زاويته السفلى يغيّر حجم الجدول كله بالسحب (Shift يحافظ على النسب)؛ وBackspace يحذف الصفوف أو الأعمدة المحددة أو الجدول، ولغيرها يفتح «حذف خلايا»)، صور (من الملف أو بالسحب والإفلات أو اللصق)، ارتباطات، رموز، تاريخ ووقت، خط أفقي، صفحة فارغة |
 | **الصور** | تبويب «تنسيق الصورة» مثل Word: تصحيحات (السطوع والتباين)، اللون (التشبع وإعادة التلوين: تدرّج رمادي، بني داكن، باهت، أبيض وأسود)، الشفافية، تغيير الصورة، إعادة تعيين الصورة · أنماط الصور (12 نمطاً: إطارات، ظلال، زوايا مستديرة، بيضاوي، انعكاس، حواف ناعمة) وحد الصورة وتأثيراتها · اقتصاص بسحب المقابض السوداء · **التفاف النص** كما في Word: على السطر مع النص، مربع، ضيق، خلال، أعلى وأسفل، خلف النص، أمام النص — من زر «خيارات التخطيط» بجانب الصورة أو من الشريط أو القائمة المختصرة أو قائمة «تنسيق» في شريط قوائم الماك؛ يلتف النص على الجانب الأعرض وتتحرك الصورة مع فقرتها · الموضع (على السطر أو 9 مواضع في الصفحة) · إحضار للأمام/إرسال للخلف، محاذاة، تدوير وقلب، الارتفاع والعرض مع الحفاظ على النسبة · نص بديل · كل ذلك يُحفظ في ملفات Word ويُقرأ منها |
 | **الأشكال** | إدراج ← الأشكال: أكثر من 140 شكلاً بتصنيفات Word (خطوط وموصلات وأسهم، مستطيلات، أشكال أساسية، أسهم كتلية، أشكال المعادلات، مخطط انسيابي، نجوم وشعارات، وسائل شرح) ومربع نص · ارسم بالسحب (مع Shift لشكل متناسق) أو بنقرة واحدة · تحريك وتغيير الحجم وتدوير ومقابض صفراء لتعديل الشكل · كتابة نص داخل أي شكل · تبويب «تنسيق الشكل»: أنماط سريعة، تعبئة، مخطط، وزن، خطوط متقطعة، أسهم، ظل، محاذاة النص · التفاف النص بخياراته السبعة كما في الصور · إحضار للأمام/إرسال للخلف، محاذاة، قلب وتدوير، الارتفاع والعرض · يُحفظ في ملفات Word ويُقرأ منها |
 | **المراجعة** | تعقب التغييرات (⇧⌘E): الإضافات تظهر بخط تحتها والمحذوفات يتوسطها خط، بلون لكل مؤلف مع اسمه وتاريخ التغيير، وأشرطة تغيير في الهامش · قبول/رفض (هذا التغيير، أو الكل، أو الانتقال إلى التالي) · التغيير السابق/التالي · طرق العرض: علامات بسيطة، كافة العلامات، بلا علامات، الأصلي · تعليقات (⌥⌘A) في عمود بجانب الصفحة مع الردود وحل سلسلة المحادثة وإعادة فتحها وحذفها · كل ذلك يُحفظ في ملفات Word ويُقرأ منها |
@@ -136,7 +136,10 @@ click the start edge inside a cell (left in a left-to-right table, right in a ri
 into a small black arrow) to select the cell, double-click there to select its row; click beside a row in the margin to
 select the row; click just above a column's top border (black down arrow) to select the column; drag to select more, or
 Shift+click to extend; the handle at the table's top corner selects the whole table, and Table › Select does the same
-from the ribbon. Backspace deletes whole selected rows, columns or the table; for other selected cells it opens Delete
+from the ribbon. The small square at the table's bottom corner (bottom right in a left-to-right table, bottom left in
+a right-to-left one, as in Word) resizes the whole table: a dashed outline shows the new size while you drag, Shift keeps
+the proportions, and the columns and rows keep theirs. Table width, row heights and centring are saved to and read
+from Word files. Backspace deletes whole selected rows, columns or the table; for other selected cells it opens Delete
 Cells (shift cells sideways or up, or delete entire rows or columns).
 
 **Shapes:** Insert › Shapes offers 140+ shapes in Word's categories (lines and connectors, rectangles, basic shapes, block arrows,
@@ -301,8 +304,8 @@ A selection from one cell to another is a block of cells (`App.tables.block()`):
 tint; the browser's own highlight, which runs through the cells in reading order, is hidden), and formatting commands run
 once per cell through `App.commands.around`. A single cell is a block only when it was picked as a cell
 (`App.tables.pick`, remembered in `App.tables.picked`). `table-select.ts` finds what the mouse is over (cell selection
-bar, row beside the table, column above it, the move handle), draws Word's pointers and turns presses and drags into
-picked blocks.
+bar, row beside the table, column above it, the move and resize handles), draws Word's pointers and turns presses and
+drags into picked blocks, or into a new size for the table (`App.tables.resize`: a width in px, row heights as minimums).
 
 ### Version control
 The project is a git repository (branch `main`). `Qalam.app` and `dist/` are build output and are not committed — run

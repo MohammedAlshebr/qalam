@@ -5,20 +5,23 @@
  *   • beside a row, outside the table on its start side (the page margin), the pointer is the selection arrow: click
  *     selects the row, dragging up or down selects more rows;
  *   • just above the table's top border it is a black down arrow: click selects the column, dragging sideways more;
- *   • while the pointer is over a table, a handle at its top start corner (Word's move handle) selects the whole table.
+ *   • while the pointer is over a table, a handle at its top start corner (Word's move handle) selects the whole table,
+ *     and a small square at its bottom end corner (Word's resize handle: bottom right in a left-to-right table, bottom
+ *     left in a right-to-left one) resizes the whole table: drag it, and a dashed outline shows the new size until you
+ *     let go; Shift keeps the proportions. The columns and rows keep theirs.
  * Shift+click with any of them extends the selection from the cell where it started. What gets selected is a block of
  * cells (tables.ts): tinted, and acted on as a whole: Backspace deletes it, Delete clears it, formatting goes to each
  * cell, copy takes it as a table. */
 namespace App {
-  const Sel = App.sel, el = App.util.el;
+  const Sel = App.sel, U = App.util, el = U.el;
   const T = () => App.tables;
   type Cell = HTMLTableCellElement;
-  interface Zone { kind: 'cell' | 'row' | 'col' | 'table'; table: HTMLTableElement; cell?: Cell; r?: number; c?: number }
+  interface Zone { kind: 'cell' | 'row' | 'col' | 'table' | 'size'; table: HTMLTableElement; cell?: Cell; r?: number; c?: number }
   interface Anchor { table: HTMLTableElement; r: number; c: number }
 
   const ABOVE = 9, INSIDE = 3; // px on screen: the column arrow shows from this far above the top border to this far below
   const NEAR = 28;             // px on screen beside a table where the row arrow shows (as well as in the page margin)
-  let docroot: HTMLElement, handle: HTMLElement, handleFor: HTMLTableElement = null;
+  let docroot: HTMLElement, handle: HTMLElement, sizer: HTMLElement, handleFor: HTMLTableElement = null;
   let cursorCls = '', dragging = false, anchor: Anchor = null;
 
   const rtlOf = (el: Element) => getComputedStyle(el).direction === 'rtl';
@@ -43,6 +46,8 @@ namespace App {
       rule('tsel-row', cursor(ARROW, false, 17, 2)), rule('tsel-row-rtl', cursor(mirror(ARROW), false, 3, 2)),
       rule('tsel-cell', cursor(SMALL, true, 16, 3)), rule('tsel-cell-rtl', cursor(mirror(SMALL), true, 4, 3)),
       rule('tsel-col', cursor(DOWN, true, 10, 17)),
+      // while the resize handle is dragged, wherever the pointer goes
+      'body.tsel-size, body.tsel-size * { cursor: nwse-resize !important; }', 'body.tsel-size-rtl, body.tsel-size-rtl * { cursor: nesw-resize !important; }',
     ].join('\n');
     document.head.appendChild(st);
   }
@@ -82,6 +87,7 @@ namespace App {
   function zoneAt(x: number, y: number, target: Element): Zone | null {
     if (!target || !target.closest || document.body.classList.contains('ink-mode')) return null;
     if (target.closest('.tbl-handle')) return handleFor && handleFor.isConnected ? { kind: 'table', table: handleFor } : null;
+    if (target.closest('.tbl-size')) return handleFor && handleFor.isConnected ? { kind: 'size', table: handleFor } : null;
     const root = Sel.root();
     if (!root || target.tagName === 'IMG' || target.closest('.shape, .shape-ui, .img-overlay')) return null;
     const cell = target.closest('td,th') as Cell;
@@ -109,21 +115,24 @@ namespace App {
     return null;
   }
 
-  /* ---- the handle that selects the whole table ---- */
+  /* ---- the handles: select the whole table (top start corner), resize it (bottom end corner) ---- */
   function showHandle(table: HTMLTableElement | null) {
-    if (!table || !table.isConnected) { handle.classList.remove('on'); handleFor = null; return; }
+    if (!table || !table.isConnected) { handle.classList.remove('on'); sizer.classList.remove('on'); handleFor = null; return; }
     const tr = table.getBoundingClientRect(), z = zoom(), rtl = rtlOf(table);
-    const p = App.layout.toDoc(rtl ? tr.right : tr.left, tr.top);
-    const s = 13 / z, gap = 2 / z;
+    const p = App.layout.toDoc(rtl ? tr.right : tr.left, tr.top), q = App.layout.toDoc(rtl ? tr.left : tr.right, tr.bottom);
+    const s = 13 / z, k = 8 / z, gap = 2 / z; // the same size on screen at any zoom
     Object.assign(handle.style, { width: s + 'px', height: s + 'px', top: p.y - s - gap + 'px', left: (rtl ? p.x + gap : p.x - s - gap) + 'px' });
+    Object.assign(sizer.style, { width: k + 'px', height: k + 'px', top: q.y + gap + 'px', left: (rtl ? q.x - k - gap : q.x + gap) + 'px' });
+    sizer.classList.toggle('rtl', rtl);
     handle.classList.add('on');
+    sizer.classList.add('on');
     handleFor = table;
   }
-  /** The pointer is on its way from the table to its handle (the box around both). */
+  /** The pointer is on its way from the table to one of its handles (the box around all three). */
   function nearHandle(x: number, y: number) {
     if (!handleFor || !handle.classList.contains('on')) return false;
-    const a = handle.getBoundingClientRect(), b = handleFor.getBoundingClientRect();
-    return x >= Math.min(a.left, b.left) && x <= Math.max(a.right, b.right) && y >= Math.min(a.top, b.top) && y <= Math.max(a.bottom, b.bottom);
+    const rs = [handle, sizer, handleFor].map((n) => n.getBoundingClientRect());
+    return x >= Math.min(...rs.map((r) => r.left)) && x <= Math.max(...rs.map((r) => r.right)) && y >= Math.min(...rs.map((r) => r.top)) && y <= Math.max(...rs.map((r) => r.bottom));
   }
 
   /* ---- the mouse ---- */
@@ -131,7 +140,7 @@ namespace App {
     if (dragging) return;
     const target = e.target as Element;
     const z = zoneAt(e.clientX, e.clientY, target);
-    const cls = !z || z.kind === 'table' ? '' : z.kind === 'col' ? 'tsel-col' : 'tsel-' + z.kind + (rtlOf(z.table) ? '-rtl' : '');
+    const cls = !z || z.kind === 'table' || z.kind === 'size' ? '' : z.kind === 'col' ? 'tsel-col' : 'tsel-' + z.kind + (rtlOf(z.table) ? '-rtl' : '');
     if (cls !== cursorCls) {
       if (cursorCls) docroot.classList.remove(cursorCls);
       if (cls) docroot.classList.add(cls);
@@ -160,6 +169,7 @@ namespace App {
     e.preventDefault();
     e.stopPropagation();
     const { table } = z, g = T().grid(table), R = g.rows.length - 1, C = g.cols - 1;
+    if (z.kind === 'size') { resize(table, e); return; }
     const from = e.shiftKey && z.kind !== 'table' ? anchorFor(table, g) : null;
     if (z.kind === 'table') { anchor = { table, r: 0, c: 0 }; T().pickRect(table, 0, 0, R, C); return; }
     if (z.kind === 'row') {
@@ -212,6 +222,47 @@ namespace App {
     document.addEventListener('mouseup', end, true);
   }
 
+  /** Dragging the resize handle: a dashed outline from the table's top start corner shows the new size, and letting go
+   *  resizes the table to it (tables.ts resize). Shift keeps the table's proportions. It can't get wider than the text
+   *  (or the cell it is in), nor narrower than a few millimetres a column. */
+  function resize(table: HTMLTableElement, down: MouseEvent) {
+    const z = zoom(), rtl = rtlOf(table), box = table.getBoundingClientRect(), g = T().grid(table);
+    const w0 = box.width / z, h0 = box.height / z;
+    const host = table.parentElement, hs = getComputedStyle(host);
+    const maxW = host.clientWidth - (parseFloat(hs.paddingLeft) || 0) - (parseFloat(hs.paddingRight) || 0);
+    const minW = Math.min(maxW, Math.max(24, g.cols * 16)), minH = Math.max(12, g.rows.length * 8);
+    const outline = el('div', { class: 'tbl-outline' });
+    document.getElementById('overlay').appendChild(outline);
+    let w = w0, h = h0;
+    dragging = true;
+    document.body.classList.add(rtl ? 'tsel-size-rtl' : 'tsel-size');
+    const draw = (e: MouseEvent) => {
+      const dx = ((e.clientX - down.clientX) / z) * (rtl ? -1 : 1), dy = (e.clientY - down.clientY) / z;
+      w = U.clamp(w0 + dx, minW, maxW);
+      h = Math.max(minH, h0 + dy);
+      if (e.shiftKey) { // the side dragged further sets the scale of both
+        const kw = w / w0, kh = h / h0, k = U.clamp(Math.abs(kw - 1) >= Math.abs(kh - 1) ? kw : kh, minW / w0, maxW / w0);
+        w = w0 * k;
+        h = Math.max(minH, h0 * k);
+      }
+      const r = table.getBoundingClientRect(), p = App.layout.toDoc(rtl ? r.right : r.left, r.top);
+      Object.assign(outline.style, { left: (rtl ? p.x - w : p.x) + 'px', top: p.y + 'px', width: w + 'px', height: h + 'px' });
+    };
+    const move = (e: MouseEvent) => { if (!(e.buttons & 1)) { end(e); return; } draw(e); };
+    const end = (e: MouseEvent) => {
+      dragging = false;
+      outline.remove();
+      document.body.classList.remove('tsel-size', 'tsel-size-rtl');
+      document.removeEventListener('mousemove', move, true);
+      document.removeEventListener('mouseup', end, true);
+      const dw = Math.abs(w - w0) > 1.5, dh = Math.abs(h - h0) > 3; // a hand that wobbles doesn't set the other one
+      if (table.isConnected && (dw || dh)) T().resize(table, dw ? w : null, dh ? h : null, maxW);
+    };
+    draw(down);
+    document.addEventListener('mousemove', move, true);
+    document.addEventListener('mouseup', end, true);
+  }
+
   export const tableSelect = {
     zoneAt,
     init() {
@@ -219,7 +270,8 @@ namespace App {
       addStyles();
       handle = el('div', { class: 'tbl-handle', 'aria-hidden': 'true' });
       handle.innerHTML = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path d="M6 1.5v9M1.5 6h9M6 1.5L4.6 2.9M6 1.5l1.4 1.4M6 10.5L4.6 9.1M6 10.5l1.4-1.4M1.5 6l1.4-1.4M1.5 6l1.4 1.4M10.5 6L9.1 4.6M10.5 6L9.1 7.4"/></svg>';
-      document.getElementById('overlay').appendChild(handle);
+      sizer = el('div', { class: 'tbl-size', 'aria-hidden': 'true' });
+      document.getElementById('overlay').append(handle, sizer);
       docroot.addEventListener('mousemove', onMove, { passive: true });
       docroot.addEventListener('mouseleave', () => {
         if (dragging) return;

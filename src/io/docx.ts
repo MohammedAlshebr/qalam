@@ -468,10 +468,13 @@ namespace App {
     const rev = blockRev(tbl) || o.rev || null; // inserted/deleted table: every row and run is a revision
     const grid = App.tables.measure(tbl, G).map((px) => Math.max(15, pxTw(px))); // column widths
     const total = grid.reduce((a, b) => a + b, 0);
-    let x = `<w:tbl><w:tblPr><w:tblStyle w:val="${plain ? 'TableNormal' : 'TableGrid'}"/>${rtl ? '<w:bidiVisual/>' : ''}<w:tblW w:w="${total}" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblLook w:val="04A0" w:firstRow="1" w:lastRow="0" w:firstColumn="1" w:lastColumn="0" w:noHBand="0" w:noVBand="1"/></w:tblPr>`;
+    const centered = tbl.style.marginInlineStart === 'auto' || tbl.style.marginLeft === 'auto';
+    const tblW = tbl.offsetWidth ? pxTw(tbl.offsetWidth) : total; // the table's own width, borders included (reopens the same)
+    let x = `<w:tbl><w:tblPr><w:tblStyle w:val="${plain ? 'TableNormal' : 'TableGrid'}"/>${rtl ? '<w:bidiVisual/>' : ''}<w:tblW w:w="${tblW}" w:type="dxa"/>${centered ? '<w:jc w:val="center"/>' : ''}<w:tblLayout w:type="fixed"/><w:tblLook w:val="04A0" w:firstRow="1" w:lastRow="0" w:firstColumn="1" w:lastColumn="0" w:noHBand="0" w:noVBand="1"/></w:tblPr>`;
     x += '<w:tblGrid>' + grid.map((w) => `<w:gridCol w:w="${w}"/>`).join('') + '</w:tblGrid>';
     G.rows.forEach((_, ri) => {
-      const trPr = (ri === 0 && header ? '<w:tblHeader/>' : '') + (rev ? `<w:${rev.type} ${revAttrs(rev.a, rev.d)}/>` : '');
+      const rowH = parseFloat(G.rows[ri].style.height) || 0; // a row height set by resizing the table: Word's "at least"
+      const trPr = (rowH > 0 ? `<w:trHeight w:val="${pxTw(rowH)}" w:hRule="atLeast"/>` : '') + (ri === 0 && header ? '<w:tblHeader/>' : '') + (rev ? `<w:${rev.type} ${revAttrs(rev.a, rev.d)}/>` : '');
       x += '<w:tr>' + (trPr ? `<w:trPr>${trPr}</w:trPr>` : '');
       for (let col = 0; col < G.cols;) {
         const c = G.m[ri][col];
@@ -1518,6 +1521,11 @@ namespace App {
     else if (!borders && (!style || /normal/i.test(style))) table.className = 'tbl-plain';
     const grid = kids(kid(tbl, 'tblGrid'), 'gridCol').map((g) => +at(g, 'w') || 0);
     const total = grid.reduce((a, b) => a + b, 0) || 1;
+    // a table narrower than the text keeps its width (wider ones take the full width, as Qalam lays them out)
+    const tblW = tblPr && kid(tblPr, 'tblW'), wType = tblW && at(tblW, 'type'), wVal = tblW ? +at(tblW, 'w') || 0 : 0;
+    const widthPx = wType === 'pct' && wVal ? (wVal / 5000) * ctx.geo.CW : wType === 'dxa' && wVal ? wVal / 15 : grid.length ? total / 15 : 0;
+    if (widthPx > 0 && widthPx < ctx.geo.CW - 4) table.style.width = U.round(widthPx, 1) + 'px';
+    if (tblPr && at(kid(tblPr, 'jc'), 'val') === 'center') table.style.marginInline = 'auto';
     const tbody = document.createElement('tbody');
     table.appendChild(tbody);
     const vOrigin = {};
@@ -1527,6 +1535,8 @@ namespace App {
     if (trs.length && rowRev.every((x) => x && x.type === rowRev[0].type)) setTC(table, rowRev[0]);
     for (const tr of trs) {
       const row = document.createElement('tr');
+      const trH = kid(kid(tr, 'trPr'), 'trHeight'), hv = trH ? +at(trH, 'val') || 0 : 0;
+      if (hv > 0 && at(trH, 'hRule') !== 'auto') row.style.height = U.round(hv / 15, 1) + 'px'; // twips → px, as a minimum
       let col = 0;
       for (const tc of kids(tr, 'tc')) {
         const tcPr = kid(tc, 'tcPr');
