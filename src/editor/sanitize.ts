@@ -11,11 +11,13 @@ namespace App {
     'font-family', 'text-align', 'vertical-align', 'margin-left', 'margin-right', 'margin-inline-start', 'margin-inline-end',
     'text-indent', 'line-height', 'width', 'height', 'list-style-type', 'border', 'border-top', 'border-bottom'];
 
-  const KEEP_CLASS = /^(st-(title|subtitle|quote|intense|nospace|code)|tbl-(grid|plain|header)|page-break|fld-pages?)$/;
+  const KEEP_CLASS = /^(st-(title|subtitle|quote|intense|nospace|code)|tbl-(grid|plain|allb|header|total|firstcol|lastcol|bandrows|bandcols)|page-break|fld-pages?)$/;
   const TC_ATTRS = ['data-tc', 'data-tca', 'data-tcd'];
   const copyTC = (src, dst) => TC_ATTRS.forEach((a) => { const v = src.getAttribute(a); if (v) dst.setAttribute(a, v.slice(0, 200)); });
 
-  function cleanStyle(src, tag) {
+  /** own: Qalam's own HTML (its files, its clipboard), whose not-bold / not-italic spans are formatting, not noise:
+   *  they turn off the bold or italic of a heading or a table style part. */
+  function cleanStyle(src, tag, own?) {
     const out = [];
     const tmp = document.createElement('span');
     tmp.style.cssText = src;
@@ -26,8 +28,8 @@ namespace App {
       if (/^(border)/.test(prop) && !/^(P|TD|TH|TABLE)$/.test(tag)) continue;
       if (prop === 'background-color' && /^(transparent|rgba\(0, 0, 0, 0\)|initial|inherit)$/.test(v)) continue;
       if (prop === 'color' && /^(windowtext|initial|inherit)$/i.test(v)) continue;
-      if (prop === 'font-weight' && (v === 'normal' || v === '400') && tag !== 'B' && tag !== 'STRONG') continue;
-      if (prop === 'font-style' && v === 'normal') continue;
+      if (prop === 'font-weight' && (v === 'normal' || v === '400') && tag !== 'B' && tag !== 'STRONG' && !(own && tag === 'SPAN')) continue;
+      if (prop === 'font-style' && v === 'normal' && !(own && tag === 'SPAN')) continue;
       if (prop === 'font-family') v = v.replace(/mso-[^,]*,?/gi, '').trim();
       if (prop === 'line-height' && /normal/.test(v)) continue;
       if (prop === 'text-align' && /^(start|initial|inherit)$/.test(v)) continue;
@@ -151,7 +153,11 @@ namespace App {
       if ((tag === 'B' || tag === 'STRONG') && /font-weight:\s*(normal|400)/i.test(style)) out = document.createElement('span');
 
       if (cls.length && out.tagName !== 'SPAN') out.className = cls.join(' ');
-      const cs = cleanStyle(style, out.tagName);
+      if (tag === 'TABLE' && App.tableStyles) { // a table style (Table Design › Table Styles) by its id
+        const st = App.tableStyles.byId(n.getAttribute('data-tstyle'));
+        if (st) out.setAttribute('data-tstyle', st.id);
+      }
+      const cs = cleanStyle(style, out.tagName, ctx.own);
       if (cs) out.setAttribute('style', (out.getAttribute('style') ? out.getAttribute('style') + '; ' : '') + cs);
       const dir = n.getAttribute('dir');
       if (dir === 'rtl' || dir === 'ltr') out.setAttribute('dir', dir);
@@ -181,7 +187,7 @@ namespace App {
       }
 
       if (ctx.review) copyTC(n, out);
-      walk(n, out, { pre: ctx.pre || tag === 'PRE', review: ctx.review });
+      walk(n, out, { pre: ctx.pre || tag === 'PRE', review: ctx.review, own: ctx.own });
 
       if (out.tagName === 'SPAN' && !out.attributes.length) { while (out.firstChild) dst.appendChild(out.firstChild); continue; }
       dst.appendChild(out);
@@ -214,6 +220,9 @@ namespace App {
   }
 
   export const sanitize = {
+    /** Marks HTML that Qalam put on the clipboard; isOwn(html) knows it again (paste with { own: true }). */
+    OWN: '<meta name="generator" content="Qalam">',
+    isOwn: (html: string) => /<meta name="generator" content="Qalam">/.test(html || ''),
     /** Parse an HTML string and return a clean DocumentFragment. */
     html(html, opts?) {
       html = String(html || '');
@@ -222,7 +231,7 @@ namespace App {
       html = html.replace(/<!--\[if[\s\S]*?<!\[endif\]-->/gi, '').replace(/<!--[\s\S]*?-->/g, '');
       const doc = new DOMParser().parseFromString(html, 'text/html');
       const frag = document.createDocumentFragment();
-      walk(doc.body, frag, { pre: false, review: !!(opts && opts.review) });
+      walk(doc.body, frag, { pre: false, review: !!(opts && opts.review), own: !!(opts && (opts.own || opts.review)) });
       return structure(frag);
     },
     fragmentToHTML(frag) {

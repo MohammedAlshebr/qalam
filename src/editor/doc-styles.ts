@@ -32,7 +32,9 @@ namespace App {
 .doc th { font-weight: 600; }
 .doc td > p, .doc th > p { margin: 0; }
 .doc table.tbl-plain td, .doc table.tbl-plain th { border: 1px dashed #c3cbd9; }
-.doc table.tbl-header tr:first-child > td, .doc table.tbl-header tr:first-child > th { background: #D9E2F3; font-weight: 600; }
+.doc table.tbl-header:not([data-tsv]) tr:first-child > td, .doc table.tbl-header:not([data-tsv]) tr:first-child > th { background: #D9E2F3; font-weight: 600; }
+/* table styles (editor/table-styles.ts): All Borders over a style draws a full grid over its lines */
+.doc table.tbl-allb:not(.tbl-plain):not([data-tsprev]) > * > tr:not(.pg-spacer) > :is(td, th) { border: 1px solid #000; }
 .doc tr.pg-spacer > td { border-top: none; border-bottom: none; border-left: none; border-right: none; padding: 0; background: transparent; }
 .doc img { max-width: 100%; max-height: var(--content-h, 9in); vertical-align: baseline; }
 .doc a { color: #0563C1; text-decoration: underline; }

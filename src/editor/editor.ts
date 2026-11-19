@@ -237,7 +237,7 @@ namespace App {
       if (images.length && !html && App.images) { if (App.tables && App.tables.block()) this.change(() => App.tables.takeBlock()); App.images.insertFiles(images); return; }
       this.change(() => {
         if (App.tables) App.tables.takeBlock(); // over a selected block of table cells: replaces their contents
-        if (html && !textOnly) this.insertFragment(App.sanitize.html(html));
+        if (html && !textOnly) this.insertFragment(App.sanitize.html(html, { own: App.sanitize.isOwn(html) }));
         else if (text) this.insertPlainText(text);
       });
     },
@@ -274,7 +274,7 @@ namespace App {
       const review = !!div.querySelector('ins, del, span.cmt, [data-tc]');
       if (review) App.review.cleanCopy(div); // copy the text as it reads with all changes accepted
       e.preventDefault();
-      e.clipboardData.setData('text/html', '<meta charset="utf-8">' + div.innerHTML);
+      e.clipboardData.setData('text/html', '<meta charset="utf-8">' + App.sanitize.OWN + div.innerHTML);
       e.clipboardData.setData('text/plain', review ? App.review.finalText(div) : window.getSelection().toString());
       if (cut) this.change(() => (App.track && App.track.active() ? App.track.deleteRange(r.cloneRange(), 'forward') : exec('delete')));
     },
@@ -582,6 +582,7 @@ namespace App {
       this.el.innerHTML = html || '<p><br></p>';
       if (App.images) App.images.deselect();
       this.normalize();
+      if (App.tableStyles) App.tableStyles.decorateAll(this.el);
     },
     text() { return this.el.innerText || ''; },
     isBlank() { return !this.text().trim() && !this.el.querySelector('img,table,hr,.shape'); },

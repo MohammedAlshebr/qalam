@@ -292,6 +292,7 @@ namespace App {
       const out = document.createElement('table');
       out.className = Array.from(table.classList).filter((c) => /^tbl-/.test(c)).join(' ') || 'tbl-grid';
       if (table.getAttribute('dir')) out.setAttribute('dir', table.getAttribute('dir'));
+      if (table.getAttribute('data-tstyle')) out.setAttribute('data-tstyle', table.getAttribute('data-tstyle'));
       if (T.colgroup(table)) T.setCols(out, T.measure(table, g).slice(rect.c0, rect.c1 + 1));
       const body = out.appendChild(document.createElement('tbody'));
       const lines = [];
@@ -313,7 +314,7 @@ namespace App {
       const review = !!div.querySelector('ins, del, span.cmt, [data-tc]');
       if (review) App.review.cleanCopy(div); // the cells as they read with all changes accepted
       e.preventDefault();
-      e.clipboardData.setData('text/html', '<meta charset="utf-8">' + div.innerHTML);
+      e.clipboardData.setData('text/html', '<meta charset="utf-8">' + App.sanitize.OWN + div.innerHTML);
       e.clipboardData.setData('text/plain', review ? App.review.finalText(div) : lines.join('\n'));
       if (cut) E().change(() => T.clearBlock(b));
       return true;
@@ -704,6 +705,8 @@ namespace App {
         if (!c) return;
         c.table.classList.toggle('tbl-plain', !on);
         c.table.classList.toggle('tbl-grid', !!on);
+        // over a table style, All Borders draws a full grid on top of the style's own lines, as in Word
+        c.table.classList.toggle('tbl-allb', !!on && c.table.hasAttribute('data-tstyle'));
       });
     },
     toggleHeaderRow() {
@@ -757,8 +760,8 @@ namespace App {
     mergeCells: { label: 'cmd.mergeCells', tip: 'tip.mergeCells', icon: 'mergeCells', run: () => T.merge(), enabled: (s) => inTable(s) && T.canMerge() },
     splitCells: { label: 'cmd.splitCells', tip: 'tip.splitCells', icon: 'splitCells', run: (rc) => { if (rc) T.split(rc[0], rc[1]); else App.dialogs.splitCells(); }, enabled: inTable },
     tableBorders: { label: 'cmd.tableBorders', icon: 'borderAll', run: (on) => T.borders(on !== false), enabled: inTable },
-    headerRow: {
-      label: 'cmd.headerRow', icon: 'headerRow', run: () => T.toggleHeaderRow(), enabled: inTable,
+    headerRow: { // Table Design › Table Style Options › Header Row (a table without a style shades its first row)
+      label: 'cmd.headerRow', tip: 'tip.headerRow', icon: 'headerRow', run: () => T.toggleHeaderRow(), enabled: inTable,
       active: (s) => !!(s.cell && s.cell.closest('table').classList.contains('tbl-header')),
     },
     cellShading: { label: 'cmd.cellShading', icon: 'shading', run: (c) => T.shading(c), enabled: inTable },

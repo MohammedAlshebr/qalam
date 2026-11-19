@@ -62,6 +62,9 @@ namespace App {
       const g = App.layout.geom(), s = doc.settings;
       const json = JSON.stringify({ app: 'Qalam', version: App.version, settings: s, header: doc.header || '', footer: doc.footer || '', comments: doc.comments || {}, track: !!doc.track }).replace(/</g, '\\u003c');
       const page = `@page { size: ${g.PW / 96}in ${g.PH / 96}in; margin: ${s.margins.top}pt ${s.margins.right}pt ${s.margins.bottom}pt ${s.margins.left}pt; }`;
+      // tables with a table style get the classes and CSS that show it in any browser (Qalam works them out again)
+      const body = App.tableStyles ? App.tableStyles.decorateHTML(doc.html) : doc.html;
+      const tableCSS = App.tableStyles ? App.tableStyles.cssFor(body) : '';
       const html = `<!DOCTYPE html>
 <html lang="${App.i18n.textLang(s.dir)}" dir="${s.dir}">
 <head>
@@ -76,13 +79,13 @@ body { margin: 0; padding: 24px 0; }
 .page { background: #fff; box-sizing: border-box; width: ${g.PW}px; min-height: ${g.PH}px; margin: 0 auto; padding: ${g.MT}px ${g.MR}px ${g.MB}px ${g.ML}px; box-shadow: 0 1px 4px rgba(0,0,0,.2); }
 .page .page-break { break-after: page; border-top: 1px dashed #bbb; margin: 12pt 0; }
 ${App.docCSS}
-${page}
+${tableCSS}${page}
 @media print { html { background: none; } body { padding: 0; } .page { width: auto; min-height: 0; padding: 0; margin: 0; box-shadow: none; } .page .page-break { border: none; margin: 0; } .doc table.tbl-plain td { border-color: transparent; } }
 </style>
 </head>
 <body>
 <div class="page doc" dir="${s.dir}" style="font-family: ${App.layout.fontStack(s.font).replace(/"/g, "'")}; font-size: ${s.fontSize}pt;">
-${doc.html}
+${body}
 </div>
 </body>
 </html>`;

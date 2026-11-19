@@ -134,8 +134,9 @@ namespace App {
       if (tag === 'A') p.link = true;
       const s = e.style;
       if (!s || !e.getAttribute('style')) continue;
-      if (s.fontWeight) p.b = /bold|[6-9]00/.test(s.fontWeight);
-      if (s.fontStyle) p.i = /italic|oblique/.test(s.fontStyle);
+      // only an explicit value turns bold or italic off; inherit, unset and the like are left to the paragraph or table style
+      if (/bold|[6-9]00/.test(s.fontWeight)) p.b = true; else if (/^(normal|lighter|[1-5]00)$/.test(s.fontWeight)) p.b = false;
+      if (/italic|oblique/.test(s.fontStyle)) p.i = true; else if (s.fontStyle === 'normal') p.i = false;
       const td = s.textDecorationLine || s.textDecoration;
       if (td) { if (/underline/.test(td)) p.u = true; if (/line-through/.test(td)) p.strike = true; if (td === 'none') p.u = p.strike = false; }
       if (s.color) p.color = hex(s.color);
@@ -152,8 +153,9 @@ namespace App {
     let x = '';
     if (p.link) x += '<w:rStyle w:val="Hyperlink"/>';
     if (p.font) { const f = esc(p.font); x += `<w:rFonts w:ascii="${f}" w:hAnsi="${f}" w:eastAsia="${f}" w:cs="${f}"/>`; }
-    if (p.b) x += '<w:b/><w:bCs/>';
-    if (p.i) x += '<w:i/><w:iCs/>';
+    // bold or italic turned off (over a table style's, or a heading's): written as off, or the style's would show again
+    if (p.b) x += '<w:b/><w:bCs/>'; else if (p.b === false) x += '<w:b w:val="0"/><w:bCs w:val="0"/>';
+    if (p.i) x += '<w:i/><w:iCs/>'; else if (p.i === false) x += '<w:i w:val="0"/><w:iCs w:val="0"/>';
     if (p.strike) x += '<w:strike/>';
     if (p.color) x += `<w:color w:val="${p.color}"/>`;
     if (p.size) { const hp = Math.max(2, Math.round(p.size * 2)); x += `<w:sz w:val="${hp}"/><w:szCs w:val="${hp}"/>`; }
@@ -464,13 +466,21 @@ namespace App {
     if (!G.rows.length) return '';
     const rtl = getComputedStyle(tbl).direction === 'rtl';
     const plain = tbl.classList.contains('tbl-plain');
-    const header = tbl.classList.contains('tbl-header');
+    // a table style (Table Design › Table Styles): its definition goes to styles.xml, its options to tblLook; set to
+    // No Border, every cell gets nil borders, which win over the style's
+    const tstyle = App.tableStyles && App.tableStyles.byId(tbl.getAttribute('data-tstyle'));
+    if (tstyle) ctx.shared.tstyles.add(tstyle.id);
+    const header = !tstyle && tbl.classList.contains('tbl-header'); // Qalam's shaded header row (a table without a style)
     const rev = blockRev(tbl) || o.rev || null; // inserted/deleted table: every row and run is a revision
     const grid = App.tables.measure(tbl, G).map((px) => Math.max(15, pxTw(px))); // column widths
     const total = grid.reduce((a, b) => a + b, 0);
     const centered = tbl.style.marginInlineStart === 'auto' || tbl.style.marginLeft === 'auto';
     const tblW = tbl.offsetWidth ? pxTw(tbl.offsetWidth) : total; // the table's own width, borders included (reopens the same)
-    let x = `<w:tbl><w:tblPr><w:tblStyle w:val="${plain ? 'TableNormal' : 'TableGrid'}"/>${rtl ? '<w:bidiVisual/>' : ''}<w:tblW w:w="${tblW}" w:type="dxa"/>${centered ? '<w:jc w:val="center"/>' : ''}<w:tblLayout w:type="fixed"/><w:tblLook w:val="04A0" w:firstRow="1" w:lastRow="0" w:firstColumn="1" w:lastColumn="0" w:noHBand="0" w:noVBand="1"/></w:tblPr>`;
+    const look = tstyle ? lookXml(App.tableStyles.lookOf(tbl)) : '<w:tblLook w:val="04A0" w:firstRow="1" w:lastRow="0" w:firstColumn="1" w:lastColumn="0" w:noHBand="0" w:noVBand="1"/>';
+    // over a style, No Border puts nil borders on every cell and All Borders single ones, which win over the style's
+    const cellBorders = !tstyle ? '' : plain ? '<w:tcBorders>' + ['top', 'left', 'bottom', 'right'].map((b) => `<w:${b} w:val="nil"/>`).join('') + '</w:tcBorders>'
+      : tbl.classList.contains('tbl-allb') ? '<w:tcBorders>' + ['top', 'left', 'bottom', 'right'].map((b) => `<w:${b} w:val="single" w:sz="4" w:space="0" w:color="auto"/>`).join('') + '</w:tcBorders>' : '';
+    let x = `<w:tbl><w:tblPr><w:tblStyle w:val="${tstyle ? tstyle.id : plain ? 'TableNormal' : 'TableGrid'}"/>${rtl ? '<w:bidiVisual/>' : ''}<w:tblW w:w="${tblW}" w:type="dxa"/>${centered ? '<w:jc w:val="center"/>' : ''}<w:tblLayout w:type="fixed"/>${look}</w:tblPr>`;
     x += '<w:tblGrid>' + grid.map((w) => `<w:gridCol w:w="${w}"/>`).join('') + '</w:tblGrid>';
     G.rows.forEach((_, ri) => {
       const rowH = parseFloat(G.rows[ri].style.height) || 0; // a row height set by resizing the table: Word's "at least"
@@ -484,6 +494,7 @@ namespace App {
         let tcPr = `<w:tcW w:w="${grid.slice(p.c, p.c + p.cs).reduce((a, b) => a + b, 0)}" w:type="dxa"/>`;
         if (p.cs > 1) tcPr += `<w:gridSpan w:val="${p.cs}"/>`;
         if (p.rs > 1) tcPr += p.r === ri ? '<w:vMerge w:val="restart"/>' : '<w:vMerge/>';
+        tcPr += cellBorders;
         const bg = hex(c.style.backgroundColor) || (p.r === 0 && header ? 'D9E2F3' : null);
         if (bg) tcPr += `<w:shd w:val="clear" w:color="auto" w:fill="${bg}"/>`;
         if (p.r !== ri) { x += `<w:tc><w:tcPr>${tcPr}</w:tcPr><w:p/></w:tc>`; continue; } // covered by the merged cell above
@@ -555,7 +566,39 @@ namespace App {
     return XML + `<w:numbering ${NS}>${abs}${inst}</w:numbering>`;
   }
 
-  function stylesXml(s) {
+  /** Table Style Options as Word's tblLook: the bits of w:val (Word 2007) and the attributes (Word 2010 and later). */
+  function lookXml(L) {
+    const v = (L.header ? 0x20 : 0) | (L.total ? 0x40 : 0) | (L.firstCol ? 0x80 : 0) | (L.lastCol ? 0x100 : 0) | (L.bandRows ? 0 : 0x200) | (L.bandCols ? 0 : 0x400);
+    const b = (x) => (x ? '1' : '0');
+    return `<w:tblLook w:val="${v.toString(16).toUpperCase().padStart(4, '0')}" w:firstRow="${b(L.header)}" w:lastRow="${b(L.total)}" w:firstColumn="${b(L.firstCol)}" w:lastColumn="${b(L.lastCol)}" w:noHBand="${b(!L.bandRows)}" w:noVBand="${b(!L.bandCols)}"/>`;
+  }
+
+  /** A table style's definition (editor/table-styles.ts) for styles.xml. The whole table's formatting is the style's own;
+   *  each conditional part is a tblStylePr, whose tcBorders are those of its area: top/left/bottom/right on its edges
+   *  (left and right are start and end, which Word mirrors in right-to-left tables), insideH/insideV inside it. */
+  function tableStyleXml(st) {
+    const bd = (tag, b) => (!b ? '' : b[0] === 'n' ? `<w:${tag} w:val="nil"/>` : `<w:${tag} w:val="${b[0] === 'd' ? 'double' : 'single'}" w:sz="${Math.max(2, Math.round(b[1] * 8))}" w:space="0" w:color="${b[2]}"/>`);
+    const borders = (tag, set, whole) => {
+      const x = [['t', 'top'], ['s', 'left'], ['b', 'bottom'], ['e', 'right'], ['h', 'insideH'], ['v', 'insideV']].map(([k, n]) => bd(n, (set && set[k]) || (whole ? ['n', 0, ''] : null))).join('');
+      return x ? `<w:${tag}>${x}</w:${tag}>` : '';
+    };
+    const rPr = (p) => { const x = (p.b ? '<w:b/><w:bCs/>' : '') + (p.i ? '<w:i/><w:iCs/>' : '') + (p.caps ? '<w:caps/>' : '') + (p.color ? `<w:color w:val="${p.color}"/>` : ''); return x ? `<w:rPr>${x}</w:rPr>` : ''; };
+    const shd = (p) => (p.fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${p.fill}"/>` : '');
+    const whole = st.parts.whole || {};
+    let x = `<w:style w:type="table" w:styleId="${st.id}"><w:name w:val="${esc(st.name)}"/><w:basedOn w:val="TableNormal"/><w:uiPriority w:val="${st.prio}"/>` +
+      `<w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr>${rPr(whole)}` +
+      `<w:tblPr><w:tblStyleRowBandSize w:val="1"/><w:tblStyleColBandSize w:val="1"/>${borders('tblBorders', whole.bd, true)}</w:tblPr>` +
+      (whole.fill ? `<w:tcPr>${shd(whole)}</w:tcPr>` : '');
+    ['firstRow', 'lastRow', 'firstCol', 'lastCol', 'band1Vert', 'band2Vert', 'band1Horz', 'band2Horz', 'neCell', 'nwCell', 'seCell', 'swCell'].forEach((k) => {
+      const p = st.parts[k];
+      if (!p) return;
+      const tc = borders('tcBorders', p.bd, false) + shd(p);
+      x += `<w:tblStylePr w:type="${k}">${rPr(p)}${tc ? `<w:tcPr>${tc}</w:tcPr>` : ''}</w:tblStylePr>`;
+    });
+    return x + '</w:style>';
+  }
+
+  function stylesXml(s, tstyles?: Set<string>) {
     const font = esc(s.font || 'Arial');
     const base = s.fontSize || 14;
     const hp = (em) => Math.round(base * em * 2);
@@ -582,6 +625,7 @@ namespace App {
       `<w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/><w:uiPriority w:val="99"/><w:semiHidden/><w:unhideWhenUsed/><w:tblPr><w:tblInd w:w="0" w:type="dxa"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="108" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style>` +
       `<w:style w:type="table" w:styleId="TableGrid"><w:name w:val="Table Grid"/><w:basedOn w:val="TableNormal"/><w:uiPriority w:val="39"/><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><w:tblPr><w:tblBorders>` +
       ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map((b) => `<w:${b} w:val="single" w:sz="4" w:space="0" w:color="auto"/>`).join('') + `</w:tblBorders></w:tblPr></w:style>` +
+      Array.from(tstyles || []).filter((id) => id !== 'TableGrid').map((id) => tableStyleXml(App.tableStyles.byId(id))).join('') + // table styles in use
       '</w:styles>';
   }
 
@@ -623,7 +667,7 @@ namespace App {
       document.body.appendChild(tmpHost);
       ['header', 'footer'].forEach((k) => { if (doc[k] && !hfEls[k]) { const d = U.el('div', { html: doc[k] }); tmpHost.appendChild(d); hfEls[k] = d; } });
     }
-    const shared: { media: any[]; images: Map<any, any>; nums: any[]; docPr: number; cmts?: Map<any, any> } = { media: [], images: new Map(), nums: [], docPr: 0 };
+    const shared: { media: any[]; images: Map<any, any>; nums: any[]; docPr: number; cmts?: Map<any, any>; tstyles: Set<string> } = { media: [], images: new Map(), nums: [], docPr: 0, tstyles: new Set() };
     // comments: ids for each thread (replies get their own w:comment anchored to the same text)
     const comments = doc.comments || {}, cmts = new Map(), clist = [], pid = paraIds();
     let cn = 0;
@@ -691,7 +735,7 @@ namespace App {
       { name: 'docProps/core.xml', data: XML + `<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:dcmitype="http://purl.org/dc/dcmitype/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${esc(doc.title || '')}</dc:title><dc:creator>${author}</dc:creator><cp:lastModifiedBy>${author}</cp:lastModifiedBy><dcterms:created xsi:type="dcterms:W3CDTF">${created}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${now}</dcterms:modified></cp:coreProperties>` },
       { name: 'docProps/app.xml', data: XML + `<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Qalam ${App.version}</Application></Properties>` },
       { name: 'word/document.xml', data: XML + `<w:document ${NS}><w:body>${body}${sect}</w:body></w:document>` },
-      { name: 'word/styles.xml', data: stylesXml(s) },
+      { name: 'word/styles.xml', data: stylesXml(s, shared.tstyles) },
       { name: 'word/settings.xml', data: XML + `<w:settings ${NS}>${doc.track ? '<w:trackRevisions/>' : ''}<w:defaultTabStop w:val="720"/><w:characterSpacingControl w:val="doNotCompress"/><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>` },
       { name: 'word/_rels/document.xml.rels', data: relsXml(dctx.rels) },
     ].concat(parts);
@@ -1452,14 +1496,17 @@ namespace App {
 
   /** Character formatting read from a Word run (<w:rPr>). */
   interface RunFormat { hidden?: boolean; b?: boolean; i?: boolean; u?: boolean; s?: boolean; caps?: boolean; sup?: boolean; sub?: boolean; color?: string; rtl?: boolean; size?: number; font?: string; bg?: string }
+  /** Whether a fill (RRGGBB) is light, so automatic text on it is black (Word's rule of thumb). */
+  const lightFill = (hex) => { const n = parseInt(hex, 16); return 0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) >= 128; };
   function runFmt(rPr, ctx) {
     const f: RunFormat = {};
     if (!rPr) return f;
     const rs = at(kid(rPr, 'rStyle'), 'val') || '';
     if (/strong/i.test(rs)) f.b = true;
     if (/emphasis/i.test(rs)) f.i = true;
-    if (kid(rPr, 'b') ? on(kid(rPr, 'b')) : on(kid(rPr, 'bCs'))) f.b = true;
-    if (kid(rPr, 'i') ? on(kid(rPr, 'i')) : on(kid(rPr, 'iCs'))) f.i = true;
+    const bEl = kid(rPr, 'b') || kid(rPr, 'bCs'), iEl = kid(rPr, 'i') || kid(rPr, 'iCs');
+    if (on(bEl)) f.b = true; else if (bEl && ctx.tstyled) f.b = false; // off over a table style's bold
+    if (on(iEl)) f.i = true; else if (iEl && ctx.tstyled) f.i = false;
     const u = kid(rPr, 'u');
     if (u && at(u, 'val') !== 'none') f.u = true;
     if (on(kid(rPr, 'strike')) || on(kid(rPr, 'dstrike'))) f.s = true;
@@ -1469,7 +1516,8 @@ namespace App {
     if (va === 'superscript') f.sup = true;
     if (va === 'subscript') f.sub = true;
     const col = at(kid(rPr, 'color'), 'val');
-    if (col && col !== 'auto' && /^[0-9A-F]{6}$/i.test(col) && col !== '000000') f.color = '#' + col;
+    if (col && col !== 'auto' && /^[0-9A-F]{6}$/i.test(col) && (col !== '000000' || ctx.tstyled)) f.color = '#' + col;
+    else if (col === 'auto' && ctx.tstyled && ctx.cellFill) f.color = lightFill(ctx.cellFill) ? '#000000' : '#FFFFFF'; // Automatic over the cell's shading
     f.rtl = on(kid(rPr, 'rtl'));
     const sz = kid(rPr, f.rtl ? 'szCs' : 'sz') || kid(rPr, 'sz') || kid(rPr, 'szCs');
     if (sz) { const v = +at(sz, 'val') / 2; if (v && v !== ctx.defSize) f.size = v; }
@@ -1496,8 +1544,10 @@ namespace App {
     if (f.u) wrap('u');
     if (f.i) wrap('i');
     if (f.b) wrap('b');
-    if (f.color || f.size || f.font || f.bg || f.caps) {
+    if (f.color || f.size || f.font || f.bg || f.caps || f.b === false || f.i === false) {
       const s = document.createElement('span');
+      if (f.b === false) s.style.fontWeight = 'normal';
+      if (f.i === false) s.style.fontStyle = 'normal';
       if (f.color) s.style.color = f.color;
       if (f.size) s.style.fontSize = f.size + 'pt';
       if (f.font) s.style.fontFamily = /[\s\d]/.test(f.font) ? `"${f.font}"` : f.font;
@@ -1509,6 +1559,36 @@ namespace App {
     target.appendChild(node);
   }
 
+  /** Word's tblLook as Table Style Options: the attributes (Word 2010 and later) or else the bits of w:val (Word 2007);
+   *  without either, Word's defaults (Header Row, First Column, Banded Rows). */
+  function lookOfXml(el) {
+    const L = Object.assign({}, App.tableStyles.DEFAULT_LOOK);
+    if (!el) return L;
+    const v = parseInt(at(el, 'val') || '', 16);
+    const flag = (name, bit, def) => { const a = at(el, name); return a != null ? /^(1|true|on)$/i.test(a) : !isNaN(v) ? !!(v & bit) : def; };
+    L.header = flag('firstRow', 0x20, L.header);
+    L.total = flag('lastRow', 0x40, L.total);
+    L.firstCol = flag('firstColumn', 0x80, L.firstCol);
+    L.lastCol = flag('lastColumn', 0x100, L.lastCol);
+    L.bandRows = !flag('noHBand', 0x200, !L.bandRows);
+    L.bandCols = !flag('noVBand', 0x400, !L.bandCols);
+    return L;
+  }
+  const nilBorder = (b) => !!b && /none|nil/.test(at(b, 'val') || '');
+  /** A line of Borders › All Borders: single and black (automatic). */
+  const gridLine = (b) => !!b && /^single$/i.test(at(b, 'val') || '') && /^(auto|000000)$/i.test(at(b, 'color') || 'auto');
+  /** Every cell of the table has borders on all four sides that pass test (Qalam writes No Border and All Borders over
+   *  a table style this way, as Word does). */
+  function everyCellBorder(tbl, test) {
+    const tcs = kids(tbl, 'tr').flatMap((tr) => kids(tr, 'tc'));
+    return tcs.length > 0 && tcs.every((tc) => {
+      const b = kid(kid(tc, 'tcPr'), 'tcBorders');
+      return !!b && test(kid(b, 'top')) && test(kid(b, 'bottom')) && test(kid(b, 'left') || kid(b, 'start')) && test(kid(b, 'right') || kid(b, 'end'));
+    });
+  }
+  /** A styled table set to No Border: nil table borders, or nil borders on every cell. */
+  const noBorders = (tbl, borders) => (!!borders && nilBorder(kid(borders, 'top')) && nilBorder(kid(borders, 'insideH'))) || everyCellBorder(tbl, nilBorder);
+
   async function convertTable(tbl, ctx) {
     const table = document.createElement('table');
     table.className = 'tbl-grid';
@@ -1517,7 +1597,18 @@ namespace App {
     else if (ctx.docDir === 'rtl' && tblPr) table.setAttribute('dir', 'ltr');
     const borders = tblPr && kid(tblPr, 'tblBorders');
     const style = tblPr && at(kid(tblPr, 'tblStyle'), 'val');
-    if (borders && kids(borders, 'top').concat(kids(borders, 'insideH')).every((b) => /none|nil/.test(at(b, 'val') || ''))) table.className = 'tbl-plain';
+    // one of Word's built-in table styles (known by its English name, as Word writes it; Table Grid is Qalam's default)
+    const known = style && App.tableStyles ? App.tableStyles.fromWord(style, ctx.styles[style] && ctx.styles[style].name) : null;
+    const tstyle = known && known.id !== 'TableGrid' ? known : null;
+    if (tstyle) {
+      table.setAttribute('data-tstyle', tstyle.id);
+      App.tableStyles.classesOf(lookOfXml(kid(tblPr, 'tblLook'))).forEach((c) => table.classList.add(c));
+      if (noBorders(tbl, borders)) table.classList.replace('tbl-grid', 'tbl-plain');
+      else if (everyCellBorder(tbl, gridLine) || (!!borders && [['top'], ['bottom'], ['left', 'start'], ['right', 'end'], ['insideH'], ['insideV']].every(([a, z]) => gridLine(kid(borders, a) || (z && kid(borders, z)))))) {
+        table.classList.add('tbl-allb'); // All Borders over the style: on every cell (as Qalam writes it) or the whole table (Word)
+      }
+    } else if (known && noBorders(tbl, borders)) table.className = 'tbl-plain'; // Table Grid set to No Border
+    else if (borders && kids(borders, 'top').concat(kids(borders, 'insideH')).every((b) => /none|nil/.test(at(b, 'val') || ''))) table.className = 'tbl-plain';
     else if (!borders && (!style || /normal/i.test(style))) table.className = 'tbl-plain';
     const grid = kids(kid(tbl, 'tblGrid'), 'gridCol').map((g) => +at(g, 'w') || 0);
     const total = grid.reduce((a, b) => a + b, 0) || 1;
@@ -1550,10 +1641,16 @@ namespace App {
         const td = document.createElement('td');
         if (span > 1) td.colSpan = span;
         if (vm) vOrigin[col] = td; else delete vOrigin[col];
+        // in a styled table white shading, black text and bold or italic turned off override the style: keep them
         const fill = at(kid(tcPr, 'shd'), 'fill');
-        if (fill && /^[0-9A-F]{6}$/i.test(fill) && fill.toUpperCase() !== 'FFFFFF') td.style.backgroundColor = '#' + fill;
+        if (fill && /^[0-9A-F]{6}$/i.test(fill) && (tstyle || fill.toUpperCase() !== 'FFFFFF')) td.style.backgroundColor = '#' + fill;
         if (first && grid.length) td.style.width = U.round((grid.slice(col, col + span).reduce((a, b) => a + b, 0) / total) * 100, 2) + '%';
+        const styled = ctx.tstyled, cellFill = ctx.cellFill;
+        ctx.tstyled = !!tstyle;
+        ctx.cellFill = tstyle && fill && /^[0-9A-F]{6}$/i.test(fill) ? fill : '';
         td.innerHTML = await convertBlocks(tc, ctx);
+        ctx.tstyled = styled;
+        ctx.cellFill = cellFill;
         if (!td.firstChild) td.innerHTML = '<p><br></p>';
         row.appendChild(td);
         col += span;

@@ -102,6 +102,7 @@ namespace App {
     /* ---------------- pagination ---------------- */
     paginate() {
       if (!this.g) return;
+      if (App.tableStyles) App.tableStyles.decorateAll(editor); // table styles mark their cells before the layout is measured
       if (this.view === 'web') {
         this.clearArtifacts();
         floats.innerHTML = ''; this._floatKey = '';
@@ -261,6 +262,7 @@ namespace App {
     cleanHTML(el) {
       const c = el.cloneNode(true);
       this.stripArtifacts(c);
+      if (App.tableStyles) App.tableStyles.strip(c); // the marks of table styles are worked out again, not saved
       return c.innerHTML;
     },
 
@@ -307,6 +309,7 @@ namespace App {
         if (el !== App.editor.hfActive && el.dataset.v !== String(this._hfVersion)) {
           el.innerHTML = App.doc[kind] || '';
           el.dataset.v = String(this._hfVersion);
+          if (App.tableStyles) App.tableStyles.decorateAll(el);
         }
         this.fillFields(el, i, n);
       }
@@ -359,14 +362,16 @@ namespace App {
       const el = App.editor.hfActive;
       if (!el) return;
       const kind = el.dataset.kind;
+      if (App.tableStyles) App.tableStyles.decorateAll(el); // the header/footer being edited: its tables' style marks
       const c = el.cloneNode(true);
       c.querySelectorAll('.fld-page,.fld-pages').forEach((f) => { f.textContent = '1'; });
+      if (App.tableStyles) App.tableStyles.strip(c);
       App.doc[kind] = c.innerHTML;
       this._hfVersion++;
       const n = sheets.children.length;
       Array.from(sheets.children).forEach((sh, i) => {
         const o = sh.querySelector('.hf-' + kind);
-        if (o !== el) { o.innerHTML = App.doc[kind]; o.dataset.v = String(this._hfVersion); }
+        if (o !== el) { o.innerHTML = App.doc[kind]; o.dataset.v = String(this._hfVersion); if (App.tableStyles) App.tableStyles.decorateAll(o); }
         this.fillFields(o, i, n);
       });
     },
@@ -656,6 +661,7 @@ namespace App {
 
     async print(opts?) {
       opts = opts || {};
+      if (App.tableStyles) App.tableStyles.preview(null); // a table style being previewed is not printed
       if (App.editor.hfActive) this.exitHF(true);
       const wasWeb = this.view === 'web';
       if (wasWeb) this.setView('print');

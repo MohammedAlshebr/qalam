@@ -108,6 +108,8 @@ namespace App {
     borderAll: '<rect x="3" y="3" width="14" height="14"/><path d="M3 10h14M10 3v14"/>',
     borderNone: '<g opacity=".6" stroke-dasharray="1.5 1.8"><rect x="3" y="3" width="14" height="14"/><path d="M3 10h14M10 3v14"/></g>',
     headerRow: '<rect x="2.5" y="3.5" width="15" height="13" rx="1"/><rect class="af" x="3" y="4" width="14" height="4"/><path d="M2.5 8h15M2.5 12.5h15M7.5 8v8.5M12.5 8v8.5"/>',
+    tableStyles: '<rect x="2.5" y="3.5" width="15" height="13" rx="1"/><rect class="af" x="3" y="4" width="14" height="3.6"/><rect class="af" x="3" y="10.8" width="14" height="2.9" opacity=".4"/><path d="M2.5 7.6h15M2.5 10.8h15M2.5 13.7h15"/>',
+    galMore: '<path d="M6 6.5h8"/><path d="M6.5 10l3.5 3.5 3.5-3.5"/>', // a gallery's More button
     // Table › Select (the part that gets selected is tinted) and Delete Cells
     selCell: '<rect class="af" x="7.5" y="7.8" width="5" height="4.4" opacity=".6"/>' + GRID3,
     selCol: '<rect class="af" x="7.5" y="3.5" width="5" height="13" opacity=".6"/>' + GRID3,

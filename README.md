@@ -61,7 +61,7 @@ python3 -m http.server 8765 --directory app
 | **الصفحات** | صفحات حقيقية بتخطيط الطباعة (A4، Letter، …) · هوامش واتجاه عمودي/أفقي · انتقال الأسطر بين الصفحات تلقائياً · فواصل صفحات · تقسيم الجداول بين الصفحات · رأس وتذييل وأرقام صفحات «الصفحة X من Y» · مسطرة · تكبير/تصغير · تخطيط ويب · وضع التركيز |
 | **التنسيق** | شريط الأدوات المصغر مثل Word (الخط والحجم وغامق ومائل وتسطير ولون الخط والتمييز ونسخ التنسيق والتعداد النقطي والأنماط وتعليق جديد) فوق القائمة المختصرة، ويظهر باهتاً عند تحديد نص بالفأرة (يمكن إيقافه من ملف ← خيارات) · الخط والحجم واللون والتمييز · غامق/مائل/تسطير/يتوسطه خط/مرتفع/منخفض · تغيير حالة الأحرف · نسخ التنسيق · مسح التنسيق · المحاذاة · التباعد · المسافة البادئة · التظليل والحدود · قوائم نقطية ومرقمة متعددة المستويات |
 | **الأنماط** | عادي، بلا تباعد، العنوان، عنوان فرعي، عنوان 1–4، اقتباس، اقتباس مكثف |
-| **الإدراج** | جداول (منتقي الشبكة؛ ومن تبويب «جدول»: إدراج الصفوف والأعمدة وحذفها، دمج الخلايا وتقسيمها، صف الرأس، الحدود، التظليل؛ والسحب عبر الخلايا يحددها ككتلة مثل Word فيُطبَّق التنسيق والحذف والكتابة والنسخ على الخلايا كاملة؛ وتحديد أجزاء الجدول كما في Word: نقرة على الحافة الداخلية لبداية الخلية تحدد الخلية ونقرتان تحددان صفها، ونقرة بجانب الصف في الهامش تحدد الصف، ونقرة فوق الحد العلوي للعمود تحدد العمود، والمقبض في زاوية الجدول يحدده كله، والمربع الصغير في زاويته السفلى يغيّر حجم الجدول كله بالسحب (Shift يحافظ على النسب)؛ وBackspace يحذف الصفوف أو الأعمدة المحددة أو الجدول، ولغيرها يفتح «حذف خلايا»)، صور (من الملف أو بالسحب والإفلات أو اللصق)، ارتباطات، رموز، تاريخ ووقت، خط أفقي، صفحة فارغة |
+| **الإدراج** | جداول (منتقي الشبكة؛ ومن تبويب «تصميم الجدول» كما في Word: معرض «أنماط الجداول» بأنماط Word المضمّنة الـ105 (جداول عادية، وجداول الشبكة والقوائم بالأسود وألوان التمييز الستة) تُعاين على الجدول بمجرد مرور المؤشر فوقها، و«خيارات نمط الجدول» (صف الرأس، صف الإجمالي، صفوف ذات نطاقات، العمود الأول، العمود الأخير، أعمدة ذات نطاقات)، والتظليل والحدود؛ وتُحفظ الأنماط في ملفات Word وتُقرأ منها بأسمائها؛ ومن تبويب «تخطيط الجدول»: إدراج الصفوف والأعمدة وحذفها، دمج الخلايا وتقسيمها؛ والسحب عبر الخلايا يحددها ككتلة مثل Word فيُطبَّق التنسيق والحذف والكتابة والنسخ على الخلايا كاملة؛ وتحديد أجزاء الجدول كما في Word: نقرة على الحافة الداخلية لبداية الخلية تحدد الخلية ونقرتان تحددان صفها، ونقرة بجانب الصف في الهامش تحدد الصف، ونقرة فوق الحد العلوي للعمود تحدد العمود، والمقبض في زاوية الجدول يحدده كله، والمربع الصغير في زاويته السفلى يغيّر حجم الجدول كله بالسحب (Shift يحافظ على النسب)؛ وBackspace يحذف الصفوف أو الأعمدة المحددة أو الجدول، ولغيرها يفتح «حذف خلايا»)، صور (من الملف أو بالسحب والإفلات أو اللصق)، ارتباطات، رموز، تاريخ ووقت، خط أفقي، صفحة فارغة |
 | **الصور** | تبويب «تنسيق الصورة» مثل Word: تصحيحات (السطوع والتباين)، اللون (التشبع وإعادة التلوين: تدرّج رمادي، بني داكن، باهت، أبيض وأسود)، الشفافية، تغيير الصورة، إعادة تعيين الصورة · أنماط الصور (12 نمطاً: إطارات، ظلال، زوايا مستديرة، بيضاوي، انعكاس، حواف ناعمة) وحد الصورة وتأثيراتها · اقتصاص بسحب المقابض السوداء · **التفاف النص** كما في Word: على السطر مع النص، مربع، ضيق، خلال، أعلى وأسفل، خلف النص، أمام النص — من زر «خيارات التخطيط» بجانب الصورة أو من الشريط أو القائمة المختصرة أو قائمة «تنسيق» في شريط قوائم الماك؛ يلتف النص على الجانب الأعرض وتتحرك الصورة مع فقرتها · الموضع (على السطر أو 9 مواضع في الصفحة) · إحضار للأمام/إرسال للخلف، محاذاة، تدوير وقلب، الارتفاع والعرض مع الحفاظ على النسبة · نص بديل · كل ذلك يُحفظ في ملفات Word ويُقرأ منها |
 | **الأشكال** | إدراج ← الأشكال: أكثر من 140 شكلاً بتصنيفات Word (خطوط وموصلات وأسهم، مستطيلات، أشكال أساسية، أسهم كتلية، أشكال المعادلات، مخطط انسيابي، نجوم وشعارات، وسائل شرح) ومربع نص · ارسم بالسحب (مع Shift لشكل متناسق) أو بنقرة واحدة · تحريك وتغيير الحجم وتدوير ومقابض صفراء لتعديل الشكل · كتابة نص داخل أي شكل · تبويب «تنسيق الشكل»: أنماط سريعة، تعبئة، مخطط، وزن، خطوط متقطعة، أسهم، ظل، محاذاة النص · التفاف النص بخياراته السبعة كما في الصور · إحضار للأمام/إرسال للخلف، محاذاة، قلب وتدوير، الارتفاع والعرض · يُحفظ في ملفات Word ويُقرأ منها |
 | **المراجعة** | تعقب التغييرات (⇧⌘E): الإضافات تظهر بخط تحتها والمحذوفات يتوسطها خط، بلون لكل مؤلف مع اسمه وتاريخ التغيير، وأشرطة تغيير في الهامش · قبول/رفض (هذا التغيير، أو الكل، أو الانتقال إلى التالي) · التغيير السابق/التالي · طرق العرض: علامات بسيطة، كافة العلامات، بلا علامات، الأصلي · تعليقات (⌥⌘A) في عمود بجانب الصفحة مع الردود وحل سلسلة المحادثة وإعادة فتحها وحذفها · كل ذلك يُحفظ في ملفات Word ويُقرأ منها |
@@ -127,9 +127,24 @@ Selecting text with the mouse shows it faded above the pointer, like Word for Wi
 nears it and goes away when the pointer moves off (File › Options › Show Mini Toolbar on selection turns that off).
 It closes when you click elsewhere, type, press Escape or pick a command from the menu.
 
-**Tables:** Insert › Table (grid picker or dialog). The Table tab, shown while the caret is in a table, inserts and deletes
-rows and columns, merges and splits cells (Merge Cells joins the selected block of cells, Split Cells divides cells into
-columns and rows) and sets the header row, borders and cell shading. Merged cells are saved to and read from Word files.
+**Tables:** Insert › Table (grid picker or dialog). As in Word, two tabs show while the caret is in a table. Table Layout
+inserts and deletes rows and columns and merges and splits cells (Merge Cells joins the selected block of cells, Split
+Cells divides cells into columns and rows). Table Design has the table styles, cell shading and borders. Merged cells are
+saved to and read from Word files.
+
+**Table styles:** Table Design › Table Styles is Word's gallery of 105 built-in table styles: Table Grid, Grid Table Light
+and Plain Table 1–5, then Grid Table 1–7 and List Table 1–7, each in black and the six accent colours of the Office theme.
+One row shows in the ribbon (the arrows scroll it); More opens all of them in Word's groups, with Clear. Pointing to a
+style previews it on the table; clicking applies it and, like Word's "Apply (and Clear Formatting)", removes the shading
+and borders set on the table and its cells by hand (right-click a style for "Apply and Maintain Formatting"). Over a style,
+Borders › No Border takes away its lines and All Borders draws a full grid over them. Table Style Options turn
+the style's special parts on and off: Header Row, Total Row, Banded Rows, First Column, Last Column, Banded Columns
+(a table's first style turns on Header Row, First Column and Banded Rows, as Word does for new tables). The thumbnails
+follow the options and the table's direction. Styles work with merged cells, right-to-left tables and tables that run
+over a page break. A table without a style keeps Qalam's default look, where Header Row shades the first row. Styles are
+saved to Word files as Word's own styles (Word's names, definitions in styles.xml, the options in tblLook), so Word and
+LibreOffice show and change them, and Word's built-in styles are recognised when a file is opened. Qalam's .html files
+carry the CSS of the styles they use.
 Dragging across cells selects them as a block, like Word: formatting goes to each cell, Delete clears them, typing or
 pasting replaces their contents, and copy/cut take them as a table. Parts of a table are selected the way Word does it:
 click the start edge inside a cell (left in a left-to-right table, right in a right-to-left one, where the pointer turns
@@ -198,6 +213,7 @@ src/                      TypeScript sources (compiled to app/js/ — that folde
                           icons.ts (SVG icons) · commands.ts (command registry + shortcuts) · history.ts (undo/redo)
   editor/                 editor.ts (editing surface) · format.ts (formatting, styles, lists, fonts)
                           layout.ts (pages, pagination, zoom, header/footer, ruler, print) · tables.ts · table-select.ts · images.ts
+                          table-styles.ts (★ the table style library, Table Style Options, gallery thumbnails and preview)
                           track.ts (Track Changes, accept/reject, current user) · comments.ts (comments + side column)
                           shape-defs.ts (★ the shape library) · shapes.ts (drawing, handles, shape text, Shape Format,
                           wrapping, stacking order) · pictures.ts (Picture Format: crop, corrections, styles, position)
@@ -300,6 +316,14 @@ Merged cells are ordinary `colspan`/`rowspan` cells; `tables.ts` works on a tabl
 row/column commands keep merged cells whole. Set column widths live in a `<colgroup>` (percentages): with
 `table-layout: fixed` the browser would otherwise take them from the first row, where a merged cell evens out the columns
 it spans. Tables without set widths have equal columns. Word export writes `gridSpan` and `vMerge`.
+A table style is `data-tstyle` on the table (Word's style id, e.g. `GridTable4-Accent1`) and its Table Style Options are
+classes: `tbl-header` (Header Row), `tbl-total`, `tbl-firstcol`, `tbl-lastcol`, `tbl-bandrows`, `tbl-bandcols`. The styles
+are defined once in `table-styles.ts`, as Word defines them: the whole table and its conditional parts (header and total
+row, first and last column, banded rows and columns, corner cells), each with shading, text colour, bold/italic and borders.
+`App.tableStyles.decorate()` works out from the table's grid which parts each cell belongs to and which table edges it
+touches, and marks it with classes (`ts`, `ts-fr`, `ts-b1h`, `ts-es`…) that the style's CSS keys on; `data-tsv` names the
+style shown, which is another one while a style is previewed. These marks are not saved (`Layout.cleanHTML` strips them)
+and are worked out again before every layout pass. Word export writes the definitions of the styles in use to styles.xml.
 A selection from one cell to another is a block of cells (`App.tables.block()`): the cells get the `q-cellsel` class (a
 tint; the browser's own highlight, which runs through the cells in reading order, is hidden), and formatting commands run
 once per cell through `App.commands.around`. A single cell is a block only when it was picked as a cell

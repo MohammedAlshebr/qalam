@@ -198,7 +198,21 @@ namespace App {
       let bg = '', n = el;
       while (n && n !== E().el && !bg) { const b = getComputedStyle(n).backgroundColor; if (b && !/rgba\(0, 0, 0, 0\)|transparent/.test(b) && Sel.isBlock(n) === false) bg = b; n = n.parentElement; }
       const st = App.state || ({} as EditorState);
-      F.painter = { sticky, fmt: { bold: st.bold, italic: st.italic, underline: st.underline, strike: st.strike, font: st.fontName, size: st.fontSize, color: cs.color, bg } };
+      let color = cs.color, bold = st.bold, italic = st.italic;
+      // in a table with a table style, colour, bold and italic can come from the style (white bold header text):
+      // take only what the text has itself, between its first character and its cell (a selection of whole cells
+      // starts at a paragraph or the cell, so look from the first text inside it)
+      const cell = el.closest && el.closest('td.ts, th.ts');
+      if (cell) {
+        let first: Node = r.startContainer.nodeType === 1 && r.startContainer.childNodes[r.startOffset] ? r.startContainer.childNodes[r.startOffset] : r.startContainer;
+        while (first.nodeType === 1 && first.firstChild) first = first.firstChild;
+        const from = (first.nodeType === 3 ? first.parentElement : first) as HTMLElement;
+        const own = (test: (n: HTMLElement) => boolean) => { for (let x = from; x && x !== cell && x !== E().el; x = x.parentElement) if (test(x)) return true; return false; };
+        if (!own((x) => !!x.style.color || (x.tagName === 'FONT' && x.hasAttribute('color')))) color = ''; else color = getComputedStyle(from).color;
+        if (!own((x) => /^(B|STRONG)$/.test(x.tagName) || /bold|[6-9]00/.test(x.style.fontWeight))) bold = false;
+        if (!own((x) => /^(I|EM)$/.test(x.tagName) || /italic|oblique/.test(x.style.fontStyle))) italic = false;
+      }
+      F.painter = { sticky, fmt: { bold, italic, underline: st.underline, strike: st.strike, font: st.fontName, size: st.fontSize, color, bg } };
       document.body.classList.add('painting');
       App.ui.toast(t('msg.painterOn'));
       F._painterUp = () => setTimeout(F.applyPainter, 0);
@@ -459,7 +473,7 @@ namespace App {
           for (const it of items) {
             if (it.types.includes('text/html') && !E()._pasteTextOnly) {
               const html = await (await it.getType('text/html')).text();
-              E().change(() => { App.tables.takeBlock(); E().insertFragment(App.sanitize.html(html)); });
+              E().change(() => { App.tables.takeBlock(); E().insertFragment(App.sanitize.html(html, { own: App.sanitize.isOwn(html) })); });
               return;
             }
             const img = it.types.find((x) => x.startsWith('image/'));

@@ -5,7 +5,7 @@ namespace App {
   const prevent = (e) => e.preventDefault();
   const NO_SEARCH = new Set(['fontName', 'fontSize', 'style', 'zoomTo', 'insertSymbol', 'setPageSettings', 'margins', 'orientation', 'pageSize', 'indentStart', 'indentEnd', 'spaceBeforeValue', 'spaceAfterValue', 'header', 'footer', 'tableDelete', 'select', 'breaks', 'zoom',
     'markupMode', 'showShapes', 'changeShape', 'shapeStyle', 'shapeOutlineOpts', 'shapeEffects', 'shapeRotate', 'shapeWeight', 'shapeDash', 'shapeArrows', 'shapeVAlign', 'shapeWrap', 'shapeAlign', 'shapeHeight', 'shapeWidth',
-    'picCorrections', 'picColor', 'picTransparency', 'picStyle', 'picEffects', 'picShadow', 'picReflect', 'picSoft', 'objPosition', 'layoutOptions', 'imgWidth']);
+    'picCorrections', 'picColor', 'picTransparency', 'picStyle', 'picEffects', 'picShadow', 'picReflect', 'picSoft', 'objPosition', 'layoutOptions', 'imgWidth', 'tableStyle']);
   const COLOR_PREF = { fontColor: ['lastColor', '#C00000'], highlight: ['lastHighlight', '#FFFF00'], shading: ['lastShading', '#D9E2F3'], cellShading: ['lastCellShading', '#D9E2F3'], shapeFill: ['lastShapeFill', '#4472C4'], shapeOutline: ['lastShapeOutline', '#2F528F'], picBorder: ['lastPicBorder', '#000000'] };
 
   const R = {
@@ -237,6 +237,7 @@ namespace App {
     },
 
     gallery(c) {
+      if (c.items) return this.itemGallery(c);
       const wrap = el('div', { class: 'rgallery' });
       const list = el('div', { class: 'gal-list' });
       const sample = App.i18n.lang === 'ar' ? 'أبجد هـ' : 'AaBbCc';
@@ -255,6 +256,29 @@ namespace App {
         el('button', { class: 'gal-scroll', html: App.icon('chevDown'), onmousedown: prevent, onclick: () => list.scrollBy({ top: list.clientHeight, behavior: 'smooth' }) }));
       wrap.append(list, nav);
       this.reg(wrap, c, App.commands.get('style'));
+      return wrap;
+    },
+
+    /** A gallery whose items the spec makes (Table Styles): c.items(state) returns buttons with data-style; one row of
+     *  them shows, the arrows scroll it and More (c.more: menu items) opens all of it. c.key(state) names what the items
+     *  look like, and they are made again when it changes; sync() marks the current one (cmd.value) and scrolls to it. */
+    itemGallery(c) {
+      const cmd = App.commands.get(c.cmd);
+      const list = el('div', { class: 'gal-list' });
+      const wrap = el('div', { class: 'rgallery' + (c.cls ? ' ' + c.cls : '') }, list);
+      (wrap as any)._fill = (s) => list.replaceChildren(...c.items(s));
+      (wrap as any)._fill(App.state);
+      const nav = el('div', { class: 'gal-nav' },
+        el('button', { class: 'gal-scroll', html: App.icon('chevUp'), onmousedown: prevent, onclick: () => list.scrollBy({ top: -list.clientHeight, behavior: 'smooth' }) }),
+        el('button', { class: 'gal-scroll', html: App.icon('chevDown'), onmousedown: prevent, onclick: () => list.scrollBy({ top: list.clientHeight, behavior: 'smooth' }) }));
+      if (c.more) {
+        const more = el('button', { class: 'gal-scroll gal-more', html: App.icon('galMore'), 'aria-label': t(c.moreTip || cmd.label), onmousedown: prevent });
+        more.dataset.tip = t(c.moreTip || cmd.label);
+        more.addEventListener('click', () => { if (App.commands.available(c.cmd)) App.ui.menu(c.more(), wrap, { cls: 'gal-menu', onClose: c.onClose || null }); });
+        nav.appendChild(more);
+      }
+      wrap.appendChild(nav);
+      this.reg(wrap, c, cmd);
       return wrap;
     },
 
@@ -278,6 +302,7 @@ namespace App {
       const cmd = App.commands.get(c.cmd);
       const box = el('input', { type: 'checkbox' });
       const wrap = el('label', { class: 'rcheck', 'data-cmd': c.cmd }, box, el('span', { text: t(cmd.label) }));
+      if (cmd.tip) this.tipify(wrap, cmd, c);
       box.addEventListener('change', () => { App.commands.exec(c.cmd); App.editor.focus(); });
       this.reg(box, c, cmd);
       return wrap;
@@ -290,6 +315,7 @@ namespace App {
       document.querySelectorAll('#ribbon .rpanel').forEach((p) => p.classList.toggle('active', p.dataset.tab === id));
       if (document.body.classList.contains('ribbon-collapsed') && !silent) document.body.classList.add('ribbon-peek');
       this.fit();
+      this.sync(this.controls.filter((x) => x.c.type === 'gallery')); // a gallery shown now scrolls to its current item
     },
 
     toggleCollapse() {
@@ -355,7 +381,18 @@ namespace App {
             if (document.activeElement !== node) node.value = String(node._fromPt((cmd.value && cmd.value(s)) || 0));
             break;
           case 'check': node.checked = !!(cmd.active && cmd.active(s)); break;
-          case 'gallery': { const cur = cmd.value(s); node.querySelectorAll('.gal-item').forEach((i) => i.classList.toggle('on', i.dataset.style === cur)); break; }
+          case 'gallery': {
+            if (node._fill && c.key) { const k = c.key(s); if (node._key !== k) { node._key = k; node._fill(s); } }
+            const cur = cmd.value(s);
+            node.querySelectorAll('.gal-item').forEach((i) => i.classList.toggle('on', i.dataset.style === cur));
+            const list = node._fill && node.querySelector('.gal-list'), on = list && list.querySelector('.gal-item.on');
+            if (on && list.clientHeight && node._cur !== cur) { // a new current item: scroll its row into view
+              node._cur = cur;
+              const top = on.offsetTop - list.firstElementChild.offsetTop;
+              if (top < list.scrollTop || top >= list.scrollTop + list.clientHeight) list.scrollTop = top;
+            }
+            break;
+          }
           default: if (cmd.active) node.classList.toggle('on', !!cmd.active(s));
         }
       }

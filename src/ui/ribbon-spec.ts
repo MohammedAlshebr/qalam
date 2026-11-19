@@ -248,18 +248,28 @@ namespace App {
       { id: 'insert', label: 'grp.insert', items: [{ cmd: 'dateTime', size: 'big' }, { cmd: 'picture', size: 'big' }] },
       { id: 'close', label: 'grp.close', items: [{ cmd: 'closeHF', size: 'big' }] },
     ] },
-    { id: 'tableTab', label: 'tab.table', contextual: (s) => !!s.inTable && !s.hf, groups: [
+    // Word's two table tabs: Table Design (styles, shading, borders) and Table Layout (rows, columns, cells)
+    { id: 'tableDesign', label: 'tab.tableDesign', contextual: (s) => !!s.inTable && !s.hf, groups: [
+      { id: 'tableStyleOptions', label: 'grp.tableStyleOptions', items: [
+        { type: 'col', items: [{ type: 'check', cmd: 'headerRow' }, { type: 'check', cmd: 'tsTotalRow' }, { type: 'check', cmd: 'tsBandedRows' }] },
+        { type: 'col', items: [{ type: 'check', cmd: 'tsFirstCol' }, { type: 'check', cmd: 'tsLastCol' }, { type: 'check', cmd: 'tsBandedCols' }] },
+      ] },
+      { id: 'tableStyles', label: 'grp.tableStyles', items: [
+        { type: 'gallery', cmd: 'tableStyle', cls: 'tgal', items: (s) => App.tableStyles.galleryItems(s), key: (s) => App.tableStyles.galleryKey(s),
+          more: () => App.tableStyles.galleryMenu(), moreTip: 'ts.more', onClose: () => App.tableStyles.preview(null) },
+        { type: 'color', cmd: 'cellShading', palette: 'theme', size: 'big', noAuto: true },
+      ] },
+      { id: 'borders', label: 'grp.borders', items: [
+        { cmd: 'tableBorders', size: 'big', menu: () => [{ label: t('tb.all'), icon: 'borderAll', action: () => App.commands.exec('tableBorders', true) }, { label: t('tb.none'), icon: 'borderNone', action: () => App.commands.exec('tableBorders', false) }] },
+      ] },
+    ] },
+    { id: 'tableTab', label: 'tab.tableLayout', contextual: (s) => !!s.inTable && !s.hf, groups: [
       { id: 'tableSel', label: 'grp.table', items: [{ cmd: 'tableSelect', size: 'big', menu: () => [it('selectCell'), it('selectCol'), it('selectRow'), it('selectTable')] }] },
       { id: 'rowsCols', label: 'grp.rowsCols', items: [
         { cmd: 'tableDelete', size: 'big', menu: () => [it('delCells'), it('delCol'), it('delRow'), it('delTable')] },
         { cmd: 'rowAbove', size: 'big' }, { type: 'col', items: [{ cmd: 'rowBelow', label: true }, { cmd: 'colLeft', label: true }, { cmd: 'colRight', label: true }] },
       ] },
       { id: 'merge', label: 'grp.merge', items: [{ cmd: 'mergeCells', size: 'big' }, { cmd: 'splitCells', size: 'big' }] },
-      { id: 'tableStyle', label: 'grp.tableStyle', items: [
-        { cmd: 'headerRow', size: 'big' },
-        { cmd: 'tableBorders', size: 'big', menu: () => [{ label: t('tb.all'), icon: 'borderAll', action: () => App.commands.exec('tableBorders', true) }, { label: t('tb.none'), icon: 'borderNone', action: () => App.commands.exec('tableBorders', false) }] },
-        { type: 'color', cmd: 'cellShading', palette: 'theme', size: 'big', noAuto: true },
-      ] },
     ] },
     { id: 'shapeTab', label: 'tab.shape', contextual: (s) => !!s.shape && !s.picture, autoSelect: true, groups: [
       { id: 'insertShapes', label: 'grp.insertShapes', items: [
