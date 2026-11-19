@@ -334,6 +334,8 @@ body.focus-mode #workspace { background: var(--focus-bg); }
 .sym { height: 30px; padding: 0; border: 1px solid var(--sep); background: var(--ribbon-bg); color: var(--fg); border-radius: 4px; font-size: 16px; }
 .sym-grid.big .sym { height: 34px; font-size: 18px; }
 .sym:hover { border-color: var(--accent); background: var(--checked); }
+.tash-grid { grid-template-columns: repeat(4, 44px); }
+.sym.tash { height: 44px; font-size: 30px; font-family: 'Geeza Pro', 'Noto Naskh Arabic', 'Traditional Arabic', 'Arial', sans-serif; line-height: 1; }
 .tooltip { position: fixed; max-width: 300px; padding: 8px 10px; background: var(--menu-bg); color: var(--fg); border: 1px solid var(--menu-border); border-radius: 6px; box-shadow: var(--menu-shadow); font-size: 12px; pointer-events: none; z-index: 3000; }
 .tt-title { font-weight: 600; }
 .tt-sc { font-weight: normal; color: var(--fg-muted); direction: ltr; unicode-bidi: isolate; }

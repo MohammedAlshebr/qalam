@@ -57,7 +57,7 @@ python3 -m http.server 8765 --directory app
 
 | الفئة | المزايا |
 |---|---|
-| **العربية** | واجهة عربية بالكامل ومعكوسة (من اليمين لليسار) · اتجاه النص لكل فقرة (Ctrl + Shift الأيمن/الأيسر مثل Word) · ترقيم عربي (١، ٢، ٣ / أ، ب، ت / أبجد) · تاريخ هجري وميلادي · بحث يتجاهل التشكيل والتطويل وأشكال الألف · خطوط عربية من النظام · تصدير ‎.docx مع خصائص الاتجاه والخط العربي (`bidi`/`rtl`/`bCs`/`szCs`) |
+| **العربية** | واجهة عربية بالكامل ومعكوسة (من اليمين لليسار) · اتجاه النص لكل فقرة (Ctrl + Shift الأيمن/الأيسر مثل Word) · ترقيم عربي (١، ٢، ٣ / أ، ب، ت / أبجد) · تاريخ هجري وميلادي · بحث يتجاهل التشكيل والتطويل وأشكال الألف · أدوات التشكيل (إدراج ← تشكيل): لوحة حركات تضع الحركة على الحرف الذي قبل المؤشر، وإزالة التشكيل من التحديد أو من المستند كله · خطوط عربية من النظام · تصدير ‎.docx مع خصائص الاتجاه والخط العربي (`bidi`/`rtl`/`bCs`/`szCs`) |
 | **الصفحات** | صفحات حقيقية بتخطيط الطباعة (A4، Letter، …) · هوامش واتجاه عمودي/أفقي · انتقال الأسطر بين الصفحات تلقائياً · فواصل صفحات · تقسيم الجداول بين الصفحات · رأس وتذييل وأرقام صفحات «الصفحة X من Y» · مسطرة · تكبير/تصغير · تخطيط ويب · وضع التركيز |
 | **التنسيق** | شريط الأدوات المصغر مثل Word (الخط والحجم وغامق ومائل وتسطير ولون الخط والتمييز ونسخ التنسيق والتعداد النقطي والأنماط وتعليق جديد) فوق القائمة المختصرة، ويظهر باهتاً عند تحديد نص بالفأرة (يمكن إيقافه من ملف ← خيارات) · الخط والحجم واللون والتمييز · غامق/مائل/تسطير/يتوسطه خط/مرتفع/منخفض · تغيير حالة الأحرف · نسخ التنسيق · مسح التنسيق · المحاذاة · التباعد · المسافة البادئة · التظليل والحدود · قوائم نقطية ومرقمة متعددة المستويات |
 | **الأنماط** | عادي، بلا تباعد، العنوان، عنوان فرعي، عنوان 1–4، اقتباس، اقتباس مكثف |
@@ -215,6 +215,7 @@ src/                      TypeScript sources (compiled to app/js/ — that folde
                           layout.ts (pages, pagination, zoom, header/footer, ruler, print) · tables.ts · table-select.ts · images.ts
                           table-styles.ts (★ the table style library, Table Style Options, gallery thumbnails and preview)
                           track.ts (Track Changes, accept/reject, current user) · comments.ts (comments + side column)
+                          tashkeel.ts (harakat palette, remove diacritics)
                           shape-defs.ts (★ the shape library) · shapes.ts (drawing, handles, shape text, Shape Format,
                           wrapping, stacking order) · pictures.ts (Picture Format: crop, corrections, styles, position)
                           ink.ts (the Draw tab: pens, eraser, lasso, Ink to Shape, Ink Replay)

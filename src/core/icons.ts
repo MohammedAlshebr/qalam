@@ -55,6 +55,9 @@ namespace App {
     pageNumber: '<rect x="4" y="2.5" width="12" height="15" rx="1"/><path d="M6.5 5h7M6.5 7.5h7"/>' + T(7.3, 16, 6.5, '#', 'class="at" ' + sans + ' font-weight="700"'),
     date: '<rect x="3" y="4.5" width="14" height="12.5" rx="1.5"/><path d="M3 8.5h14M7 3v3M13 3v3"/><path class="af" d="M6 11h2v2H6zM9 11h2v2H9zM12 11h2v2h-2zM6 14h2v2H6zM9 14h2v2H9z"/>',
     symbol: T(3.6, 16, 14, 'Ω', serif),
+    // a letter with a fatha above it (accent) / the same with the fatha struck out
+    tashkeel: T(4.5, 17, 13, '\u0628', 'font-family="Geeza Pro, Arial, sans-serif"') + '<path class="a" d="M7 5.5l6-2"/>',
+    removeTashkeel: T(4.5, 17, 13, '\u0628', 'font-family="Geeza Pro, Arial, sans-serif"') + '<path class="a" d="M7 5.5l6-2"/><path class="rd" d="M5.5 2l9 7"/>',
     hr: '<path d="M3 5h14M3 15h14" opacity=".35"/><path class="a" stroke-width="2.2" d="M2.5 10h15"/>',
     margins: '<rect x="3.5" y="2" width="13" height="16" rx="1"/><rect class="a" x="6" y="4.5" width="8" height="11" stroke-dasharray="1.5 1.5"/>',
     orientation: '<rect x="3" y="2" width="9" height="12.5" rx="1"/><rect class="w a" x="7.5" y="9" width="10" height="7.5" rx="1"/>',

@@ -92,6 +92,15 @@ namespace App {
     list.forEach((ch) => box.appendChild(App.util.el('button', { class: 'sym', text: ch, onclick: () => { App.ui.closeAll(); App.commands.exec('insertSymbol', ch); } })));
     return [{ type: 'custom', el: box }, { type: 'sep' }, it('symbol', null, { label: t('cmd.moreSymbols') })];
   };
+  // Tashkeel: the harakat palette (each puts its mark on the letter before the caret) and the remove-diacritics commands
+  const tashkeelMenu = () => {
+    const box = App.util.el('div', { class: 'sym-grid tash-grid' });
+    App.HARAKAT.forEach(([m, name]) => box.appendChild(App.util.el('button', {
+      class: 'sym tash', text: '\u0640' + m, title: t('tash.' + name), 'aria-label': t('tash.' + name), 'data-mark': name,
+      onmousedown: (e) => e.preventDefault(), onclick: () => { App.ui.closeAll(); App.commands.exec('haraka', m); },
+    })));
+    return [{ type: 'head', label: t('tash.harakat') }, { type: 'custom', el: box }, { type: 'sep' }, it('removeTashkeel'), it('removeTashkeelDoc')];
+  };
   const zoomMenu = () => [50, 75, 100, 125, 150, 200].map((z) => ({ label: z + '%', checked: Math.round(App.layout.zoom * 100) === z, action: () => App.commands.exec('zoomTo', z / 100) }))
     .concat([{ type: 'sep' }, it('pageWidth'), it('onePage')]);
   // shapes
@@ -188,7 +197,7 @@ namespace App {
         { cmd: 'pageNumber', size: 'big', menu: pageNumberMenu },
       ] },
       { id: 'text', label: 'grp.text', items: [{ cmd: 'textBox', size: 'big' }, { type: 'col', items: [{ cmd: 'dateTime', label: true }, { cmd: 'hr', label: true }] }] },
-      { id: 'symbols', label: 'grp.symbols', items: [{ cmd: 'symbol', size: 'big', menu: symbolMenu }] },
+      { id: 'symbols', label: 'grp.symbols', items: [{ cmd: 'symbol', size: 'big', menu: symbolMenu }, { cmd: 'tashkeel', size: 'big', menu: tashkeelMenu }] },
     ] },
 
     { id: 'draw', label: 'tab.draw', groups: [
