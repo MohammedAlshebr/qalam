@@ -6,7 +6,7 @@ namespace App {
 
   const STRINGS = {
     ar: {
-      'app.name': 'قلم',
+      'app.name': 'قلم', 'app.pageTitle': 'قلم – معالج نصوص عربي في المتصفح',
       'app.untitled': 'مستند{n}',
       'app.tagline': 'معالج نصوص عربي أولاً',
 
@@ -290,7 +290,7 @@ namespace App {
     },
 
     en: {
-      'app.name': 'Qalam',
+      'app.name': 'Qalam', 'app.pageTitle': 'Qalam – Arabic word processor in your browser',
       'app.untitled': 'Document{n}',
       'app.tagline': 'Arabic-first word processor',
 
@@ -567,7 +567,7 @@ namespace App {
     },
 
     de: {
-      'app.name': 'Qalam',
+      'app.name': 'Qalam', 'app.pageTitle': 'Qalam – arabische Textverarbeitung im Browser',
       'app.untitled': 'Dokument{n}',
       'app.tagline': 'Textverarbeitung mit Fokus auf Arabisch',
 

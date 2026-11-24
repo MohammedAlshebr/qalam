@@ -1,0 +1,7 @@
+# Cloudflare Pages: the project's own *.pages.dev addresses copy the site; keep them out of search results, so only
+# qalam.diwanoffice.com is found (its pages also name it as their canonical address)
+https://:project.pages.dev/*
+  X-Robots-Tag: noindex
+
+https://:version.:project.pages.dev/*
+  X-Robots-Tag: noindex

@@ -342,7 +342,9 @@ ${body}
       const dirty = App.history.isDirty();
       const name = Files.displayName();
       const title = name + ' - ' + t('app.name');
-      document.title = (dirty ? '• ' : '') + title;
+      // on the website a new, untouched document shows what Qalam is ("Qalam – Arabic word processor…"), not
+      // "Document1": search engines take the title of the page as it shows
+      document.title = !App.native.available && Files.isPristine() ? t('app.pageTitle') : (dirty ? '• ' : '') + title;
       const el = document.getElementById('doc-title');
       if (el) { el.textContent = name; el.classList.toggle('dirty', dirty); el.title = App.doc.path || App.doc.fileName || ''; }
       if (App.native.available) App.native.post({ cmd: 'title', title: name, dirty, path: App.doc.path || null, pristine: Files.isPristine() });
