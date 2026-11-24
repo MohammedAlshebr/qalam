@@ -342,7 +342,7 @@ ${body}
       const dirty = App.history.isDirty();
       const name = Files.displayName();
       const title = name + ' - ' + t('app.name');
-      // on the website a new, untouched document shows what Qalam is ("Qalam – Arabic word processor…"), not
+      // on the website a new, untouched document shows what Qalam is ("Qalam – free Arabic word processor…"), not
       // "Document1": search engines take the title of the page as it shows
       document.title = !App.native.available && Files.isPristine() ? t('app.pageTitle') : (dirty ? '• ' : '') + title;
       const el = document.getElementById('doc-title');

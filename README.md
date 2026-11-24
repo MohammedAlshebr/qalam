@@ -104,7 +104,7 @@ never rewrites the interface or the document.
 (qalam.diwanoffice.com, so the `*.pages.dev` copy doesn't compete with it), a link preview and structured data
 (schema.org `WebApplication`); `app/robots.txt` and `app/sitemap.xml` point search engines to it, and `app/_headers`
 keeps the `*.pages.dev` addresses out of search results. On the website a new, untouched document's tab is titled
-"Qalam – Arabic word processor in your browser" (in the interface language), as Google reads the title the page shows.
+"Qalam – free Arabic word processor in your browser" (in the interface language), as Google reads the title the page shows.
 
 **Windows:** `./build-windows.sh` builds a signed installer (needs Node.js; runs on this Mac): the web app from
 `dist/web/` (see *Publish*) inside an Electron shell (`windows/main.js`, which speaks the same `App.native` bridge as the Mac app), packaged
