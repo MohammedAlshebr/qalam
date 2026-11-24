@@ -95,7 +95,10 @@ button in the address bar. The installed app is listed under *Open with* for Wor
 so a double-click opens the file in Qalam (pick *Always use this app* to make it the default; LibreOffice or Word stay in
 *Open with*), and Save writes back into that file. `app/manifest.webmanifest` declares the file handler (each file opens
 in its own window at `/?file`, which skips restoring the last session); `src/main.ts` (`App.install`) receives the file
-from `launchQueue`; `app/sw.js` is a network-first service worker that also keeps the last version working offline.
+from `launchQueue`; `app/sw.js` is the service worker: it keeps the last version working offline, and when the network
+doesn't answer within 3 seconds Qalam opens from that copy instead of waiting on a white page (files named `?v=<hash>`
+never change, so they come from the copy at once). `index.html` has `translate="no"`, so Chrome's automatic translation
+never rewrites the interface or the document.
 
 **Windows:** `./build-windows.sh` builds a signed installer (needs Node.js; runs on this Mac): the web app from
 `dist/web/` (see *Publish*) inside an Electron shell (`windows/main.js`, which speaks the same `App.native` bridge as the Mac app), packaged
