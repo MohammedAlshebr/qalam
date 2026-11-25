@@ -187,10 +187,17 @@ final class DocWindowController: NSWindowController, NSWindowDelegate, WKScriptM
     weak var app: AppDelegate?
     var webView: WKWebView!
     var index: Int
+    /// The file this window was given ({name, path, data}). A page that isn't up yet gets it with "init".
     var initialFile: [String: Any]?
     var template: String?
+    /// The page has said "ready" and been sent "init". Until then a file waits for "init" (see openFile).
+    var ready = false
     var dirty = false
-    var pristine = true
+    /// What the page said with its last "title": an untouched new document.
+    var pageIsPristine = true
+    /// Free for a file opened from Finder: an untouched new document. Not once it has been given a file or a template,
+    /// although its page reports the blank document it started with until that has loaded.
+    var pristine: Bool { pageIsPristine && initialFile == nil && template == nil }
     var path: String?
     var allowClose = false
     /// Liquid Glass look: the real macOS material (the desktop behind the window, frosted) under a transparent page.
@@ -374,12 +381,17 @@ final class DocWindowController: NSWindowController, NSWindowDelegate, WKScriptM
         return ["name": url.lastPathComponent, "path": url.path, "data": data.base64EncodedString()]
     }
 
+    /// Opens a file in this window, which is taken at once: the next file gets a window of its own (AppDelegate.open), even
+    /// when several come together (Finder › Open, or dropped on the Dock icon). Until the page is up there is no App.native
+    /// to take the file, so it waits and "init" brings it.
     func openFile(_ url: URL) {
         guard var f = DocWindowController.fileDict(url) else { return }
+        initialFile = f
+        NSDocumentController.shared.noteNewRecentDocumentURL(url)
+        guard ready else { return }
         f["type"] = "openFile"
         f["skipConfirm"] = true
         send(f)
-        NSDocumentController.shared.noteNewRecentDocumentURL(url)
     }
 
     func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage) {
@@ -394,6 +406,7 @@ final class DocWindowController: NSWindowController, NSWindowDelegate, WKScriptM
             if let f = initialFile { initMsg["file"] = f }
             if let t = template { initMsg["template"] = t }
             send(initMsg)
+            ready = true
             if index == 0 { runTestHookIfRequested() }
         case "glass":
             setGlassPanels((m["rects"] as? [[String: Any]]) ?? [], animate: (m["animate"] as? Bool) ?? false)
@@ -404,7 +417,7 @@ final class DocWindowController: NSWindowController, NSWindowDelegate, WKScriptM
         case "title":
             let title = (m["title"] as? String) ?? ""
             dirty = (m["dirty"] as? Bool) ?? false
-            pristine = (m["pristine"] as? Bool) ?? false
+            pageIsPristine = (m["pristine"] as? Bool) ?? false
             path = m["path"] as? String
             window?.title = title
             window?.isDocumentEdited = dirty
@@ -591,6 +604,7 @@ final class DocWindowController: NSWindowController, NSWindowDelegate, WKScriptM
         a.beginSheetModal(for: window!) { r in completionHandler(r == .alertFirstButtonReturn) }
     }
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        ready = false   // the reloaded page says "ready" again and gets "init", with this window's file, again
         webView.reload()
     }
 }
