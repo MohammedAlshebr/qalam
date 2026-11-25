@@ -33,7 +33,7 @@
 لتجنّبه على أجهزتك انقل المثبّت بذاكرة USB، أو افتح خصائص الملف المنزَّل وفعّل «إلغاء الحظر» (Unblock). وعلى أجهزة Windows 11 التي فُعّل فيها
 «التحكم الذكي في التطبيقات» (Smart App Control) يُمنع تشغيله تماماً. ولا يختفي التحذير عند الآخرين إلا بشهادة من جهة موثوقة، وبعد أن تكتسب سمعة لدى Microsoft.
 
-يسجّل المثبّت قلم لملفات Word ‏(‎.docx‎) ويضعه في «فتح باستخدام» وفي «الإعدادات ← التطبيقات ← التطبيقات الافتراضية». إن لم يُختر تطبيق آخر لملفات Word تُفتح في قلم مباشرة، وإلا يسأل ويندوز مرة واحدة «كيف تريد فتح هذا الملف؟»: اختر قلم ثم «دائماً»، فويندوز لا يسمح لأي برنامج بأن يجعل نفسه الافتراضي.
+يسجّل المثبّت قلم لملفات Word ‏(‎.docx‎) ويضعه في «فتح باستخدام» وفي «الإعدادات ← التطبيقات ← التطبيقات الافتراضية». إن لم يُختر تطبيق آخر لملفات Word تُفتح في قلم مباشرة، وإلا يسأل ويندوز مرة واحدة «كيف تريد فتح هذا الملف؟»: اختر قلم ثم «دائماً»، فويندوز لا يسمح لأي برنامج بأن يجعل نفسه الافتراضي. وإن كان الملف مفتوحاً من قبل تتقدّم نافذته بدل فتح نسخة ثانية، والملفات التي تُفتح معاً (عدة ملفات محددة في المستكشف) يأخذ كل منها نافذته.
 
 ### في المتصفح
 حوّل كود TypeScript أولاً بالأمر `tsc` (أو `tsc --watch` ليُعاد التحويل عند كل حفظ)، ثم افتح الملف `app/index.html` في Safari أو Chrome. أو شغّل خادماً محلياً:
@@ -129,7 +129,8 @@ the right one). `--x64` builds x64 only. The app, uninstaller and installer are 
 - *Opening files:* the installer registers `.docx` (and `.html`, `.htm`, `.txt`, `.md`) for Qalam and, through
   `windows/build/installer.nsh`, lists it under *Open with* and in *Settings › Apps › Default apps*. Where no app was picked
   for Word files a double-click opens Qalam; otherwise Windows asks once *How do you want to open this file?* (pick Qalam
-  and *Always*): Windows lets no program make itself the default. A file that is already open brings its window forward.
+  and *Always*): Windows lets no program make itself the default. A file that is already open brings its window forward,
+  and files opened together (several selected in Explorer) each get a window of their own.
 - *Certificate:* pass your own with `WIN_CSC_LINK=/path/cert.pfx WIN_CSC_KEY_PASSWORD=… ./build-windows.sh`. Without one,
   the script makes a self-signed certificate once in `windows/certs/` (key in `Qalam-CodeSigning.pfx`, password in
   `password.txt` — keep the folder private and back it up; it is git-ignored) and reuses it.
@@ -318,7 +319,8 @@ QALAM_TEST_JS=test.js QALAM_TEST_OUT=result.txt QALAM_TEST_PNG=shot.png ./Qalam.
 ```
 `test.js` is the body of an async function, e.g. `return App.layout.pages;`. A test run gets private in-memory storage
 and never restores windows or saves settings, so it can't touch your preferences or unsaved-document recovery.
-The Windows shell has the same hook (without the snapshot): `cd windows && QALAM_TEST_JS=test.js npx electron .`
+The Windows shell has the same hook (without the snapshot), with private in-memory storage too, and a test run never hands
+its files to a Qalam that is open: `cd windows && QALAM_TEST_JS=test.js npx electron .`
 Error messages from the minified app name short local variables; build with `QALAM_MINIFY=0 ./build-mac.sh` for readable ones.
 
 ---
