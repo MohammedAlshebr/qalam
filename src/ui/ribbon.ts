@@ -8,6 +8,20 @@ namespace App {
     'picCorrections', 'picColor', 'picTransparency', 'picStyle', 'picEffects', 'picShadow', 'picReflect', 'picSoft', 'objPosition', 'layoutOptions', 'imgWidth', 'tableStyle', 'tashkeel', 'haraka']);
   const COLOR_PREF = { fontColor: ['lastColor', '#C00000'], highlight: ['lastHighlight', '#FFFF00'], shading: ['lastShading', '#D9E2F3'], cellShading: ['lastCellShading', '#D9E2F3'], shapeFill: ['lastShapeFill', '#4472C4'], shapeOutline: ['lastShapeOutline', '#2F528F'], picBorder: ['lastPicBorder', '#000000'] };
 
+  /* Switching tabs moves like Word's ribbon (Microsoft's Fluent motion): the underline slides and stretches from the old
+   * tab to the new one, and the new tab's commands glide in from the side you moved towards. */
+  const EASE = 'cubic-bezier(.1, .9, .2, 1)';   // Fluent's "decelerate max": moves at once, settles gently
+  /** Nothing moves in the Liquid Glass look (its pill and glass have their own motion) or when the Mac asks for less motion. */
+  const still = () => document.documentElement.dataset.look === 'glass' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const ribbonShown = () => !document.body.classList.contains('ribbon-collapsed') || document.body.classList.contains('ribbon-peek');
+  /** Where a tab's underline is drawn right now, in page pixels (part-way through a slide, too). */
+  function underline(tab: HTMLElement) {
+    const r = tab.getBoundingClientRect(), cs = getComputedStyle(tab, '::after');
+    const start = parseFloat(cs.left) || 0, w = r.width - start - (parseFloat(cs.right) || 0);
+    const m = cs.transform && cs.transform !== 'none' ? new DOMMatrix(cs.transform) : null;
+    return { x: r.left + start + (m ? m.e : 0), w: w * (m ? m.a : 1) };
+  }
+
   const R = {
     searchInput: undefined as HTMLInputElement,
     active: 'home',
@@ -25,7 +39,7 @@ namespace App {
       tabbar.appendChild(el('button', { class: 'tab tab-file', text: t('tab.file'), onmousedown: prevent, onclick: () => App.backstage.open() }));
       App.ribbonSpec.forEach((tab) => {
         const btn = el('button', { class: 'tab' + (tab.contextual ? ' ctx' : ''), 'data-tab': tab.id, role: 'tab', text: t(tab.label), onmousedown: prevent });
-        btn.addEventListener('click', () => this.select(tab.id));
+        btn.addEventListener('click', () => this.select(tab.id, false, true));
         btn.addEventListener('dblclick', () => this.toggleCollapse());
         if (tab.contextual) btn.hidden = true;
         tabbar.appendChild(btn);
@@ -308,14 +322,52 @@ namespace App {
       return wrap;
     },
 
-    select(id, silent?) {
+    /** Show a tab's commands. `animate`: the user moved there (a tab click, or a picture, shape or header picked), so it
+     *  moves like Word; commands that switch tabs and then open a menu there switch at once, so the menu lands right. */
+    select(id, silent?, animate?) {
       if (!App.ribbonSpec.find((x) => x.id === id)) id = 'home';
+      const motion = animate && (id !== this.active || !ribbonShown()) ? this.motionFrom(this.active) : null;
       this.active = id;
       document.querySelectorAll('#tabbar .tab[data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === id));
       document.querySelectorAll('#ribbon .rpanel').forEach((p) => p.classList.toggle('active', p.dataset.tab === id));
       if (document.body.classList.contains('ribbon-collapsed') && !silent) document.body.classList.add('ribbon-peek');
       this.fit();
+      if (motion) this.moveTo(id, motion);
       this.sync(this.controls.filter((x) => x.c.type === 'gallery')); // a gallery shown now scrolls to its current item
+    },
+
+    /** Before switching tabs: where the motion starts from (null when nothing should move). */
+    motionFrom(oldId: string) {
+      if (still()) return null;
+      const tab = document.querySelector(`#tabbar .tab[data-tab="${oldId}"]`) as HTMLElement | null;
+      return { ink: tab && tab.getClientRects().length ? underline(tab) : null, shown: ribbonShown() };
+    },
+
+    /** After switching: the underline jumps to where the old one was and slides to the new tab, stretching on the way, and
+     *  the commands glide in from the side of the new tab (or drop in, when a collapsed ribbon opens). */
+    moveTo(id: string, from: { ink: { x: number; w: number } | null; shown: boolean }) {
+      const tab = document.querySelector(`#tabbar .tab[data-tab="${id}"]`) as HTMLElement | null;
+      const panel = document.querySelector(`#ribbon .rpanel[data-tab="${id}"]`) as HTMLElement | null;
+      const ribbon = document.getElementById('ribbon');
+      if (!tab || !panel || !ribbon) return;
+      const to = underline(tab);
+      if (from.ink && to.w > 0 && Math.abs(from.ink.x - to.x) > 0.5) {
+        tab.classList.add('ink-from');   // no transition while it jumps
+        tab.style.setProperty('--ink-x', from.ink.x - to.x + 'px');
+        tab.style.setProperty('--ink-s', String(from.ink.w / to.w));
+        void tab.offsetWidth;            // let the jump take effect…
+        tab.classList.remove('ink-from');
+        tab.style.removeProperty('--ink-x');
+        tab.style.removeProperty('--ink-s');   // …then the transition in ui.css slides it home
+      }
+      ribbon.getAnimations().forEach((a) => a.cancel());
+      document.querySelectorAll('#ribbon .rpanel').forEach((p) => (p as HTMLElement).getAnimations().forEach((a) => a.cancel()));
+      if (!from.shown) {
+        if (ribbonShown()) ribbon.animate([{ opacity: 0, transform: 'translateY(-8px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: EASE });
+      } else if (from.ink) {
+        const dx = Math.sign(to.x - from.ink.x) * 36;
+        panel.animate([{ opacity: 0, transform: `translateX(${dx}px)` }, { opacity: 1, transform: 'none' }], { duration: 300, easing: EASE });
+      }
     },
 
     toggleCollapse() {
@@ -356,9 +408,9 @@ namespace App {
         const vis = !!tab.contextual(s);
         const btn = tabbar.querySelector(`[data-tab="${tab.id}"]`);
         if (!btn || btn.hidden === !vis) return;
+        if (!vis && this.active === tab.id) this.select('home', true, true);   // while the tab still shows, so the underline can leave from it
         btn.hidden = !vis;
-        if (vis && tab.autoSelect) this.select(tab.id, true);
-        if (!vis && this.active === tab.id) this.select('home', true);
+        if (vis && tab.autoSelect) this.select(tab.id, true, true);
       });
       this.updateQat();
     },
