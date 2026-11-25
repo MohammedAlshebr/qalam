@@ -6,7 +6,7 @@ namespace App {
 
   const STRINGS = {
     ar: {
-      'app.name': 'قلم', 'app.pageTitle': 'قلم – معالج نصوص عربي مجاني في المتصفح',
+      'app.name': 'قلم', 'app.pageTitle': 'قلم – معالج نصوص عربي مجاني في المتصفح', 'cmd.feedback': 'ملاحظات', 'tip.feedback': 'أرسل إلينا رأيك أو بلّغ عن مشكلة.', 'fb.title': 'إرسال ملاحظات', 'fb.problem': 'بلّغ عن مشكلة', 'fb.idea': 'اقترح فكرة', 'fb.other': 'شيء آخر', 'fb.message': 'رسالتك', 'fb.ph.problem': 'ما الذي حدث؟ وماذا كنت تتوقع أن يحدث؟', 'fb.ph.idea': 'ما الذي تودّ أن يفعله {app}؟', 'fb.ph.other': 'اكتب رسالتك هنا.', 'fb.email': 'بريدك الإلكتروني (اختياري، إن أردت رداً)', 'fb.details': 'إرفاق معلومات تقنية (الإصدار والمتصفح واللغة)', 'fb.privacy': 'تصل رسالتك إلى فريق ديوان وحده. لا تُرسل مستنداتك أبداً.', 'fb.send': 'إرسال', 'fb.sending': 'جارٍ الإرسال…', 'fb.thanks': 'شكراً! وصلتنا ملاحظاتك.', 'fb.failed': 'تعذّر الإرسال. تحقّق من اتصالك بالإنترنت وحاول مرة أخرى.', 'fb.tooMany': 'أرسلت رسائل كثيرة خلال وقت قصير. حاول مرة أخرى بعد قليل.', 'fb.empty': 'اكتب رسالتك أولاً.', 'fb.badEmail': 'تحقّق من البريد الإلكتروني.',
       'app.untitled': 'مستند{n}',
       'app.tagline': 'معالج نصوص عربي أولاً',
 
@@ -290,7 +290,7 @@ namespace App {
     },
 
     en: {
-      'app.name': 'Qalam', 'app.pageTitle': 'Qalam – free Arabic word processor in your browser',
+      'app.name': 'Qalam', 'app.pageTitle': 'Qalam – free Arabic word processor in your browser', 'cmd.feedback': 'Feedback', 'tip.feedback': 'Tell us what you think or report a problem.', 'fb.title': 'Send feedback', 'fb.problem': 'Report a problem', 'fb.idea': 'Suggest an idea', 'fb.other': 'Something else', 'fb.message': 'Your message', 'fb.ph.problem': 'What happened, and what did you expect to happen?', 'fb.ph.idea': 'What would you like {app} to do?', 'fb.ph.other': 'Write your message here.', 'fb.email': 'Your email (optional, if you’d like a reply)', 'fb.details': 'Include technical details (version, browser, language)', 'fb.privacy': 'Your message goes only to the Diwan team. Your documents are never sent.', 'fb.send': 'Send', 'fb.sending': 'Sending…', 'fb.thanks': 'Thank you! Your feedback was sent.', 'fb.failed': 'Couldn’t send it. Check your internet connection and try again.', 'fb.tooMany': 'You’ve sent many messages in a short time. Please try again a little later.', 'fb.empty': 'Please write your message first.', 'fb.badEmail': 'Please check the email address.',
       'app.untitled': 'Document{n}',
       'app.tagline': 'Arabic-first word processor',
 
@@ -567,7 +567,7 @@ namespace App {
     },
 
     de: {
-      'app.name': 'Qalam', 'app.pageTitle': 'Qalam – kostenlose arabische Textverarbeitung im Browser',
+      'app.name': 'Qalam', 'app.pageTitle': 'Qalam – kostenlose arabische Textverarbeitung im Browser', 'cmd.feedback': 'Feedback', 'tip.feedback': 'Teilen Sie uns Ihre Meinung mit oder melden Sie ein Problem.', 'fb.title': 'Feedback senden', 'fb.problem': 'Problem melden', 'fb.idea': 'Idee vorschlagen', 'fb.other': 'Etwas anderes', 'fb.message': 'Ihre Nachricht', 'fb.ph.problem': 'Was ist passiert, und was haben Sie erwartet?', 'fb.ph.idea': 'Was soll {app} können?', 'fb.ph.other': 'Schreiben Sie hier Ihre Nachricht.', 'fb.email': 'Ihre E-Mail-Adresse (optional, falls Sie eine Antwort möchten)', 'fb.details': 'Technische Angaben beifügen (Version, Browser, Sprache)', 'fb.privacy': 'Ihre Nachricht geht nur an das Diwan-Team. Ihre Dokumente werden nie gesendet.', 'fb.send': 'Senden', 'fb.sending': 'Wird gesendet …', 'fb.thanks': 'Danke! Ihr Feedback wurde gesendet.', 'fb.failed': 'Senden fehlgeschlagen. Prüfen Sie Ihre Internetverbindung und versuchen Sie es erneut.', 'fb.tooMany': 'Sie haben in kurzer Zeit viele Nachrichten gesendet. Bitte versuchen Sie es etwas später erneut.', 'fb.empty': 'Bitte schreiben Sie zuerst Ihre Nachricht.', 'fb.badEmail': 'Bitte prüfen Sie die E-Mail-Adresse.',
       'app.untitled': 'Dokument{n}',
       'app.tagline': 'Textverarbeitung mit Fokus auf Arabisch',
 

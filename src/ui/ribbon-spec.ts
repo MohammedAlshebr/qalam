@@ -248,7 +248,7 @@ namespace App {
     ] },
 
     { id: 'help', label: 'tab.help', groups: [
-      { id: 'help', label: 'grp.help', items: [{ cmd: 'shortcuts', size: 'big' }, { cmd: 'about', size: 'big' }] },
+      { id: 'help', label: 'grp.help', items: [{ cmd: 'shortcuts', size: 'big' }, { cmd: 'feedback', size: 'big' }, { cmd: 'about', size: 'big' }] },
     ] },
 
     /* ---------- contextual tabs ---------- */

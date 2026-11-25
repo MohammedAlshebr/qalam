@@ -80,6 +80,7 @@ namespace App {
     sun: '<circle cx="10" cy="10" r="3.5"/><path d="M10 2v2M10 16v2M2 10h2M16 10h2M4.3 4.3l1.4 1.4M14.3 14.3l1.4 1.4M4.3 15.7l1.4-1.4M14.3 5.7l1.4-1.4"/>',
     globe: '<circle cx="10" cy="10" r="7"/><path d="M3 10h14M10 3c2.2 2 3.2 4.3 3.2 7s-1 5-3.2 7c-2.2-2-3.2-4.3-3.2-7s1-5 3.2-7z"/>',
     keyboard: '<rect x="1.5" y="5" width="17" height="10" rx="1.5"/><path d="M4.5 8h1M7.5 8h1M10.5 8h1M13.5 8h1M4.5 11h1M14.5 11h1M7.5 11.5h5"/>',
+    feedback: '<path d="M4 4h12a1.5 1.5 0 0 1 1.5 1.5V13a1.5 1.5 0 0 1-1.5 1.5H9.5L6 17.5v-3H4A1.5 1.5 0 0 1 2.5 13V5.5A1.5 1.5 0 0 1 4 4z"/><path class="a" d="M7.2 10.2a3.2 3.2 0 0 0 5.6 0M7.7 7.3v.5M12.3 7.3v.5"/>', // Help › Feedback
     info: '<circle cx="10" cy="10" r="7.5"/><path d="M10 9v5"/><circle class="f" cx="10" cy="6.3" r="1"/>',
     help: '<circle cx="10" cy="10" r="7.5"/><path d="M7.8 7.8a2.3 2.3 0 1 1 3.2 2.1c-.7.3-1 .8-1 1.5v.4"/><circle class="f" cx="10" cy="14.3" r="1"/>',
     newDoc: page + '<path class="a" d="M10 9v6M7 12h6"/>',

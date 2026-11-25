@@ -395,6 +395,14 @@ select.inp { padding: 0 6px; }
 .confirm-msg { font-size: 14px; font-weight: 600; line-height: 1.5; }
 .confirm-sub { margin-top: 6px; color: var(--fg-muted); }
 .muted { color: var(--fg-muted); }
+/* Help › Feedback (ui/feedback.ts): the same in Qalam, Jadwal and Bayan */
+.fb-kinds { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 2px 0 4px; font-size: 13px; }
+.fb-kind { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.fb-message { width: 100%; min-height: 120px; resize: vertical; font: inherit; font-size: 13px; }
+.fb-email { width: 100%; }
+.fb-details { display: flex; align-items: center; gap: 6px; font-size: 12.5px; cursor: pointer; }
+.fb-privacy { margin: 2px 0 0; font-size: 12px; }
+.fb-status { min-height: 18px; font-size: 12.5px; font-weight: 600; }
 
 /* ---------------- backstage (File tab) ---------------- */
 #backstage { position: fixed; inset: 0; z-index: 1500; display: flex; background: var(--bs-bg); color: var(--fg); }

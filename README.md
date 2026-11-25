@@ -100,6 +100,11 @@ doesn't answer within 3 seconds Qalam opens from that copy instead of waiting on
 never change, so they come from the copy at once). `index.html` has `translate="no"`, so Chrome's automatic translation
 never rewrites the interface or the document.
 
+**Feedback:** Help › Feedback (`src/ui/feedback.ts`, the same in Qalam, Jadwal and Bayan) sends a problem, an idea or
+anything else, with an optional email address and, unless unticked, the version, Mac / Windows / web and the browser, to
+https://diwanoffice.com/api/feedback. Documents are never sent. You read it in the inbox at diwanoffice.com/inbox (the
+Diwan-Site repo, which also has the setup).
+
 **Search engines:** `index.html` gives Google a title and description (Arabic and English), the canonical address
 (qalam.diwanoffice.com, so the `*.pages.dev` copy doesn't compete with it), a link preview and structured data
 (schema.org `WebApplication`); `app/robots.txt` and `app/sitemap.xml` point search engines to it, and `app/_headers`
