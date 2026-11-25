@@ -22,18 +22,18 @@
 عند النقر مرتين على ملف Word ‏(‎.docx‎) يُفتح في قلم: في أول تشغيل يجعل قلم نفسه التطبيق الذي يفتح هذه الملفات (فالماك يعطيها لـPages مهما أعلن التطبيق)، كما لو اخترته في Finder من «إظهار المعلومات ← فتح باستخدام ← تغيير الكل». يحدث ذلك مرة واحدة فقط، فإن اخترت تطبيقاً آخر بعدها يبقى اختيارك. ويعرضها Finder بأيقونة قلم، وإن كان الملف مفتوحاً من قبل تتقدّم نافذته بدل فتح نسخة ثانية.
 
 ### ويندوز
-ابنِ مُثبّت ويندوز موقَّعاً بشهادة توقيع الكود (يتطلب Node.js):
+ابنِ مُثبّت ويندوز موقَّعاً بشهادة توقيع الكود (يتطلب Node.js، ويعمل على هذا الماك):
 ```bash
 ./build-windows.sh
 ```
-ينتج `windows/dist/Qalam-Setup-1.0.0-x64.exe` و`-arm64.exe` (و`Qalam-Setup-1.0.0.exe` الذي يختار المعمارية بنفسه).
+ينتج `windows/dist/Qalam-Setup-1.0.0-x64.exe` و`-arm64.exe` (و`Qalam-Setup-1.0.0.exe` الذي يختار المعمارية بنفسه). ولبناء x64 وحده: `./build-windows.sh --x64`.
 بلا شهادة خاصة بك يُنشئ السكربت شهادة ذاتية التوقيع في `windows/certs/` ويعيد استخدامها — احتفظ بهذا المجلد سرّاً ولا ترفعه.
 لشهادة صادرة عن جهة موثوقة: `WIN_CSC_LINK=cert.pfx WIN_CSC_KEY_PASSWORD=… ./build-windows.sh`.
 مع الشهادة ذاتية التوقيع يعرض ويندوز تحذير SmartScreen عند تشغيل المثبّت بعد تنزيله: اختر «مزيد من المعلومات» (More info) ثم «تشغيل على أي حال» (Run anyway).
 لتجنّبه على أجهزتك انقل المثبّت بذاكرة USB، أو افتح خصائص الملف المنزَّل وفعّل «إلغاء الحظر» (Unblock). وعلى أجهزة Windows 11 التي فُعّل فيها
 «التحكم الذكي في التطبيقات» (Smart App Control) يُمنع تشغيله تماماً. ولا يختفي التحذير عند الآخرين إلا بشهادة من جهة موثوقة، وبعد أن تكتسب سمعة لدى Microsoft.
 
-يسجّل المثبّت قلم لملفات Word ‏(‎.docx‎) ويضعه في «فتح باستخدام» وفي «الإعدادات ← التطبيقات ← التطبيقات الافتراضية». إن لم يُختر تطبيق آخر لملفات Word تُفتح في قلم مباشرة، وإلا يسأل ويندوز مرة واحدة «كيف تريد فتح هذا الملف؟»: اختر قلم ثم «دائماً»، فويندوز لا يسمح لأي برنامج بأن يجعل نفسه الافتراضي. وإن كان الملف مفتوحاً من قبل تتقدّم نافذته بدل فتح نسخة ثانية، والملفات التي تُفتح معاً (عدة ملفات محددة في المستكشف) يأخذ كل منها نافذته.
+يسجّل المثبّت قلم لملفات Word ‏(‎.docx‎) ويضعه في «فتح باستخدام» وفي «الإعدادات ← التطبيقات ← التطبيقات الافتراضية». إن لم يُختر تطبيق آخر لملفات Word تُفتح في قلم مباشرة، وإلا يسأل ويندوز مرة واحدة «كيف تريد فتح هذا الملف؟»: اختر قلم ثم «دائماً»، فويندوز لا يسمح لأي برنامج بأن يجعل نفسه الافتراضي. ويظهر قلم أيضاً في «فتح باستخدام» لصفحات الويب والملفات النصية ‏(‎.html و‎.htm و‎.txt و‎.md‎) دون أن يغيّر التطبيق الذي يفتحها، كما في الماك (والتحديث من نسخة أقدم من قلم يعيد إليها تطبيقها السابق). يتكلم المثبّت العربية أو الإنجليزية أو الألمانية بحسب لغة ويندوز، وبها يسمّي المستكشف أنواع هذه الملفات. وإن كان الملف مفتوحاً من قبل تتقدّم نافذته بدل فتح نسخة ثانية، والملفات التي تُفتح معاً (عدة ملفات محددة في المستكشف) يأخذ كل منها نافذته.
 
 ### في المتصفح
 حوّل كود TypeScript أولاً بالأمر `tsc` (أو `tsc --watch` ليُعاد التحويل عند كل حفظ)، ثم افتح الملف `app/index.html` في Safari أو Chrome. أو شغّل خادماً محلياً:
@@ -126,11 +126,14 @@ instead of opening twice.
 `dist/web/` (see *Publish*) inside an Electron shell (`windows/main.js`, which speaks the same `App.native` bridge as the Mac app), packaged
 with NSIS into `windows/dist/Qalam-Setup-<version>-x64.exe`, `-arm64.exe`, and `Qalam-Setup-<version>.exe` (both, picks
 the right one). `--x64` builds x64 only. The app, uninstaller and installer are Authenticode-signed (SHA-256, timestamped).
-- *Opening files:* the installer registers `.docx` (and `.html`, `.htm`, `.txt`, `.md`) for Qalam and, through
-  `windows/build/installer.nsh`, lists it under *Open with* and in *Settings › Apps › Default apps*. Where no app was picked
-  for Word files a double-click opens Qalam; otherwise Windows asks once *How do you want to open this file?* (pick Qalam
-  and *Always*): Windows lets no program make itself the default. A file that is already open brings its window forward,
-  and files opened together (several selected in Explorer) each get a window of their own.
+- *Opening files:* the installer registers `.docx` for Qalam and, through `windows/build/installer.nsh`, lists it under
+  *Open with* and in *Settings › Apps › Default apps*. Where no app was picked for Word files a double-click opens Qalam;
+  otherwise Windows asks once *How do you want to open this file?* (pick Qalam and *Always*): Windows lets no program make
+  itself the default. Web pages and text files (`.html`, `.htm`, `.txt`, `.md`) only get Qalam under *Open with* and in
+  Default apps, as on the Mac: whatever opens them stays (updating from an older Qalam, which took them where no app was
+  picked, gives them back their old app). Explorer names these file types in the installer's language (Arabic, German,
+  otherwise English). A file that is already open brings its window forward, and files opened together (several selected
+  in Explorer) each get a window of their own.
 - *Certificate:* pass your own with `WIN_CSC_LINK=/path/cert.pfx WIN_CSC_KEY_PASSWORD=… ./build-windows.sh`. Without one,
   the script makes a self-signed certificate once in `windows/certs/` (key in `Qalam-CodeSigning.pfx`, password in
   `password.txt` — keep the folder private and back it up; it is git-ignored) and reuses it.
@@ -145,7 +148,8 @@ the right one). `--x64` builds x64 only. The app, uninstaller and installer are 
 - *For other people*, sign with a certificate from a certificate authority (`WIN_CSC_LINK`) or Microsoft Artifact Signing
   (formerly Trusted Signing). Even then SmartScreen warns until the certificate builds up reputation from downloads
   (EV certificates no longer skip this). An MSIX package published in the Microsoft Store is re-signed by Microsoft and doesn't warn.
-- The installer lets you pick the folder, adds Start-menu and desktop shortcuts, and offers Qalam for .docx, .html, .txt and .md.
+- The installer speaks English, Arabic or German (Windows' language), lets you pick the folder, adds Start-menu and
+  desktop shortcuts, and offers Qalam for .docx, .html, .htm, .txt and .md.
 
 The interface speaks Arabic, English and German. The website opens in English the first time; the Mac and Windows apps
 follow the system's language (Arabic, German, otherwise English). Switch from **View › Language** (عرض ← اللغة) or

@@ -45,24 +45,6 @@
         "name": "Qalam.Document",
         "description": "Word Document",
         "role": "Editor"
-      },
-      {
-        "ext": [
-          "html",
-          "htm"
-        ],
-        "name": "Qalam.Html",
-        "description": "Web Page",
-        "role": "Editor"
-      },
-      {
-        "ext": [
-          "txt",
-          "md"
-        ],
-        "name": "Qalam.Text",
-        "description": "Text",
-        "role": "Editor"
       }
     ],
     "win": {
@@ -88,8 +70,9 @@
       "createStartMenuShortcut": true,
       "shortcutName": "Qalam",
       "installerLanguages": [
+        "en_US",
         "ar_SA",
-        "en_US"
+        "de_DE"
       ],
       "multiLanguageInstaller": true,
       "deleteAppDataOnUninstall": false
