@@ -220,8 +220,18 @@ class Doc {
 
 function docFor(sender) { for (const d of docs) if (!d.win.isDestroyed() && d.win.webContents === sender) return d; return null; }
 
+/** The same file on disk? (Windows paths ignore case and can be written in more than one way.) */
+function sameFile(a, b) {
+  const norm = (f) => { try { return fs.realpathSync.native(f).toLowerCase(); } catch (e) { return path.resolve(f).toLowerCase(); } };
+  return norm(a) === norm(b);
+}
+
 function openPath(p) {
   noteRecent(p);
+  // already open (say it was just saved here and then double-clicked in Explorer): bring its window forward, like Word,
+  // rather than opening a second copy that could overwrite the first
+  const open = [...docs].find((d) => !d.win.isDestroyed() && (d.path || (d.file && d.file.path)) && sameFile(d.path || d.file.path, p));
+  if (open) { if (open.win.isMinimized()) open.win.restore(); open.win.show(); open.win.focus(); return; }
   const blank = [...docs].find((d) => d.pristine && !d.dirty);
   if (blank) { blank.openFile(p); blank.win.focus(); } else new Doc(fileDict(p), null);
 }

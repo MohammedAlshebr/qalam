@@ -18,11 +18,13 @@ swiftc -O -swift-version 5 -o "$APP/Contents/MacOS/Qalam" mac/main.swift \
 [ -x "$APP/Contents/MacOS/Qalam" ] || { echo "Swift build failed"; exit 1; }
 
 cp mac/Info.plist "$APP/Contents/Info.plist"
+cp -R mac/*.lproj "$APP/Contents/Resources/"   # the file type names Finder shows (Kind), in Arabic, English and German
 rsync -a dist/web/ "$APP/Contents/Resources/app/"
 
 swiftc -O -swift-version 5 -o "$BUILD/make-icon" mac/make_icon.swift -framework Cocoa 2>&1 | grep -v "warning:" || true
-"$BUILD/make-icon" "$BUILD/AppIcon.iconset"
+"$BUILD/make-icon" "$BUILD/AppIcon.iconset" "$BUILD/DocIcon.iconset" DOCX
 iconutil -c icns "$BUILD/AppIcon.iconset" -o "$APP/Contents/Resources/AppIcon.icns"
+iconutil -c icns "$BUILD/DocIcon.iconset" -o "$APP/Contents/Resources/DocIcon.icns"   # Finder's icon for .docx files
 
 codesign --force --deep --sign - "$APP" >/dev/null 2>&1 || true
 rm -rf "$BUILD"

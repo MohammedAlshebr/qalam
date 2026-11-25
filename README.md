@@ -19,6 +19,8 @@
 ولتثبيته في مجلد التطبيقات (Applications) بعد البناء: `./build-mac.sh --install`
 (يتطلب أدوات المطوّر من Apple — ‏Xcode Command Line Tools — و‏Node.js، وكلاهما مثبت على هذا الجهاز.)
 
+عند النقر مرتين على ملف Word ‏(‎.docx‎) يُفتح في قلم: في أول تشغيل يجعل قلم نفسه التطبيق الذي يفتح هذه الملفات (فالماك يعطيها لـPages مهما أعلن التطبيق)، كما لو اخترته في Finder من «إظهار المعلومات ← فتح باستخدام ← تغيير الكل». يحدث ذلك مرة واحدة فقط، فإن اخترت تطبيقاً آخر بعدها يبقى اختيارك. ويعرضها Finder بأيقونة قلم، وإن كان الملف مفتوحاً من قبل تتقدّم نافذته بدل فتح نسخة ثانية.
+
 ### ويندوز
 ابنِ مُثبّت ويندوز موقَّعاً بشهادة توقيع الكود (يتطلب Node.js):
 ```bash
@@ -30,6 +32,8 @@
 مع الشهادة ذاتية التوقيع يعرض ويندوز تحذير SmartScreen عند تشغيل المثبّت بعد تنزيله: اختر «مزيد من المعلومات» (More info) ثم «تشغيل على أي حال» (Run anyway).
 لتجنّبه على أجهزتك انقل المثبّت بذاكرة USB، أو افتح خصائص الملف المنزَّل وفعّل «إلغاء الحظر» (Unblock). وعلى أجهزة Windows 11 التي فُعّل فيها
 «التحكم الذكي في التطبيقات» (Smart App Control) يُمنع تشغيله تماماً. ولا يختفي التحذير عند الآخرين إلا بشهادة من جهة موثوقة، وبعد أن تكتسب سمعة لدى Microsoft.
+
+يسجّل المثبّت قلم لملفات Word ‏(‎.docx‎) ويضعه في «فتح باستخدام» وفي «الإعدادات ← التطبيقات ← التطبيقات الافتراضية». إن لم يُختر تطبيق آخر لملفات Word تُفتح في قلم مباشرة، وإلا يسأل ويندوز مرة واحدة «كيف تريد فتح هذا الملف؟»: اختر قلم ثم «دائماً»، فويندوز لا يسمح لأي برنامج بأن يجعل نفسه الافتراضي.
 
 ### في المتصفح
 حوّل كود TypeScript أولاً بالأمر `tsc` (أو `tsc --watch` ليُعاد التحويل عند كل حفظ)، ثم افتح الملف `app/index.html` في Safari أو Chrome. أو شغّل خادماً محلياً:
@@ -111,10 +115,21 @@ Diwan-Site repo, which also has the setup).
 keeps the `*.pages.dev` addresses out of search results. On the website a new, untouched document's tab is titled
 "Qalam – free Arabic word processor in your browser" (in the interface language), as Google reads the title the page shows.
 
+**Opening files:** a double-clicked Word document (`.docx`) opens in Qalam. macOS gives `.docx` files to Pages whatever
+an app's Info.plist claims, so the first time Qalam runs it makes itself their app, as Finder's *Get Info › Open with ›
+Change All* would (`becomeAppForWordDocumentsOnce` in `mac/main.swift`); only once, so a later choice of another app
+stands. Finder shows them with Qalam's document icon (drawn by `mac/make_icon.swift` with the app icon) and names them
+in Arabic, English or German (`mac/*.lproj/InfoPlist.strings`). A file that is already open brings its window forward
+instead of opening twice.
+
 **Windows:** `./build-windows.sh` builds a signed installer (needs Node.js; runs on this Mac): the web app from
 `dist/web/` (see *Publish*) inside an Electron shell (`windows/main.js`, which speaks the same `App.native` bridge as the Mac app), packaged
 with NSIS into `windows/dist/Qalam-Setup-<version>-x64.exe`, `-arm64.exe`, and `Qalam-Setup-<version>.exe` (both, picks
 the right one). `--x64` builds x64 only. The app, uninstaller and installer are Authenticode-signed (SHA-256, timestamped).
+- *Opening files:* the installer registers `.docx` (and `.html`, `.htm`, `.txt`, `.md`) for Qalam and, through
+  `windows/build/installer.nsh`, lists it under *Open with* and in *Settings › Apps › Default apps*. Where no app was picked
+  for Word files a double-click opens Qalam; otherwise Windows asks once *How do you want to open this file?* (pick Qalam
+  and *Always*): Windows lets no program make itself the default. A file that is already open brings its window forward.
 - *Certificate:* pass your own with `WIN_CSC_LINK=/path/cert.pfx WIN_CSC_KEY_PASSWORD=… ./build-windows.sh`. Without one,
   the script makes a self-signed certificate once in `windows/certs/` (key in `Qalam-CodeSigning.pfx`, password in
   `password.txt` — keep the folder private and back it up; it is git-ignored) and reuses it.

@@ -1,0 +1,4 @@
+/* The file types Qalam opens, as Finder names them (Kind). Keys: CFBundleTypeName in Info.plist. */
+"Word Document" = "Word Document";
+"Web Page" = "Web Page";
+"Text" = "Text";

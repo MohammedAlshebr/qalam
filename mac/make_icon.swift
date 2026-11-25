@@ -1,4 +1,5 @@
-// Draws the Qalam app icon (blue rounded square, white page, Arabic letter ق) into an .iconset folder.
+// Draws the Qalam app icon (blue rounded square, white page, Arabic letter ق) into an .iconset folder, and with two more
+// arguments the icon Finder shows for the documents Qalam opens: make_icon <AppIcon.iconset> [<DocIcon.iconset> <EXT>]
 import Cocoa
 let out = CommandLine.arguments[1]
 try? FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: true)
@@ -48,6 +49,66 @@ func render(_ px: Int) -> Data {
     NSGraphicsContext.restoreGraphicsState()
     return rep.representation(using: .png, properties: [:])!
 }
-for (name, px) in [("16x16", 16), ("16x16@2x", 32), ("32x32", 32), ("32x32@2x", 64), ("128x128", 128), ("128x128@2x", 256), ("256x256", 256), ("256x256@2x", 512), ("512x512", 512), ("512x512@2x", 1024)] {
+/// A document icon in the macOS style: a white page with a folded corner, the app icon on it and the file type below.
+func renderDocument(_ px: Int, ext: String, appIcon: NSImage) -> Data {
+    let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: px, pixelsHigh: px, bitsPerSample: 8, samplesPerPixel: 4,
+                               hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+    NSGraphicsContext.current?.imageInterpolation = .high
+    let s = CGFloat(px) / 1024
+    let r = NSRect(x: 168 * s, y: 64 * s, width: 688 * s, height: 896 * s), fold: CGFloat = 214 * s, corner: CGFloat = 40 * s
+    let page = NSBezierPath()
+    page.move(to: NSPoint(x: r.minX + corner, y: r.minY))
+    page.line(to: NSPoint(x: r.maxX - corner, y: r.minY))
+    page.appendArc(withCenter: NSPoint(x: r.maxX - corner, y: r.minY + corner), radius: corner, startAngle: 270, endAngle: 360)
+    page.line(to: NSPoint(x: r.maxX, y: r.maxY - fold))
+    page.line(to: NSPoint(x: r.maxX - fold, y: r.maxY))
+    page.line(to: NSPoint(x: r.minX + corner, y: r.maxY))
+    page.appendArc(withCenter: NSPoint(x: r.minX + corner, y: r.maxY - corner), radius: corner, startAngle: 90, endAngle: 180)
+    page.line(to: NSPoint(x: r.minX, y: r.minY + corner))
+    page.appendArc(withCenter: NSPoint(x: r.minX + corner, y: r.minY + corner), radius: corner, startAngle: 180, endAngle: 270)
+    page.close()
+    let shadow = NSShadow(); shadow.shadowBlurRadius = 16 * s; shadow.shadowOffset = NSSize(width: 0, height: -6 * s)
+    shadow.shadowColor = NSColor.black.withAlphaComponent(0.28); shadow.set()
+    NSColor.white.setFill(); page.fill()
+    NSShadow().set()
+    NSGradient(starting: NSColor(white: 1, alpha: 1), ending: NSColor(white: 0.95, alpha: 1))!.draw(in: page, angle: -90)
+    NSColor(white: 0, alpha: 0.12).setStroke(); page.lineWidth = max(1, 3 * s); page.stroke()
+    // the folded corner
+    let f = NSBezierPath()
+    f.move(to: NSPoint(x: r.maxX - fold, y: r.maxY))
+    f.line(to: NSPoint(x: r.maxX - fold, y: r.maxY - fold + corner))
+    f.appendArc(withCenter: NSPoint(x: r.maxX - fold + corner, y: r.maxY - fold + corner), radius: corner, startAngle: 180, endAngle: 270)
+    f.line(to: NSPoint(x: r.maxX, y: r.maxY - fold))
+    f.close()
+    let fs = NSShadow(); fs.shadowBlurRadius = 14 * s; fs.shadowOffset = NSSize(width: -4 * s, height: -6 * s)
+    fs.shadowColor = NSColor.black.withAlphaComponent(0.22); fs.set()
+    NSColor(white: 0.97, alpha: 1).setFill(); f.fill()
+    NSShadow().set()
+    // the app icon, and the file type under it (too small to read in the tiny sizes, so left out there)
+    let iconSide: CGFloat = (px >= 64 ? 470 : 560) * s
+    let iconY: CGFloat = px >= 64 ? 330 * s : 200 * s
+    appIcon.draw(in: NSRect(x: 512 * s - iconSide / 2, y: iconY, width: iconSide, height: iconSide), from: .zero, operation: .sourceOver, fraction: 1)
+    if px >= 64 {
+        let para = NSMutableParagraphStyle(); para.alignment = .center
+        let label = NSAttributedString(string: ext, attributes: [.font: NSFont.systemFont(ofSize: 118 * s, weight: .medium),
+                                                                 .foregroundColor: NSColor(white: 0.55, alpha: 1), .paragraphStyle: para])
+        label.draw(in: NSRect(x: r.minX, y: 130 * s, width: r.width, height: label.size().height))
+    }
+    NSGraphicsContext.restoreGraphicsState()
+    return rep.representation(using: .png, properties: [:])!
+}
+
+let sizes = [("16x16", 16), ("16x16@2x", 32), ("32x32", 32), ("32x32@2x", 64), ("128x128", 128), ("128x128@2x", 256), ("256x256", 256), ("256x256@2x", 512), ("512x512", 512), ("512x512@2x", 1024)]
+for (name, px) in sizes {
     try! render(px).write(to: URL(fileURLWithPath: "\(out)/icon_\(name).png"))
+}
+if CommandLine.arguments.count > 3 {
+    let docOut = CommandLine.arguments[2], ext = CommandLine.arguments[3]
+    try? FileManager.default.createDirectory(atPath: docOut, withIntermediateDirectories: true)
+    let appIcon = NSImage(data: render(1024))!
+    for (name, px) in sizes {
+        try! renderDocument(px, ext: ext, appIcon: appIcon).write(to: URL(fileURLWithPath: "\(docOut)/icon_\(name).png"))
+    }
 }

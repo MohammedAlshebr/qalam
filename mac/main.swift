@@ -616,6 +616,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if pendingURLs.isEmpty { newWindow(file: nil, template: nil) }
         else { pendingURLs.forEach { open($0) }; pendingURLs = [] }
         NSApp.activate(ignoringOtherApps: true)
+        becomeAppForWordDocumentsOnce()
+    }
+
+    /// A double-clicked Word document should open in Qalam, but macOS gives .docx files to Pages whatever Qalam's Info.plist
+    /// claims. So the first time Qalam runs, it makes itself their app, as if the user had picked it in Finder (Get Info ›
+    /// Open with › Change All). Only once: if the user later picks another app there, that choice stands.
+    func becomeAppForWordDocumentsOnce() {
+        let doneKey = "becameAppForDocx"
+        guard !isTestRun, !UserDefaults.standard.bool(forKey: doneKey), let docx = UTType("org.openxmlformats.wordprocessingml.document") else { return }
+        if let current = NSWorkspace.shared.urlForApplication(toOpen: docx), Bundle(url: current)?.bundleIdentifier == Bundle.main.bundleIdentifier {
+            UserDefaults.standard.set(true, forKey: doneKey)
+            return
+        }
+        NSWorkspace.shared.setDefaultApplication(at: Bundle.main.bundleURL, toOpen: docx) { error in
+            DispatchQueue.main.async {
+                if let error = error { NSLog("Qalam couldn't become the app for Word documents: \(error.localizedDescription)") }
+                else { UserDefaults.standard.set(true, forKey: doneKey) }
+            }
+        }
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
@@ -630,8 +649,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
+    /// The same file on disk? (Paths can differ in case or by a symlink and still name one file.)
+    static func sameFile(_ a: URL, _ b: URL) -> Bool {
+        let key: Set<URLResourceKey> = [.fileResourceIdentifierKey]
+        if let x = try? a.resourceValues(forKeys: key).fileResourceIdentifier, let y = try? b.resourceValues(forKeys: key).fileResourceIdentifier {
+            return x.isEqual(y)
+        }
+        return a.standardizedFileURL.path == b.standardizedFileURL.path
+    }
+
     func open(_ url: URL) {
         NSDocumentController.shared.noteNewRecentDocumentURL(url)
+        // already open (say it was just saved here and then double-clicked in Finder): bring its window forward, like Word,
+        // rather than opening a second copy that could overwrite the first
+        if let c = controllers.first(where: { c in
+            guard let p = c.path ?? (c.initialFile?["path"] as? String) else { return false }
+            return AppDelegate.sameFile(URL(fileURLWithPath: p), url)
+        }) {
+            c.window?.makeKeyAndOrderFront(nil)
+            return
+        }
         if let c = controllers.first(where: { $0.pristine && !$0.dirty }) {
             c.openFile(url)
             c.window?.makeKeyAndOrderFront(nil)
