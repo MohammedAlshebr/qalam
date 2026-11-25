@@ -109,9 +109,11 @@ html[lang="ar"] .rbtn { font-size: 12.5px; }
 .rbtn.on { background: var(--checked); border-color: var(--checked-border); }
 .rbtn:disabled, .rbtn.disabled { opacity: .38; }
 .rbtn-icon { display: flex; align-items: center; justify-content: center; flex: none; }
-.rbtn.big { flex-direction: column; justify-content: flex-start; height: 74px; min-width: 52px; max-width: 86px; padding: 4px 4px 2px; gap: 3px; }
+.rbtn.big { flex-direction: column; justify-content: flex-start; height: 74px; min-width: 52px; padding: 4px 4px 2px; gap: 3px; }
 .rbtn.big .ic { width: 32px; height: 32px; stroke-width: 1.15; }
-.rbtn.big .rbtn-label { white-space: normal; text-align: center; line-height: 1.15; max-width: 82px; }
+/* A label wraps between words within 76px, but is never narrower than its longest word: a long single word
+   (German Tastenkombinationen) widens its button instead of spilling over the next one. */
+.rbtn.big .rbtn-label { white-space: normal; text-align: center; line-height: 1.15; min-width: min-content; max-width: 76px; }
 .rbtn .caret { display: flex; }
 .rbtn .caret .ic { width: 10px; height: 10px; stroke-width: 2; }
 .rbtn.big.dd .caret { margin-top: -2px; }
