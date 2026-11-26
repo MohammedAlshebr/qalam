@@ -68,7 +68,7 @@ namespace App {
     App.native.windowIndex = m.windowIndex || 0;
     if (m.userName) { App.native.userName = m.userName; App.emit('user'); }
     if (m.file) App.files.openData(m.file.name, App.util.base64ToBytes(m.file.data).buffer, { path: m.file.path, here: true, skipConfirm: true });
-    else if (m.template) { const tpl = App.templates.find((x) => x.id === m.template); if (tpl) App.files.newDoc({ id: tpl.id, html: tpl.html[App.i18n.lang] || tpl.html.en, footer: tpl.footer }); }
+    else if (m.template) { const tpl = App.templates.find((x) => x.id === m.template); if (tpl) App.tk.open(tpl); }
     else if (!App.native.windowIndex) App.files.recover();
   });
   App.native.requestClose = async (quitting) => {

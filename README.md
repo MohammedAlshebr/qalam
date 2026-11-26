@@ -69,7 +69,8 @@ python3 -m http.server 8765 --directory app
 | **الصور** | تبويب «تنسيق الصورة» مثل Word: تصحيحات (السطوع والتباين)، اللون (التشبع وإعادة التلوين: تدرّج رمادي، بني داكن، باهت، أبيض وأسود)، الشفافية، تغيير الصورة، إعادة تعيين الصورة · أنماط الصور (12 نمطاً: إطارات، ظلال، زوايا مستديرة، بيضاوي، انعكاس، حواف ناعمة) وحد الصورة وتأثيراتها · اقتصاص بسحب المقابض السوداء · **التفاف النص** كما في Word: على السطر مع النص، مربع، ضيق، خلال، أعلى وأسفل، خلف النص، أمام النص — من زر «خيارات التخطيط» بجانب الصورة أو من الشريط أو القائمة المختصرة أو قائمة «تنسيق» في شريط قوائم الماك؛ يلتف النص على الجانب الأعرض وتتحرك الصورة مع فقرتها · الموضع (على السطر أو 9 مواضع في الصفحة) · إحضار للأمام/إرسال للخلف، محاذاة، تدوير وقلب، الارتفاع والعرض مع الحفاظ على النسبة · نص بديل · كل ذلك يُحفظ في ملفات Word ويُقرأ منها |
 | **الأشكال** | إدراج ← الأشكال: أكثر من 140 شكلاً بتصنيفات Word (خطوط وموصلات وأسهم، مستطيلات، أشكال أساسية، أسهم كتلية، أشكال المعادلات، مخطط انسيابي، نجوم وشعارات، وسائل شرح) ومربع نص · ارسم بالسحب (مع Shift لشكل متناسق) أو بنقرة واحدة · تحريك وتغيير الحجم وتدوير ومقابض صفراء لتعديل الشكل · كتابة نص داخل أي شكل · تبويب «تنسيق الشكل»: أنماط سريعة، تعبئة، مخطط، وزن، خطوط متقطعة، أسهم، ظل، محاذاة النص · التفاف النص بخياراته السبعة كما في الصور · إحضار للأمام/إرسال للخلف، محاذاة، قلب وتدوير، الارتفاع والعرض · يُحفظ في ملفات Word ويُقرأ منها |
 | **المراجعة** | تعقب التغييرات (⇧⌘E): الإضافات تظهر بخط تحتها والمحذوفات يتوسطها خط، بلون لكل مؤلف مع اسمه وتاريخ التغيير، وأشرطة تغيير في الهامش · قبول/رفض (هذا التغيير، أو الكل، أو الانتقال إلى التالي) · التغيير السابق/التالي · طرق العرض: علامات بسيطة، كافة العلامات، بلا علامات، الأصلي · تعليقات (⌥⌘A) في عمود بجانب الصفحة مع الردود وحل سلسلة المحادثة وإعادة فتحها وحذفها · كل ذلك يُحفظ في ملفات Word ويُقرأ منها |
-| **الملفات** | حفظ/فتح ‎.docx · ‏‎.html · ‏‎.txt / ‎.md · تصدير PDF · طباعة مطابقة للشاشة · قوالب (رسالة رسمية، تقرير، سيرة ذاتية) · المستندات الأخيرة · حفظ تلقائي واسترداد |
+| **الملفات** | حفظ/فتح ‎.docx · ‏‎.html · ‏‎.txt / ‎.md · تصدير PDF · طباعة مطابقة للشاشة · المستندات الأخيرة · حفظ تلقائي واسترداد |
+| **القوالب** | ملف ← جديد: أكثر من ١٢٠ قالباً في ١٤ فئة على طريقة Pages (أساسي، تقارير وأبحاث، كتب عمودية وأفقية، رسائل، سير ذاتية، إعلانات وملصقات، نشرات إخبارية، بطاقات ودعوات، أظرف، بطاقات عمل، شهادات، تعليم، أعمال ونماذج) بالعربية والإنجليزية والألمانية، ومنها قوالب عربية أولاً: خطاب رسمي بترويسة، غلاف بحث جامعي، بطاقة تهنئة بالعيد، دعوة زفاف، شهادة شكر وتقدير، ورقة اختبار، تحضير درس، جدول حصص، سند قبض، طلب إجازة · بحث في القوالب وأزرار للفئات · رسوم أصلية مرسومة بالشيفرة تُستبدل بصورك («تغيير الصورة») · تأخذ الخطوط من المثبّت في الجهاز، وتنعكس التصاميم للعربية · كل قالب مستند عادي يُحرَّر ويُحفظ بصيغة Word |
 | **أخرى** | تراجع/إعادة · بحث واستبدال · جزء التنقل (العناوين) · عدد الكلمات · قراءة بصوت عالٍ · بحث عن الأوامر (⌥Q) · الوضع الداكن · مظهر «الزجاج السائل» الاختياري في تطبيق الماك (عرض ← الزجاج السائل) بطبقات زجاجية شفافة مثل أحدث macOS، والمظهر الأصلي يبقى الافتراضي · واجهة إنجليزية |
 
 ### اختصارات مفيدة
@@ -93,6 +94,13 @@ those files for 4 hours, but `index.html` is checked on every visit, so a new ve
 deploys. `./build-mac.sh` and `./build-windows.sh` package `dist/web/` too, so the apps ship minified code. Put
 `QALAM_MINIFY=0` before any of the three for a readable build with source maps (for debugging; don't publish it).
 Minified code is hard to read, not secret: never put passwords or API keys in the web app.
+
+**Templates:** File › New shows 120+ templates in 14 categories modelled on Pages (Basic, Reports, Books in portrait and
+landscape, Letters, Resumes, Flyers & Posters, Newsletters, Cards & Invitations, Envelopes, Business Cards, Certificates,
+Education, Business & Forms), each in Arabic, English and German, with search and category buttons. The designs are
+original: the artwork is drawn in code (`src/templates/art.ts`), so it is small, sharp and free to use, and Picture Format ›
+Change Picture swaps in a photo. Fonts are picked from those installed, Arabic layouts are mirrored, and a template opens
+as an ordinary document that saves to Word like any other.
 
 **Install the website as an app (Edge, Chrome):** File › Install Qalam (shown when the browser offers it) or the install
 button in the address bar. The installed app is listed under *Open with* for Word files (`.docx`) on Windows and macOS,
@@ -259,6 +267,10 @@ src/                      TypeScript sources (compiled to app/js/ — that folde
                           components.ts (menus, dialogs…)
                           dialogs.ts · panes.ts (status bar, navigation pane) · backstage.ts (File tab, templates)
                           glass.ts (tells the Mac app where to draw real Liquid Glass)
+  templates/              kit.ts (★ the registry, categories and the helpers templates are written with) · art.ts (artwork
+                          drawn as SVG) · text.ts (shared sample text in ar/en/de) · the templates by category:
+                          basic-reports.ts · books.ts · stationery.ts (letters, resumes, envelopes, business cards) ·
+                          flyers-news.ts · cards-certs.ts · business-edu.ts
   main.ts · globals.d.ts  start-up · declarations for browser APIs and the Mac bridge
 app/
   index.html              page skeleton + script load order
@@ -311,7 +323,17 @@ myBadge: { ar: 'شارة', en: 'Badge', prst: 'octagon', paths: (w, h) => [{ d: 
 adjust values), `handles` (yellow handles), `text` (where text goes inside the shape).
 
 ### Add a template
-Push an object to `App.templates` in `src/ui/backstage.ts` (`{ id, label, html: { ar, en } }`).
+Call `App.tk.add()` in one of the files in `src/templates/` (or a new one, listed in `app/index.html` after `kit.js`):
+```ts
+const { add, L, p, title, picP } = App.tk;
+add({ id: 'myFlyer', cat: 'flyers', name: L('إعلاني', 'My Flyer', 'Mein Flyer'), page: { font: 'sans', m: 40 },
+  build: (c) => title(L('عنوان', 'Title', 'Titel'), { sz: 30, c: '#E23B3B' }) + picP(c.g.CW, 200, App.art.beach(c.g.CW, 200)) + p(App.tt.intro) });
+```
+`build(c)` returns the document's HTML (or `{ html, header, footer }`); `c` has the language, direction and page geometry
+in px (`c.g.CW` is the text width). Text is `L(arabic, english, german)`; runs take `{ f: font role, sz, c, b, i, caps,
+ls }`, paragraphs `{ a: 'start'|'center'|'end', mt, mb, lh, ms, me, bt, bb, bg }`. Shapes (`rect`, `tbox`, `pic`) are
+positioned from the start edge of the paragraph they are in, so Arabic templates mirror; `fullPage()` and `band()` give
+boxes from page edge to page edge. `cat` is one of `App.templateCats`; `only: ['de']` limits a template to one language.
 
 ### Add a language
 Add an object to `STRINGS` in `src/core/i18n.ts` (missing keys fall back to English) and list it in `App.i18n.languages`.

@@ -1,40 +1,46 @@
 /* Qalam — File tab ("backstage"): New (templates), Open (recent), Info, Save, Save As, Print, Export, Close, Options, About.
- * Add a template: App.templates.push({ id, label: 'tpl.x', html: { ar: '...', en: '...', de: '...' }, settings: {...} })
- * (a language without its own text gets the English one). */
+ * The templates themselves are in src/templates/ (kit.ts says how to add one); New shows them by category, with search. */
 namespace App {
   const U = App.util, t = App.t, el = U.el;
 
-  export const templates = [
-    { id: 'blank', label: 'bs.blank', html: { ar: '<p><br></p>', en: '<p><br></p>', de: '<p><br></p>' } },
-    {
-      id: 'letter', label: 'tpl.letter',
-      html: {
-        ar: '<p style="text-align:left">التاريخ: ١٤ / ١١ / ٢٠٢٦</p><p><b>السيد/ ............................ المحترم</b></p><p>السلام عليكم ورحمة الله وبركاته،</p><p style="text-align:center"><b>الموضوع: ............................</b></p><p>تحية طيبة وبعد،</p><p>يسرّني أن أتقدم إليكم بهذه الرسالة بخصوص ............................ واكتب هنا نص الرسالة بالتفصيل.</p><p>وتفضلوا بقبول فائق الاحترام والتقدير،</p><p><br></p><p style="text-align:left"><b>الاسم: ......................</b></p><p style="text-align:left">التوقيع: ......................</p>',
-        en: '<p style="text-align:right">November 14, 2026</p><p><b>Mr./Ms. ............................</b></p><p>Dear ............................,</p><p style="text-align:center"><b>Subject: ............................</b></p><p>I am writing to you regarding ............................ Write the body of your letter here.</p><p>Yours sincerely,</p><p><br></p><p><b>Name: ......................</b></p><p>Signature: ......................</p>',
-        de: '<p style="text-align:right">14. November 2026</p><p><b>Frau/Herrn ............................</b></p><p style="text-align:center"><b>Betreff: ............................</b></p><p>Sehr geehrte Damen und Herren,</p><p>ich wende mich mit diesem Schreiben an Sie bezüglich ............................ Schreiben Sie hier den Text Ihres Briefes.</p><p>Mit freundlichen Grüßen</p><p><br></p><p><b>Name: ......................</b></p><p>Unterschrift: ......................</p>',
-      },
-    },
-    {
-      id: 'report', label: 'tpl.report',
-      html: {
-        ar: '<p class="st-title">عنوان التقرير</p><p class="st-subtitle">عنوان فرعي — اسم الجهة أو الكاتب</p><h1>المقدمة</h1><p>اكتب هنا مقدمة التقرير وأهدافه الرئيسية.</p><h1>النتائج</h1><ul><li>النتيجة الأولى</li><li>النتيجة الثانية</li><li>النتيجة الثالثة</li></ul><table class="tbl-grid tbl-header"><tbody><tr><td><p>البند</p></td><td><p>القيمة</p></td><td><p>ملاحظات</p></td></tr><tr><td><p>البند الأول</p></td><td><p>١٠٠</p></td><td><p><br></p></td></tr><tr><td><p>البند الثاني</p></td><td><p>٢٥٠</p></td><td><p><br></p></td></tr></tbody></table><h1>الخلاصة</h1><p>اكتب هنا خلاصة التقرير والتوصيات.</p>',
-        en: '<p class="st-title">Report Title</p><p class="st-subtitle">Subtitle — organization or author</p><h1>Introduction</h1><p>Describe the purpose and main goals of the report here.</p><h1>Findings</h1><ul><li>First finding</li><li>Second finding</li><li>Third finding</li></ul><table class="tbl-grid tbl-header"><tbody><tr><td><p>Item</p></td><td><p>Value</p></td><td><p>Notes</p></td></tr><tr><td><p>First item</p></td><td><p>100</p></td><td><p><br></p></td></tr><tr><td><p>Second item</p></td><td><p>250</p></td><td><p><br></p></td></tr></tbody></table><h1>Conclusion</h1><p>Summarize the report and recommendations here.</p>',
-        de: '<p class="st-title">Titel des Berichts</p><p class="st-subtitle">Untertitel – Organisation oder Verfasser</p><h1>Einleitung</h1><p>Beschreiben Sie hier den Zweck und die wichtigsten Ziele des Berichts.</p><h1>Ergebnisse</h1><ul><li>Erstes Ergebnis</li><li>Zweites Ergebnis</li><li>Drittes Ergebnis</li></ul><table class="tbl-grid tbl-header"><tbody><tr><td><p>Position</p></td><td><p>Wert</p></td><td><p>Anmerkungen</p></td></tr><tr><td><p>Erste Position</p></td><td><p>100</p></td><td><p><br></p></td></tr><tr><td><p>Zweite Position</p></td><td><p>250</p></td><td><p><br></p></td></tr></tbody></table><h1>Fazit</h1><p>Fassen Sie hier den Bericht und die Empfehlungen zusammen.</p>',
-      },
-      footer: '<p style="text-align:center"><span class="fld-page" contenteditable="false">1</span></p>',
-    },
-    {
-      id: 'cv', label: 'tpl.cv',
-      html: {
-        ar: '<p class="st-title">الاسم الكامل</p><p class="st-subtitle">المسمى الوظيفي · البريد الإلكتروني · رقم الجوال · المدينة</p><h1>نبذة مختصرة</h1><p>اكتب فقرة قصيرة تلخص خبراتك وأهدافك المهنية.</p><h1>الخبرات العملية</h1><h3>المسمى الوظيفي — اسم الشركة (٢٠٢٢ - الآن)</h3><ul><li>إنجاز أو مسؤولية رئيسية</li><li>إنجاز أو مسؤولية رئيسية</li></ul><h1>التعليم</h1><p><b>الدرجة العلمية</b> — اسم الجامعة (سنة التخرج)</p><h1>المهارات</h1><ul><li>مهارة</li><li>مهارة</li><li>مهارة</li></ul>',
-        en: '<p class="st-title">Full Name</p><p class="st-subtitle">Job Title · Email · Phone · City</p><h1>Summary</h1><p>Write a short paragraph summarizing your experience and goals.</p><h1>Experience</h1><h3>Job Title — Company (2022 – Present)</h3><ul><li>Key achievement or responsibility</li><li>Key achievement or responsibility</li></ul><h1>Education</h1><p><b>Degree</b> — University (Graduation year)</p><h1>Skills</h1><ul><li>Skill</li><li>Skill</li><li>Skill</li></ul>',
-        de: '<p class="st-title">Vor- und Nachname</p><p class="st-subtitle">Berufsbezeichnung · E-Mail · Telefon · Ort</p><h1>Kurzprofil</h1><p>Fassen Sie in einem kurzen Absatz Ihre Erfahrung und Ihre beruflichen Ziele zusammen.</p><h1>Berufserfahrung</h1><h3>Berufsbezeichnung – Unternehmen (2022 – heute)</h3><ul><li>Wichtiger Erfolg oder wichtige Aufgabe</li><li>Wichtiger Erfolg oder wichtige Aufgabe</li></ul><h1>Ausbildung</h1><p><b>Abschluss</b> – Hochschule (Abschlussjahr)</p><h1>Kenntnisse und Fähigkeiten</h1><ul><li>Fähigkeit</li><li>Fähigkeit</li><li>Fähigkeit</li></ul>',
-      },
-    },
-  ];
-
   const pages = ['new', 'open', 'info', 'save', 'saveAs', 'print', 'export', 'close'];
   const icons = { new: 'newDoc', open: 'open', info: 'info', save: 'save', saveAs: 'save', print: 'print', export: 'export', close: 'close', options: 'gear', about: 'help' };
+
+  /* ---- template thumbnails ---- */
+  const THUMB_H = 188, THUMB_W = 272;     // tile height; landscape pages are as wide as THUMB_W at most
+  const docCache = new Map();
+  /** A template's document in a language (kept: the gallery draws it again each time New opens). */
+  function tplDoc(def, lang) {
+    const key = def.id + ':' + lang + ':' + App.prefs.get('defPaper', 'A4');
+    if (!docCache.has(key)) docCache.set(key, App.tk.doc(def, lang));
+    return docCache.get(key);
+  }
+  /** Page size in px of document settings. */
+  function pagePx(s) {
+    let [w, h] = s.size === 'custom' ? [s.width, s.height] : App.layout.PAPERS[s.size] || App.layout.PAPERS.A4;
+    if (s.orientation === 'landscape' ? w < h : w > h) [w, h] = [h, w];
+    return [Math.round(U.ptToPx(w)), Math.round(U.ptToPx(h))];
+  }
+  /** Draw a template's first page into its tile, as the editor shows it (shapes and pictures included). */
+  function drawThumb(thumb, d, scale) {
+    const s = d.settings, [pw, ph] = pagePx(s), px = (v) => Math.round(U.ptToPx(v));
+    const m = s.margins;
+    const page = el('div', { class: 'tpl-page doc', dir: s.dir });
+    Object.assign(page.style, { width: pw + 'px', height: ph + 'px', padding: `${px(m.top)}px ${px(m.right)}px ${px(m.bottom)}px ${px(m.left)}px`,
+      transform: `scale(${scale})`, fontFamily: App.layout.fontStack(s.font || 'Arial'), fontSize: (s.fontSize || 14) + 'pt' });
+    page.innerHTML = d.html.split('<div class="page-break"')[0]; // the first page (a tile has no pagination)
+    const hf = (html, top) => {
+      if (!html) return;
+      const box = el('div', { class: 'tpl-hf doc', dir: s.dir, html });
+      Object.assign(box.style, { left: px(m.left) + 'px', right: px(m.right) + 'px', [top ? 'top' : 'bottom']: px(top ? s.headerDist || 36 : s.footerDist || 36) + 'px' });
+      page.appendChild(box);
+    };
+    hf(d.header, true);
+    hf(d.footer, false);
+    page.querySelectorAll('.shape').forEach((sh) => { try { App.shapes.render(sh); } catch (e) { /* a broken shape doesn't stop the gallery */ } });
+    thumb.textContent = '';
+    thumb.appendChild(page);
+  }
 
   const BS = {
     page: 'new',
@@ -77,22 +83,65 @@ namespace App {
 
     heading(main, key) { main.appendChild(el('h1', { class: 'bs-h1', text: t(key) })); },
 
-    tplTile(tpl) {
-      const lang = tpl.html[App.i18n.lang] ? App.i18n.lang : 'en';
-      const dir = lang === 'ar' ? 'rtl' : 'ltr';
-      const prev = el('div', { class: 'tpl-page doc', dir, html: tpl.html[lang] });
-      prev.style.fontFamily = App.layout.fontStack(App.prefs.get('defFont', 'Arial'));
-      return el('button', { class: 'tpl', onclick: () => {
-        this.close();
-        App.files.newDoc({ id: tpl.id, html: tpl.html[lang], footer: tpl.footer || '', settings: { dir } });
-      } }, el('div', { class: 'tpl-thumb' }, prev), el('div', { class: 'tpl-name', text: t(tpl.label) }));
+    /** A template's tile: its first page drawn small (when it scrolls into view) and its name. */
+    tplTile(def, lang, io) {
+      const name = def.id === 'blank' ? t('bs.blank') : App.tk.T(def.name);
+      const thumb = el('div', { class: 'tpl-thumb' });
+      const tile = el('button', { class: 'tpl', title: name, 'aria-label': name, onclick: () => { this.close(); App.tk.open(def); } },
+        thumb, el('div', { class: 'tpl-name', text: name }));
+      const d = tplDoc(def, lang), [pw, ph] = pagePx(d.settings);
+      const H = Math.min(THUMB_H, (THUMB_W * ph) / pw);
+      thumb.style.width = Math.round((H * pw) / ph) + 'px';
+      thumb.style.height = Math.round(H) + 'px';
+      (thumb as any)._draw = () => drawThumb(thumb, d, H / ph);
+      if (io) io.observe(thumb); else (thumb as any)._draw();
+      (tile as any)._find = (name + ' ' + App.tk.T(def.name) + ' ' + (def.name as any).en + ' ' + (def.tags || '')).toLowerCase();
+      return tile;
     },
 
     page_new(main) {
       this.heading(main, 'bs.new');
-      const grid = el('div', { class: 'tpl-grid' });
-      App.templates.forEach((tp) => grid.appendChild(this.tplTile(tp)));
-      main.appendChild(grid);
+      const lang = App.i18n.lang;
+      const io = 'IntersectionObserver' in window ? new IntersectionObserver((es) => es.forEach((e) => {
+        if (!e.isIntersecting) return;
+        io.unobserve(e.target);
+        const draw = (e.target as any)._draw;
+        if (draw) { (e.target as any)._draw = null; draw(); }
+      }), { root: main, rootMargin: '600px 0px' }) : null;
+      const search = el('input', { class: 'inp tpl-search', type: 'search', placeholder: t('bs.searchTpl'), 'aria-label': t('bs.searchTpl') }) as HTMLInputElement;
+      const chips = el('div', { class: 'tpl-chips', role: 'navigation' });
+      const bar = el('div', { class: 'tpl-bar' }, search, chips);
+      const none = el('div', { class: 'muted tpl-none', hidden: true });
+      main.append(bar, none);
+      const sections = [];
+      App.templateCats.forEach((cat) => {
+        const defs = App.templates.filter((d) => d.cat === cat.id && App.tk.shown(d, lang));
+        if (!defs.length) return;
+        const label = cat[lang] || cat.en;
+        const head = el('h2', { class: 'bs-h2 tpl-cat', text: label });
+        const grid = el('div', { class: 'tpl-grid' });
+        defs.forEach((d) => grid.appendChild(this.tplTile(d, lang, io)));
+        const sec = el('section', { class: 'tpl-sec' }, head, grid);
+        (sec as any)._cat = (label + ' ' + cat.en).toLowerCase();
+        main.appendChild(sec);
+        sections.push(sec);
+        chips.appendChild(el('button', { class: 'tpl-chip', text: label, onclick: () => { search.value = ''; filter(); main.scrollTo({ top: sec.offsetTop - bar.offsetHeight - 8, behavior: 'smooth' }); } }));
+      });
+      const filter = () => {
+        const q = search.value.trim().toLowerCase();
+        let shown = 0;
+        sections.forEach((sec) => {
+          const catHit = q && sec._cat.includes(q);
+          let n = 0;
+          sec.querySelectorAll('.tpl').forEach((tile) => { const on = !q || catHit || tile._find.includes(q); tile.hidden = !on; if (on) n++; });
+          sec.hidden = !n;
+          shown += n;
+        });
+        none.hidden = !!shown;
+        none.textContent = shown ? '' : t('bs.noTpl', { q: search.value.trim() });
+        if (io) sections.forEach((sec) => sec.querySelectorAll('.tpl-thumb').forEach((th) => { if (th._draw && !sec.hidden) { io.unobserve(th); io.observe(th); } }));
+      };
+      search.addEventListener('input', filter);
     },
 
     async page_open(main) {
