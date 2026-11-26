@@ -215,7 +215,9 @@ namespace App {
       e.preventDefault();
       this.change(() => {
         pre.deleteContents();
-        if (!b.firstChild) b.appendChild(document.createElement('br'));
+        // deleting "1." leaves an empty text node (and maybe empty formatting wrappers): an empty paragraph needs its
+        // <br>, or the list item collapses to nothing and what is typed next lands in the paragraph above
+        if (!b.textContent.length && !b.querySelector('br,img,.shape,.fld-page,.fld-pages')) { b.textContent = ''; b.appendChild(document.createElement('br')); }
         Sel.caretStart(b);
         App.format.list(type, style);
       });

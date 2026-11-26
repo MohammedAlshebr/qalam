@@ -728,6 +728,10 @@ namespace App {
       const target = cells[i + dir] as HTMLElement;
       if (!target && dir > 0) {
         T.insertRow(true);
+        // like Word, the caret goes to the first cell of the new row (insertRow keeps the column)
+        const rows = Array.from(table.rows).filter((tr) => !tr.classList.contains('pg-spacer'));
+        const first = rows.length ? (rows[rows.length - 1].cells[0] as HTMLElement) : null;
+        if (first) { const p = first.querySelector('p'); if (p) Sel.caret(p, 0); else Sel.caretStart(first); }
         return;
       }
       if (!target) return;
