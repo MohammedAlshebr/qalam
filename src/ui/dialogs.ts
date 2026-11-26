@@ -117,10 +117,19 @@ namespace App {
       App.layout.reveal(r);
       status.textContent = t('find.count', { n: (idx + 1) + ' / ' + ranges.length });
     };
+    // with Match case off the replacement takes the found text's capitals, as in Word: "Cat" → "Dog", "CAT" → "DOG"
+    const caseOf = (found: string) => {
+      const rep = withI.value;
+      if (st.matchCase || !rep) return rep;
+      const letters = found.replace(/[^\p{L}]/gu, '');
+      if (!letters || letters.toLowerCase() === letters.toUpperCase()) return rep; // no capitals (Arabic…)
+      if (letters.length > 1 && letters === letters.toUpperCase()) return rep.toUpperCase();
+      return letters.charAt(0) === letters.charAt(0).toUpperCase() ? rep.charAt(0).toUpperCase() + rep.slice(1) : rep;
+    };
     const replaceOne = () => {
       if (idx < 0 || !ranges[idx]) { go(1); return; }
       const r = ranges[idx];
-      E().change(() => { Sel.select(r); E().typeText(withI.value); }); // tracked when Track Changes is on
+      E().change(() => { const txt = caseOf(r.toString()); Sel.select(r); E().typeText(txt); }); // tracked when Track Changes is on
       refresh();
       go(1);
       setTimeout(() => what.focus(), 0);
@@ -130,15 +139,16 @@ namespace App {
       if (!rs.length) { status.textContent = t('find.notFound'); return; }
       E().change(() => {
         if (App.track.active()) { // keep each replacement as a tracked deletion + insertion
-          for (let i = rs.length - 1; i >= 0; i--) { Sel.select(rs[i]); App.track.insertText(withI.value); }
+          for (let i = rs.length - 1; i >= 0; i--) { const txt = caseOf(rs[i].toString()); Sel.select(rs[i]); App.track.insertText(txt); }
           return;
         }
         for (let i = rs.length - 1; i >= 0; i--) {
           const r = rs[i];
+          const txt = caseOf(r.toString());
           const sc = r.startContainer, so = r.startOffset;
           r.deleteContents();
-          if (sc.nodeType === 3 && sc.isConnected) sc.insertData(so, withI.value);
-          else r.insertNode(document.createTextNode(withI.value));
+          if (sc.nodeType === 3 && sc.isConnected) sc.insertData(so, txt);
+          else r.insertNode(document.createTextNode(txt));
         }
         E().el.normalize();
       });
