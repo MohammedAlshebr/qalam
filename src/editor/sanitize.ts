@@ -9,7 +9,8 @@ namespace App {
   const BLOCKY = new Set(['P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'UL', 'OL', 'LI', 'TABLE', 'BLOCKQUOTE', 'PRE', 'HR', 'DIV', 'SECTION', 'ARTICLE', 'HEADER', 'FOOTER', 'MAIN', 'ASIDE', 'NAV', 'FIGURE', 'FIGCAPTION', 'DL', 'DT', 'DD', 'ADDRESS', 'CENTER']);
   const STYLE_KEEP = ['color', 'background-color', 'font-weight', 'font-style', 'text-decoration', 'text-decoration-line', 'font-size',
     'font-family', 'text-align', 'vertical-align', 'margin-left', 'margin-right', 'margin-inline-start', 'margin-inline-end',
-    'text-indent', 'line-height', 'width', 'height', 'list-style-type', 'border', 'border-top', 'border-bottom'];
+    'text-indent', 'line-height', 'width', 'height', 'list-style-type', 'border', 'border-top', 'border-bottom', 'letter-spacing', 'text-transform',
+    'padding-top', 'padding-bottom'];
 
   const KEEP_CLASS = /^(st-(title|subtitle|quote|intense|nospace|code)|tbl-(grid|plain|allb|header|total|firstcol|lastcol|bandrows|bandcols)|page-break|fld-pages?)$/;
   const TC_ATTRS = ['data-tc', 'data-tca', 'data-tcd'];
@@ -25,7 +26,9 @@ namespace App {
       let v = tmp.style.getPropertyValue(prop);
       if (!v) continue;
       if ((prop === 'width' || prop === 'height') && !/^(IMG|TABLE|TD|TH)$/.test(tag)) continue;
-      if (/^(border)/.test(prop) && !/^(P|TD|TH|TABLE)$/.test(tag)) continue;
+      if (/^(border|padding)/.test(prop) && !/^(P|H\d|TD|TH|TABLE)$/.test(tag)) continue;
+      if (prop === 'letter-spacing' && v === 'normal') continue;
+      if (prop === 'text-transform' && v === 'none') continue;
       if (prop === 'background-color' && /^(transparent|rgba\(0, 0, 0, 0\)|initial|inherit)$/.test(v)) continue;
       if (prop === 'color' && /^(windowtext|initial|inherit)$/i.test(v)) continue;
       if (prop === 'font-weight' && (v === 'normal' || v === '400') && tag !== 'B' && tag !== 'STRONG' && !(own && tag === 'SPAN')) continue;

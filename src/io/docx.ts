@@ -66,7 +66,7 @@ namespace App {
           if (!img.complete || !img.naturalWidth) await new Promise((res) => { img.onload = img.onerror = res; setTimeout(res, 3000); });
           const c = document.createElement('canvas');
           c.width = img.naturalWidth || 1; c.height = img.naturalHeight || 1;
-          c.getContext('2d').drawImage(img, 0, 0);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); // the size given: WebKit draws an SVG at its viewBox size otherwise
           const blob = await new Promise<Blob>((res) => c.toBlob(res, 'image/png'));
           bytes = new Uint8Array(await blob.arrayBuffer());
         }
@@ -118,7 +118,7 @@ namespace App {
   const markRev = (rv) => (rv ? `<w:rPr><w:${rv.type} ${revAttrs(rv.a, rv.d)}/></w:rPr>` : '');
 
   /** Character formatting gathered from the HTML around a text run. */
-  interface RunProps { b?: boolean; i?: boolean; u?: boolean; strike?: boolean; vert?: 'subscript' | 'superscript'; link?: boolean; color?: string; bg?: string; size?: number; font?: string }
+  interface RunProps { b?: boolean; i?: boolean; u?: boolean; strike?: boolean; vert?: 'subscript' | 'superscript'; link?: boolean; color?: string; bg?: string; size?: number; font?: string; caps?: boolean; ls?: number }
   function runProps(node, stop) {
     const p: RunProps = {};
     const chain = [];
@@ -145,6 +145,8 @@ namespace App {
       if (s.fontFamily) p.font = s.fontFamily.split(',')[0].replace(/["']/g, '').trim();
       if (s.verticalAlign === 'super') p.vert = 'superscript';
       if (s.verticalAlign === 'sub') p.vert = 'subscript';
+      if (s.textTransform === 'uppercase') p.caps = true; else if (s.textTransform === 'none') p.caps = false;
+      if (s.letterSpacing) p.ls = s.letterSpacing === 'normal' ? 0 : ptOf(s.letterSpacing, e);
     }
     return p;
   }
@@ -156,8 +158,10 @@ namespace App {
     // bold or italic turned off (over a table style's, or a heading's): written as off, or the style's would show again
     if (p.b) x += '<w:b/><w:bCs/>'; else if (p.b === false) x += '<w:b w:val="0"/><w:bCs w:val="0"/>';
     if (p.i) x += '<w:i/><w:iCs/>'; else if (p.i === false) x += '<w:i w:val="0"/><w:iCs w:val="0"/>';
+    if (p.caps) x += '<w:caps/>';
     if (p.strike) x += '<w:strike/>';
     if (p.color) x += `<w:color w:val="${p.color}"/>`;
+    if (p.ls) x += `<w:spacing w:val="${Math.max(-1584, Math.min(1584, tw(p.ls)))}"/>`; // letter spacing (twips)
     if (p.size) { const hp = Math.max(2, Math.round(p.size * 2)); x += `<w:sz w:val="${hp}"/><w:szCs w:val="${hp}"/>`; }
     if (p.bg && HL[p.bg]) x += `<w:highlight w:val="${HL[p.bg]}"/>`;
     if (p.u) x += '<w:u w:val="single"/>';
@@ -247,7 +251,12 @@ namespace App {
     const emu = (px) => Math.round(px * 9525);
     const id = ++ctx.shared.docPr;
     const line = def.kind === 'line', fl = S.flips(sh), rot = S.rot(sh);
-    const xa = (rot ? ` rot="${Math.round(rot * 60000)}"` : '') + (fl.h ? ' flipH="1"' : '') + (fl.v ? ' flipV="1"' : '');
+    // a box of text turned a quarter is written the way Word keeps vertical text, an upright box whose text runs top to
+    // bottom (vert) or bottom to top (vert270): every program shows that, not all turn the text of a turned box
+    const r360 = ((rot % 360) + 360) % 360, tx0 = S.textOf(sh);
+    const vert = !line && tx0 && tx0.textContent.trim() && !fl.h && !fl.v ? (Math.abs(r360 - 90) < 0.01 ? 'vert' : Math.abs(r360 - 270) < 0.01 ? 'vert270' : '') : '';
+    const bw = vert ? h : w, bh = vert ? w : h;
+    const xa = (rot && !vert ? ` rot="${Math.round(rot * 60000)}"` : '') + (fl.h ? ' flipH="1"' : '') + (fl.v ? ' flipV="1"' : '');
     const names = App.shapeDefs.adjNames(def.id), adj = S.adj(sh);
     const gd = names.map((nm, i) => `<a:gd name="${nm}" fmla="val ${Math.round(adj[i])}"/>`).join('');
     const col = (c) => `<a:solidFill><a:srgbClr val="${hex(c) || '000000'}"/></a:solidFill>`;
@@ -257,7 +266,7 @@ namespace App {
     const lnX = !lc || lc === 'none' ? '<a:ln><a:noFill/></a:ln>' :
       `<a:ln w="${emu(lw)}"${sh.dataset.dash === 'dot' ? ' cap="rnd"' : ''}>${col(lc)}${ds ? `<a:prstDash val="${ds}"/>` : ''}${/start|both/.test(ar) ? '<a:headEnd type="triangle"/>' : ''}${/end|both/.test(ar) ? '<a:tailEnd type="triangle"/>' : ''}</a:ln>`;
     const effX = sh.dataset.shadow === '1' ? '<a:effectLst><a:outerShdw blurRad="38100" dist="25400" dir="2700000" algn="tl" rotWithShape="0"><a:srgbClr val="000000"><a:alpha val="40000"/></a:srgbClr></a:outerShdw></a:effectLst>' : '';
-    const spPr = `<wps:spPr><a:xfrm${xa}><a:off x="0" y="0"/><a:ext cx="${emu(w)}" cy="${emu(h)}"/></a:xfrm><a:prstGeom prst="${def.prst}"><a:avLst>${gd}</a:avLst></a:prstGeom>${fillX}${lnX}${effX}</wps:spPr>`;
+    const spPr = `<wps:spPr><a:xfrm${xa}><a:off x="0" y="0"/><a:ext cx="${emu(bw)}" cy="${emu(bh)}"/></a:xfrm><a:prstGeom prst="${def.prst}"><a:avLst>${gd}</a:avLst></a:prstGeom>${fillX}${lnX}${effX}</wps:spPr>`;
     // text: one Word paragraph per line of the shape's text
     let txbx = '';
     const tx = S.textOf(sh);
@@ -277,11 +286,11 @@ namespace App {
       txbx = `<wps:txbx><w:txbxContent>${paras.join('')}</w:txbxContent></wps:txbx>`;
     }
     const va = sh.dataset.valign === 'top' ? 't' : sh.dataset.valign === 'bottom' ? 'b' : 'ctr';
-    const bodyPr = line ? '<wps:bodyPr/>' : `<wps:bodyPr rot="0" vert="horz" wrap="square" lIns="91440" tIns="45720" rIns="91440" bIns="45720" anchor="${va}" anchorCtr="0"><a:noAutofit/></wps:bodyPr>`;
+    const bodyPr = line ? '<wps:bodyPr/>' : `<wps:bodyPr rot="0" vert="${vert || 'horz'}" wrap="square" lIns="91440" tIns="45720" rIns="91440" bIns="45720" anchor="${va}" anchorCtr="0"><a:noAutofit/></wps:bodyPr>`;
     const nv = line ? '<wps:cNvCnPr/>' : def.style === 'textbox' ? '<wps:cNvSpPr txBox="1"/>' : '<wps:cNvSpPr/>';
     const graphic = `<a:graphic><a:graphicData uri="${WPS}"><wps:wsp>${nv}${spPr}${txbx}${bodyPr}</wps:wsp></a:graphicData></a:graphic>`;
     const name = def.en.replace(/[:"]/g, '') + ' ' + id;
-    return `<w:r><mc:AlternateContent><mc:Choice Requires="wps"><w:drawing>${drawingXml(sh, w, h, id, name, '', graphic, false)}</w:drawing></mc:Choice></mc:AlternateContent></w:r>`;
+    return `<w:r><mc:AlternateContent><mc:Choice Requires="wps"><w:drawing>${drawingXml(sh, bw, bh, id, name, '', graphic, false, (w - bw) / 2, (h - bh) / 2)}</w:drawing></mc:Choice></mc:AlternateContent></w:r>`;
   }
 
   /** An ink drawing (Draw tab) as freeform shapes, one per pen (colour, thickness, highlighter), a path per stroke,
@@ -315,7 +324,8 @@ namespace App {
   }
 
   /** <wp:inline> or <wp:anchor> (position, text wrapping, stacking) around a drawing. */
-  function drawingXml(sh, w, h, id, name, descr, graphic, isPic) {
+  /** dx, dy: where the box written (w × h) starts inside the shape's own box (a vertical text box keeps its centre). */
+  function drawingXml(sh, w, h, id, name, descr, graphic, isPic, dx = 0, dy = 0) {
     const S = App.shapes, emu = (px) => Math.round(px * 9525), wrap = S.wrap(sh);
     const extent = `<wp:extent cx="${emu(w)}" cy="${emu(h)}"/><wp:effectExtent l="0" t="0" r="0" b="0"/>`;
     const docPr = `<wp:docPr id="${id}" name="${esc(name)}"${descr ? ` descr="${descr}"` : ''}/>`;
@@ -324,10 +334,10 @@ namespace App {
     // horizontal: from the edge of the text column where the anchor paragraph starts (Word measures from the
     // right in right-to-left paragraphs); vertical: from the top of the anchor paragraph
     const er = App.editor.el.getBoundingClientRect(), edX = App.layout.toDoc(er.left, er.top).x;
-    let x = S.origin(sh).x - edX + (parseFloat(sh.style.left) || 0);
+    let x = S.origin(sh).x - edX + (parseFloat(sh.style.left) || 0) + dx;
     const ap = S.anchorOf(sh);
     if (ap && getComputedStyle(ap).direction === 'rtl') x = App.layout.g.CW - x - w;
-    const y = parseFloat(sh.style.top) || 0;
+    const y = (parseFloat(sh.style.top) || 0) + dy;
     // Word has one relativeHeight order for the whole document: keep Behind Text objects below the ones above the text
     const z = Math.max(0, Math.round(parseFloat(sh.dataset.z) || 0)) + (wrap === 'behind' ? 0 : 1000);
     const d = (k, def) => emu(sh.dataset['dist' + k] != null ? +sh.dataset['dist' + k] : def);
@@ -384,12 +394,17 @@ namespace App {
     if (o.num) x += `<w:numPr><w:ilvl w:val="${o.num.ilvl}"/><w:numId w:val="${o.num.id}"/></w:numPr>`;
     const s = block && block.getAttribute('style') ? block.style : null;
     if (s) {
-      const bd = (v) => (v && !/none|0px/.test(v) ? '<w:%S w:val="single" w:sz="6" w:space="1" w:color="auto"/>' : '');
-      let b = '';
-      if (s.borderTopStyle && s.borderTopStyle !== 'none') b += bd('x').replace('%S', 'top');
-      if (s.borderBottomStyle && s.borderBottomStyle !== 'none') b += bd('x').replace('%S', 'bottom');
-      if (s.borderLeftStyle && s.borderLeftStyle !== 'none') b += bd('x').replace('%S', 'left');
-      if (s.borderRightStyle && s.borderRightStyle !== 'none') b += bd('x').replace('%S', 'right');
+      // a border keeps its style, width (eighths of a point), colour and its distance from the text (padding)
+      const KIND = { solid: 'single', double: 'double', dotted: 'dotted', dashed: 'dashed' };
+      const bd = (side: string, Side: string, pad?: string) => {
+        const kind = KIND[s['border' + Side + 'Style']];
+        if (!kind) return '';
+        const pt = ptOf(s['border' + Side + 'Width']) || 0.75;
+        const sz = Math.max(2, Math.min(96, Math.round(pt * 8 * (kind === 'double' ? 1 / 3 : 1))));
+        const space = Math.max(0, Math.min(31, Math.round(pad ? ptOf(s[pad]) : 1)));
+        return `<w:${side} w:val="${kind}" w:sz="${sz}" w:space="${space}" w:color="${hex(s['border' + Side + 'Color']) || 'auto'}"/>`;
+      };
+      const b = bd('top', 'Top', 'paddingTop') + bd('left', 'Left') + bd('bottom', 'Bottom', 'paddingBottom') + bd('right', 'Right');
       if (b) x += `<w:pBdr>${b}</w:pBdr>`;
       const bg = hex(s.backgroundColor);
       if (bg) x += `<w:shd w:val="clear" w:color="auto" w:fill="${bg}"/>`;
@@ -423,7 +438,15 @@ namespace App {
     if (a === 'center') x += '<w:jc w:val="center"/>';
     else if (a === 'justify') x += '<w:jc w:val="both"/>';
     else if (a !== (rtl ? 'right' : 'left')) x += '<w:jc w:val="right"/>'; // "end" (Word swaps left/right inside bidi paragraphs)
-    x += markRev(blockRev(block) || (o.rev ? o.rev : null)); // inserted/deleted paragraph mark
+    // the paragraph mark: an inserted/deleted mark, and the font size of a paragraph without text (an empty line keeps
+    // its height in Word, which takes it from the mark)
+    const rv = blockRev(block) || (o.rev ? o.rev : null);
+    let mark = rv ? `<w:${rv.type} ${revAttrs(rv.a, rv.d)}/>` : '';
+    if (block && block.style.fontSize && !Array.from(block.childNodes).some((n: any) => (n.nodeType === 3 ? n.data.replace(/\u200B/g, '').trim() : n.nodeType === 1 && !n.classList.contains('shape') && n.tagName !== 'BR' && n.textContent.trim()))) {
+      const hp = Math.max(2, Math.round(ptOf(block.style.fontSize, block) * 2));
+      mark += `<w:sz w:val="${hp}"/><w:szCs w:val="${hp}"/>`;
+    }
+    if (mark) x += `<w:rPr>${mark}</w:rPr>`;
     return x ? '<w:pPr>' + x + '</w:pPr>' : '';
   }
 
@@ -497,6 +520,8 @@ namespace App {
         tcPr += cellBorders;
         const bg = hex(c.style.backgroundColor) || (p.r === 0 && header ? 'D9E2F3' : null);
         if (bg) tcPr += `<w:shd w:val="clear" w:color="auto" w:fill="${bg}"/>`;
+        const va = c.style.verticalAlign;
+        if (va === 'middle' || va === 'bottom') tcPr += `<w:vAlign w:val="${va === 'middle' ? 'center' : 'bottom'}"/>`;
         if (p.r !== ri) { x += `<w:tc><w:tcPr>${tcPr}</w:tcPr><w:p/></w:tc>`; continue; } // covered by the merged cell above
         let inner = blocksXml(c, ctx, Object.assign({}, o, { styleSource: c, rev }));
         if (!inner.trim().endsWith('</w:p>') && !inner.trim().endsWith('<w:p/>')) inner += '<w:p/>';
@@ -903,6 +928,16 @@ namespace App {
     const bodyPr = kid(wsp, 'bodyPr'), anc = bodyPr && bodyPr.getAttribute('anchor');
     if (anc && sh.querySelector('.shape-text')) sh.dataset.valign = anc === 't' ? 'top' : anc === 'b' ? 'bottom' : 'middle';
     applyAnchor(sh, anchor, ctx, w, h); // wrapping, position, stacking
+    // vertical text (top to bottom, or bottom to top): Qalam turns the box a quarter, around the same centre
+    const vert = bodyPr && bodyPr.getAttribute('vert');
+    if ((vert === 'vert' || vert === 'vert270' || vert === 'eaVert') && sh.querySelector('.shape-text') && def.kind !== 'line') {
+      sh.style.width = U.round(h, 2) + 'px';
+      sh.style.height = U.round(w, 2) + 'px';
+      sh.style.left = U.round((parseFloat(sh.style.left) || 0) + (w - h) / 2, 2) + 'px';
+      if (sh.hasAttribute('data-py')) sh.setAttribute('data-py', String(U.round(+sh.getAttribute('data-py') + (h - w) / 2, 2)));
+      else sh.style.top = U.round((parseFloat(sh.style.top) || 0) + (h - w) / 2, 2) + 'px';
+      sh.dataset.rot = String(U.round((((+sh.dataset.rot || 0) + (vert === 'vert270' ? 270 : 90)) % 360 + 360) % 360, 2));
+    }
     App.shapes.render(sh);
     return sh;
   }
@@ -1365,7 +1400,16 @@ namespace App {
     const fill = shd && at(shd, 'fill');
     if (fill && fill !== 'auto' && /^[0-9A-F]{6}$/i.test(fill) && fill.toUpperCase() !== 'FFFFFF') info.css.backgroundColor = '#' + fill;
     const bdr = kid(pPr, 'pBdr');
-    if (bdr) ['top', 'bottom'].forEach((k) => { const b = kid(bdr, k); if (b && !/none|nil/.test(at(b, 'val') || '')) info.css['border' + (k === 'top' ? 'Top' : 'Bottom')] = '0.75pt solid #000'; });
+    if (bdr) ['top', 'bottom', 'left', 'right'].forEach((k) => {
+      const b = kid(bdr, k), val = b && at(b, 'val');
+      if (!b || !val || /none|nil/.test(val)) return;
+      const K = k.charAt(0).toUpperCase() + k.slice(1), col = at(b, 'color');
+      const kind = /double/.test(val) ? 'double' : /dot/.test(val) ? 'dotted' : /dash/.test(val) ? 'dashed' : 'solid';
+      const w = U.round(Math.max(0.25, (+at(b, 'sz') || 6) / 8) * (kind === 'double' ? 3 : 1), 2);
+      info.css['border' + K] = `${w}pt ${kind} ${col && /^[0-9A-F]{6}$/i.test(col) ? '#' + col : '#000'}`;
+      const sp = +at(b, 'space');
+      if (sp > 1 && (k === 'top' || k === 'bottom')) info.css['padding' + K] = sp + 'pt';
+    });
     info.pageBreakBefore = on(kid(pPr, 'pageBreakBefore'));
     const prPr = kid(pPr, 'rPr');
     const pdel = prPr && (kid(prPr, 'del') || kid(prPr, 'moveFrom')), pins = prPr && (kid(prPr, 'ins') || kid(prPr, 'moveTo'));
@@ -1495,7 +1539,7 @@ namespace App {
   function fieldSpan(cls) { const s = document.createElement('span'); s.className = cls; s.setAttribute('contenteditable', 'false'); s.textContent = '1'; return s; }
 
   /** Character formatting read from a Word run (<w:rPr>). */
-  interface RunFormat { hidden?: boolean; b?: boolean; i?: boolean; u?: boolean; s?: boolean; caps?: boolean; sup?: boolean; sub?: boolean; color?: string; rtl?: boolean; size?: number; font?: string; bg?: string }
+  interface RunFormat { hidden?: boolean; b?: boolean; i?: boolean; u?: boolean; s?: boolean; caps?: boolean; sup?: boolean; sub?: boolean; color?: string; rtl?: boolean; size?: number; font?: string; bg?: string; ls?: number }
   /** Whether a fill (RRGGBB) is light, so automatic text on it is black (Word's rule of thumb). */
   const lightFill = (hex) => { const n = parseInt(hex, 16); return 0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) >= 128; };
   function runFmt(rPr, ctx) {
@@ -1512,6 +1556,8 @@ namespace App {
     if (on(kid(rPr, 'strike')) || on(kid(rPr, 'dstrike'))) f.s = true;
     if (on(kid(rPr, 'vanish'))) f.hidden = true;
     if (on(kid(rPr, 'caps'))) f.caps = true;
+    const ls = +at(kid(rPr, 'spacing'), 'val');
+    if (ls) f.ls = U.round(ls / 20, 2);
     const va = at(kid(rPr, 'vertAlign'), 'val');
     if (va === 'superscript') f.sup = true;
     if (va === 'subscript') f.sub = true;
@@ -1544,7 +1590,7 @@ namespace App {
     if (f.u) wrap('u');
     if (f.i) wrap('i');
     if (f.b) wrap('b');
-    if (f.color || f.size || f.font || f.bg || f.caps || f.b === false || f.i === false) {
+    if (f.color || f.size || f.font || f.bg || f.caps || f.ls || f.b === false || f.i === false) {
       const s = document.createElement('span');
       if (f.b === false) s.style.fontWeight = 'normal';
       if (f.i === false) s.style.fontStyle = 'normal';
@@ -1553,6 +1599,7 @@ namespace App {
       if (f.font) s.style.fontFamily = /[\s\d]/.test(f.font) ? `"${f.font}"` : f.font;
       if (f.bg) s.style.backgroundColor = f.bg;
       if (f.caps) s.style.textTransform = 'uppercase';
+      if (f.ls) s.style.letterSpacing = f.ls + 'pt';
       s.appendChild(node);
       node = s;
     }
@@ -1644,6 +1691,8 @@ namespace App {
         // in a styled table white shading, black text and bold or italic turned off override the style: keep them
         const fill = at(kid(tcPr, 'shd'), 'fill');
         if (fill && /^[0-9A-F]{6}$/i.test(fill) && (tstyle || fill.toUpperCase() !== 'FFFFFF')) td.style.backgroundColor = '#' + fill;
+        const vAlign = at(kid(tcPr, 'vAlign'), 'val');
+        if (vAlign === 'center' || vAlign === 'bottom') td.style.verticalAlign = vAlign === 'center' ? 'middle' : 'bottom';
         if (first && grid.length) td.style.width = U.round((grid.slice(col, col + span).reduce((a, b) => a + b, 0) / total) * 100, 2) + '%';
         const styled = ctx.tstyled, cellFill = ctx.cellFill;
         ctx.tstyled = !!tstyle;
