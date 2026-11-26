@@ -463,8 +463,15 @@ namespace App {
   App.on('history', () => R.updateQat());
   App.on('lang', () => R.render());
   window.addEventListener('resize', U.debounce(() => R.fit(), 100));
-  document.addEventListener('mousedown', (e) => {
-    if (document.body.classList.contains('ribbon-peek') && !(e.target as HTMLElement).closest('#ribbon') && !(e.target as HTMLElement).closest('#tabbar') && !(e.target as HTMLElement).closest('.menu')) document.body.classList.remove('ribbon-peek');
+  // a collapsed ribbon opened by a tab folds away again when you click elsewhere (the document, the status bar…). It sits
+  // above the page, so folding moves the page up: done when the button is released, after the click has put the cursor
+  // where you pointed (on the press, the text would move under the pointer first)
+  document.addEventListener('pointerup', (e) => {
+    const t = e.target as HTMLElement;
+    if (document.body.classList.contains('ribbon-peek') && t.closest && !t.closest('#ribbon, #tabbar, .menu, .dlg-back')) document.body.classList.remove('ribbon-peek');
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && document.body.classList.contains('ribbon-peek') && !document.querySelector('#layer .menu, .dlg-back')) document.body.classList.remove('ribbon-peek');
   });
   App.commands.register('commandSearch', { label: 'cmd.find', shortcut: ['Alt+Q'], run: () => { if (R.searchInput) R.searchInput.focus(); } });
 }

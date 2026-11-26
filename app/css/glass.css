@@ -90,13 +90,13 @@
 
 /* Mac app on macOS 26+: Apple's real Liquid Glass is drawn behind these (src/ui/glass.ts), so the page leaves them clear */
 :root[data-look="glass"][data-native-glass] :is(#statusbar, #navpane),
-:root[data-look="glass"][data-native-glass] body:not(.ribbon-peek) .rgroup,
+:root[data-look="glass"][data-native-glass] .rgroup,
 :root[data-look="glass"][data-native-glass] :is(.bs-nav, .qat.in-tabbar),
 :root[data-look="glass"][data-native-glass] body.native #tabbar > #cmd-search {
   background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; border-color: transparent; box-shadow: none;
 }
 :root[data-look="glass"][data-native-glass] :is(#statusbar, #navpane)::before,
-:root[data-look="glass"][data-native-glass] body:not(.ribbon-peek) .rgroup::before,
+:root[data-look="glass"][data-native-glass] .rgroup::before,
 :root[data-look="glass"][data-native-glass] .bs-nav::before { display: none; }
 
 /* ---------------- quick access buttons and command search (in the tab row) ---------------- */
@@ -156,8 +156,6 @@ body.native #tabbar > #cmd-search { display: none; }
 :root[data-look="glass"] .gal-scroll:first-child { border-start-end-radius: 12px; }
 :root[data-look="glass"] .gal-scroll:last-child { border-end-end-radius: 12px; }
 :root[data-look="glass"] .rsep { background: var(--sep); }
-:root[data-look="glass"] body.ribbon-collapsed.ribbon-peek #ribbon { top: 90px; inset-inline: 8px; box-shadow: none; }
-:root[data-look="glass"] body.native.ribbon-collapsed.ribbon-peek #ribbon { top: 44px; }
 
 /* ---------------- the document area ---------------- */
 :root[data-look="glass"] #ruler { background: transparent; border-bottom: none; margin: 0 8px; }

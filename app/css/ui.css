@@ -92,8 +92,9 @@ body.ribbon-collapsed .tab-collapse .ic { transform: rotate(180deg); }
 /* ---------------- ribbon ---------------- */
 #ribbon { height: 98px; flex: none; display: flex; margin: 0 6px 6px; background: var(--ribbon-bg); border-radius: 8px; box-shadow: 0 0 0 1px rgba(0,0,0,.04), 0 1px 3px rgba(0,0,0,.12); overflow: hidden; user-select: none; -webkit-user-select: none; }
 body.ribbon-collapsed #ribbon { display: none; }
-body.ribbon-collapsed.ribbon-peek #ribbon { display: flex; position: absolute; top: 72px; inset-inline: 0; z-index: 60; box-shadow: var(--menu-shadow); }
-body.native.ribbon-collapsed.ribbon-peek #ribbon { top: 34px; }
+/* a collapsed ribbon opened by a tab takes its place above the page (pushing it down, never covering it) until you click
+   in the document (ribbon.ts) */
+body.ribbon-collapsed.ribbon-peek #ribbon { display: flex; }
 .rpanel { display: none; flex: 1; align-items: stretch; padding: 4px 2px 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
 .rpanel::-webkit-scrollbar { display: none; }
 .rpanel.active { display: flex; }

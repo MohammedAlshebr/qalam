@@ -65,13 +65,11 @@ namespace App {
     }
     add(rectOf('qat', document.querySelector('#tabbar .qat.in-tabbar'), { hz: startSide() }));
     add(rectOf('search', document.querySelector('#tabbar > #cmd-search'), { hz: endSide() }));
-    // ribbon groups (while the collapsed ribbon only "peeks" over the page, the page would hide the glass: CSS draws it then)
-    if (!document.body.classList.contains('ribbon-peek')) {
-      const panel = document.querySelector('.rpanel.active');
-      if (panel) {
-        const clip = panel.getBoundingClientRect();
-        panel.querySelectorAll('.rgroup').forEach((g, i) => add(rectOf('g' + i, g, { hz: startSide() }, clip)));
-      }
+    // ribbon groups (none while the ribbon is collapsed: they have no box then)
+    const panel = document.querySelector('.rpanel.active');
+    if (panel) {
+      const clip = panel.getBoundingClientRect();
+      panel.querySelectorAll('.rgroup').forEach((g, i) => add(rectOf('g' + i, g, { hz: startSide() }, clip)));
     }
     add(rectOf('status', document.getElementById('statusbar'), { v: 'b', hz: 'w' }));
     const nav = document.getElementById('navpane');
