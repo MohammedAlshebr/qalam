@@ -171,7 +171,7 @@ namespace App {
         el('div', { class: 'info-doc' }, el('span', { html: App.icon('docx') }), el('div', {}, el('div', { class: 'info-name', text: App.files.displayName() }), el('div', { class: 'muted', text: App.doc.path || App.doc.fileName || t('info.notSaved') }))),
         el('h2', { class: 'bs-h2', text: t('info.props') }),
         el('table', { class: 'props' }, el('tbody', {},
-          row('info.title', App.files.displayName()),
+          row('info.title', App.doc.docTitle || App.files.displayName()),
           row('info.author', author),
           row('info.pages', String(App.layout.pages)),
           row('info.words', String(s.words)),

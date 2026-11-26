@@ -146,6 +146,8 @@ ${body}
   export interface DocInfo {
     title: string; fileName: string | null; format: string | null; handle: any; path: string | null; created: number;
     settings: DocSettings | null; header: string; footer: string; comments: Record<string, any>; track: boolean; untitledN?: number;
+    /** The Title property of a Word file (File › Info), which is not its file name. */
+    docTitle?: string;
   }
   export const doc: DocInfo = { title: '', fileName: null, format: null, handle: null, path: null, created: Date.now(), settings: null, header: '', footer: '', comments: {}, track: false };
   let untitled = 0;
@@ -180,6 +182,7 @@ ${body}
       App.doc.created = meta.created || Date.now();
       App.doc.untitledN = meta.title || meta.fileName ? null : ++untitled;
       App.doc.title = meta.title || (meta.fileName ? meta.fileName.replace(/\.[^.]+$/, '') : t('app.untitled', { n: App.doc.untitledN }));
+      App.doc.docTitle = data.docTitle || '';
       E().setHTML(data.html);
       App.layout.applySettings();
       if (App.shapes) { App.shapes.exitText(true); App.shapes.deselect(); App.shapes.fixImported(); }
@@ -266,7 +269,7 @@ ${body}
     },
 
     payload() {
-      return { html: E().getHTML(), header: App.doc.header || '', footer: App.doc.footer || '', settings: JSON.parse(JSON.stringify(App.doc.settings)), title: Files.displayName(), created: App.doc.created,
+      return { html: E().getHTML(), header: App.doc.header || '', footer: App.doc.footer || '', settings: JSON.parse(JSON.stringify(App.doc.settings)), title: Files.displayName(), docTitle: App.doc.docTitle || '', created: App.doc.created,
         comments: JSON.parse(JSON.stringify(App.doc.comments || {})), track: !!App.doc.track };
     },
 

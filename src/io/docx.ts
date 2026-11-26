@@ -118,13 +118,14 @@ namespace App {
   const markRev = (rv) => (rv ? `<w:rPr><w:${rv.type} ${revAttrs(rv.a, rv.d)}/></w:rPr>` : '');
 
   /** Character formatting gathered from the HTML around a text run. */
-  interface RunProps { b?: boolean; i?: boolean; u?: boolean; strike?: boolean; vert?: 'subscript' | 'superscript'; link?: boolean; color?: string; bg?: string; size?: number; font?: string; caps?: boolean; ls?: number }
+  interface RunProps { b?: boolean; i?: boolean; u?: boolean; strike?: boolean; vert?: 'subscript' | 'superscript'; link?: boolean; color?: string; bg?: string; size?: number; font?: string; caps?: boolean; ls?: number; hidden?: boolean }
   function runProps(node, stop) {
     const p: RunProps = {};
     const chain = [];
     for (let n = node.nodeType === 3 ? node.parentNode : node; n && n !== stop && n.nodeType === 1; n = n.parentNode) chain.unshift(n);
     for (const e of chain) {
       const tag = e.tagName;
+      if (e.hasAttribute('data-hidden')) p.hidden = true; // Word's hidden text
       if (tag === 'B' || tag === 'STRONG') p.b = true;
       if (tag === 'I' || tag === 'EM') p.i = true;
       if (tag === 'U') p.u = true;
@@ -160,6 +161,7 @@ namespace App {
     if (p.i) x += '<w:i/><w:iCs/>'; else if (p.i === false) x += '<w:i w:val="0"/><w:iCs w:val="0"/>';
     if (p.caps) x += '<w:caps/>';
     if (p.strike) x += '<w:strike/>';
+    if (p.hidden) x += '<w:vanish/>';
     if (p.color) x += `<w:color w:val="${p.color}"/>`;
     if (p.ls) x += `<w:spacing w:val="${Math.max(-1584, Math.min(1584, tw(p.ls)))}"/>`; // letter spacing (twips)
     if (p.size) { const hp = Math.max(2, Math.round(p.size * 2)); x += `<w:sz w:val="${hp}"/><w:szCs w:val="${hp}"/>`; }
@@ -387,11 +389,15 @@ namespace App {
     return `<w:r><w:drawing>${drawingXml(sh, w, h, id, 'Picture ' + id, descr, graphic, true)}</w:drawing></w:r>`;
   }
 
-  function pPrXml(block, src, o) {
+  function pPrXml(block, src, o, ctx?) {
     let x = '';
     const sid = o.num ? (block && block.className.match(/st-\w+/) ? STYLE_IDS[App.format.styleOf(block)] : 'ListParagraph') : block ? STYLE_IDS[App.format.styleOf(block)] : null;
     if (sid && sid !== 'Normal') x += `<w:pStyle w:val="${sid}"/>`;
     if (o.num) x += `<w:numPr><w:ilvl w:val="${o.num.ilvl}"/><w:numId w:val="${o.num.id}"/></w:numPr>`;
+    else if (ctx && block && /^H[1-6]$/.test(block.tagName) && block.getAttribute('data-hnum')) { // a numbered heading
+      const num = headingNum(ctx.shared, block.getAttribute('data-hnum'), block.getAttribute('data-hchar'));
+      x += `<w:numPr><w:ilvl w:val="${+block.tagName.charAt(1) - 1}"/><w:numId w:val="${num.id}"/></w:numPr>`;
+    }
     const s = block && block.getAttribute('style') ? block.style : null;
     if (s) {
       // a border keeps its style, width (eighths of a point), colour and its distance from the text (padding)
@@ -419,8 +425,10 @@ namespace App {
       if (s.marginBottom) sp.push(`w:after="${tw(ptOf(s.marginBottom, block))}"`);
       if (s.lineHeight) {
         const lh = s.lineHeight;
+        const least = /^max\(.*?([\d.]+)(pt|px)\s*\)$/.exec(lh); // "At least": max(single spacing, the value)
         if (/^[\d.]+$/.test(lh)) sp.push(`w:line="${Math.round((parseFloat(lh) / App.format.LH_BASE) * 240)}" w:lineRule="auto"`);
-        else if (/pt|px/.test(lh)) sp.push(`w:line="${tw(ptOf(lh))}" w:lineRule="atLeast"`);
+        else if (least) sp.push(`w:line="${tw(ptOf(least[1] + least[2]))}" w:lineRule="atLeast"`);
+        else if (/^[\d.]+(pt|px)$/.test(lh)) sp.push(`w:line="${tw(ptOf(lh))}" w:lineRule="exact"`); // a fixed line height is Word's "Exactly"
       }
       if (sp.length) x += `<w:spacing ${sp.join(' ')}/>`;
       if (!o.num) {
@@ -435,14 +443,25 @@ namespace App {
       }
     }
     const a = App.editor.resolveAlign(cs.textAlign, cs.direction);
+    const kashida = block && /^(low|medium|high)$/.test(block.getAttribute('data-kashida') || '') ? block.getAttribute('data-kashida') : null;
     if (a === 'center') x += '<w:jc w:val="center"/>';
-    else if (a === 'justify') x += '<w:jc w:val="both"/>';
+    else if (a === 'justify') x += kashida ? `<w:jc w:val="${kashida}Kashida"/>` : '<w:jc w:val="both"/>'; // Arabic justified with kashida
     else if (a !== (rtl ? 'right' : 'left')) x += '<w:jc w:val="right"/>'; // "end" (Word swaps left/right inside bidi paragraphs)
+    else if (block && /\bst-(quote|intense)\b/.test(block.className)) x += '<w:jc w:val="left"/>'; // these styles are centred: say "start"
     // the paragraph mark: an inserted/deleted mark, and the font size of a paragraph without text (an empty line keeps
     // its height in Word, which takes it from the mark)
     const rv = blockRev(block) || (o.rev ? o.rev : null);
     let mark = rv ? `<w:${rv.type} ${revAttrs(rv.a, rv.d)}/>` : '';
-    if (block && block.style.fontSize && !Array.from(block.childNodes).some((n: any) => (n.nodeType === 3 ? n.data.replace(/\u200B/g, '').trim() : n.nodeType === 1 && !n.classList.contains('shape') && n.tagName !== 'BR' && n.textContent.trim()))) {
+    // a numbered heading's number takes the look of the paragraph mark: give it the heading's own (a Word file's style)
+    const hnum = !!block && /^H[1-6]$/.test(block.tagName) && block.hasAttribute('data-hnum');
+    if (hnum) {
+      const bs = block.style;
+      if (bs.fontFamily) { const f = esc(bs.fontFamily.split(',')[0].replace(/["']/g, '').trim()); mark += `<w:rFonts w:ascii="${f}" w:hAnsi="${f}" w:cs="${f}"/>`; }
+      if (/bold|[6-9]00/.test(bs.fontWeight)) mark += '<w:b/><w:bCs/>'; else if (/^(normal|[1-5]00)$/.test(bs.fontWeight)) mark += '<w:b w:val="0"/><w:bCs w:val="0"/>';
+      if (bs.fontStyle === 'italic') mark += '<w:i/><w:iCs/>'; else if (bs.fontStyle === 'normal') mark += '<w:i w:val="0"/><w:iCs w:val="0"/>';
+      if (hex(bs.color)) mark += `<w:color w:val="${hex(bs.color)}"/>`;
+    }
+    if (block && block.style.fontSize && (hnum || !Array.from(block.childNodes).some((n: any) => (n.nodeType === 3 ? n.data.replace(/\u200B/g, '').trim() : n.nodeType === 1 && !n.classList.contains('shape') && n.tagName !== 'BR' && n.textContent.trim())))) {
       const hp = Math.max(2, Math.round(ptOf(block.style.fontSize, block) * 2));
       mark += `<w:sz w:val="${hp}"/><w:szCs w:val="${hp}"/>`;
     }
@@ -452,7 +471,17 @@ namespace App {
 
   function paraXml(block, ctx, o, nodes?) {
     const src = block || o.styleSource;
-    return `<w:p>${pPrXml(block, src, o)}${runsXml(nodes || Array.from(block.childNodes), ctx, block || o.styleSource, o)}</w:p>`;
+    let list = nodes || Array.from(block.childNodes), pre = '';
+    // a drop cap at the start of the paragraph: Word keeps it in a paragraph of its own (a frame) just before
+    const dc = block && list.find((n) => n.nodeType === 1 && n.hasAttribute('data-dropcap'));
+    if (dc && list.slice(0, list.indexOf(dc)).every((n) => (n.nodeType === 3 ? !n.data.trim() : n.nodeType === 1 && n.classList.contains('q-mark')))) {
+      const lines = Math.max(1, Math.min(10, +dc.getAttribute('data-lines') || 3)), lh = ptOf(dc.style.lineHeight) || lines * 13.8;
+      const rtl = getComputedStyle(block).direction === 'rtl';
+      pre = `<w:p><w:pPr><w:keepNext/><w:framePr w:dropCap="${dc.getAttribute('data-dropcap') === 'margin' ? 'margin' : 'drop'}" w:lines="${lines}" w:wrap="around" w:vAnchor="text" w:hAnchor="text"/>` +
+        `${rtl ? '<w:bidi/>' : ''}<w:spacing w:after="0" w:line="${tw(lh)}" w:lineRule="exact"/></w:pPr>${runsXml(Array.from(dc.childNodes), ctx, block, o)}</w:p>`;
+      list = list.filter((n) => n !== dc);
+    }
+    return pre + `<w:p>${pPrXml(block, src, o, ctx)}${runsXml(list, ctx, block || o.styleSource, o)}</w:p>`;
   }
 
   function newNum(ctx) {
@@ -460,10 +489,22 @@ namespace App {
     ctx.shared.nums.push(n);
     return n;
   }
+  /** The numbering of numbered headings (data-hnum): one per number style, its levels are Heading 1…6. */
+  function headingNum(shared, v, ch) {
+    shared.hnums = shared.hnums || {};
+    const key = v + (v === 'bullet' ? ch || '•' : '');
+    if (!shared.hnums[key]) {
+      const n = { id: shared.nums.length + 1, heading: true, levels: [] };
+      for (let d = 0; d < 6; d++) n.levels[d] = v === 'bullet' ? { tag: 'UL', type: `"${ch || '•'}"` } : { tag: 'OL', type: v };
+      shared.nums.push(n);
+      shared.hnums[key] = n;
+    }
+    return shared.hnums[key];
+  }
 
   function listXml(list, ctx, o, depth, num) {
     num = num || newNum(ctx);
-    if (!num.levels[depth]) num.levels[depth] = { tag: list.tagName, type: list.style.listStyleType || getComputedStyle(list).listStyleType };
+    if (!num.levels[depth]) num.levels[depth] = { tag: list.tagName, type: list.style.listStyleType || getComputedStyle(list).listStyleType, start: Math.max(0, parseInt(list.getAttribute('start'), 10) || 1) };
     let x = '';
     for (const li of list.children) {
       if (li.tagName !== 'LI') continue;
@@ -572,17 +613,28 @@ namespace App {
         return { fmt: 'bullet', text: ch, font: ch === 'o' ? 'Courier New' : 'Arial' };
       }
       const map = { decimal: ['decimal', '%L.'], 'paren-decimal': ['decimal', '%L)'], 'lower-alpha': ['lowerLetter', '%L.'], 'upper-alpha': ['upperLetter', '%L.'], 'lower-latin': ['lowerLetter', '%L.'], 'upper-latin': ['upperLetter', '%L.'], 'lower-roman': ['lowerRoman', '%L.'], 'upper-roman': ['upperRoman', '%L.'], 'arabic-indic': ['hindiNumbers', '%L.'], 'arabic-alpha': ['arabicAlpha', '%L.'], 'arabic-abjad': ['arabicAbjad', '%L.'] };
+      // 1. 1.1. 1.1.1.: each level repeats the numbers of the levels above it (lists set to "legal", numbered headings)
+      if (tp === 'legal' || multi) {
+        const m = map[tp] || map.decimal;
+        return { fmt: m[0], text: Array.from({ length: depth + 1 }, (_, k) => '%' + (k + 1)).join('.') + (tp === 'paren-decimal' ? ')' : '.') };
+      }
       const m = map[tp] || map.decimal;
       return { fmt: m[0], text: m[1].replace('%L', '%' + (depth + 1)) };
     };
     let abs = '', inst = '';
+    let multi = false;
     nums.forEach((n, i) => {
       const isUl = n.levels[0] && n.levels[0].tag === 'UL';
-      abs += `<w:abstractNum w:abstractNumId="${i}"><w:multiLevelType w:val="hybridMultilevel"/>`;
+      multi = !!n.heading;
+      abs += `<w:abstractNum w:abstractNumId="${i}"><w:multiLevelType w:val="${n.heading ? 'multilevel' : 'hybridMultilevel'}"/>`;
       for (let d = 0; d < 9; d++) {
         const lv = n.levels[d];
         const f = fmtOf(lv, d, lv ? lv.tag === 'UL' : isUl);
-        abs += `<w:lvl w:ilvl="${d}"><w:start w:val="1"/><w:numFmt w:val="${f.fmt}"/><w:lvlText w:val="${esc(f.text)}"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="${720 * (d + 1)}" w:hanging="360"/></w:pPr>` +
+        // headings show the number before the text (a space after it), with no indent of their own
+        // (a 1.1. list hangs its longer numbers as Word's own legal list does)
+        const legal = lv && lv.type === 'legal';
+        const ind = n.heading ? '<w:ind w:left="0" w:firstLine="0"/>' : legal ? `<w:ind w:left="${360 + 432 * d}" w:hanging="${360 + 72 * d}"/>` : `<w:ind w:left="${720 * (d + 1)}" w:hanging="360"/>`;
+        abs += `<w:lvl w:ilvl="${d}"><w:start w:val="${lv && lv.start >= 0 ? lv.start : 1}"/><w:numFmt w:val="${f.fmt}"/>${n.heading ? '<w:suff w:val="space"/>' : ''}<w:lvlText w:val="${esc(f.text)}"/><w:lvlJc w:val="left"/><w:pPr>${ind}</w:pPr>` +
           (f.font ? `<w:rPr><w:rFonts w:ascii="${f.font}" w:hAnsi="${f.font}" w:hint="default"/></w:rPr>` : '') + '</w:lvl>';
       }
       abs += '</w:abstractNum>';
@@ -757,11 +809,11 @@ namespace App {
         (clist.length ? '<Override PartName="/word/comments.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml"/><Override PartName="/word/commentsExtended.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.commentsExtended+xml"/>' : '') +
         '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/></Types>' },
       { name: '_rels/.rels', data: XML + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/></Relationships>' },
-      { name: 'docProps/core.xml', data: XML + `<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:dcmitype="http://purl.org/dc/dcmitype/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${esc(doc.title || '')}</dc:title><dc:creator>${author}</dc:creator><cp:lastModifiedBy>${author}</cp:lastModifiedBy><dcterms:created xsi:type="dcterms:W3CDTF">${created}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${now}</dcterms:modified></cp:coreProperties>` },
+      { name: 'docProps/core.xml', data: XML + `<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:dcmitype="http://purl.org/dc/dcmitype/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${esc(doc.docTitle || doc.title || '')}</dc:title><dc:creator>${author}</dc:creator><cp:lastModifiedBy>${author}</cp:lastModifiedBy><dcterms:created xsi:type="dcterms:W3CDTF">${created}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${now}</dcterms:modified></cp:coreProperties>` },
       { name: 'docProps/app.xml', data: XML + `<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Qalam ${App.version}</Application></Properties>` },
       { name: 'word/document.xml', data: XML + `<w:document ${NS}><w:body>${body}${sect}</w:body></w:document>` },
       { name: 'word/styles.xml', data: stylesXml(s, shared.tstyles) },
-      { name: 'word/settings.xml', data: XML + `<w:settings ${NS}>${doc.track ? '<w:trackRevisions/>' : ''}<w:defaultTabStop w:val="720"/><w:characterSpacingControl w:val="doNotCompress"/><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>` },
+      { name: 'word/settings.xml', data: XML + `<w:settings ${NS}>${doc.track ? '<w:trackRevisions/>' : ''}<w:defaultTabStop w:val="${s.tabStop > 0 ? tw(s.tabStop) : 720}"/><w:characterSpacingControl w:val="doNotCompress"/><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>` },
       { name: 'word/_rels/document.xml.rels', data: relsXml(dctx.rels) },
     ].concat(parts);
     if (shared.nums.length) files.push({ name: 'word/numbering.xml', data: numberingXml(shared.nums) });
@@ -798,16 +850,27 @@ namespace App {
     return out.join('/');
   };
 
-  /* ---- theme colours (for shapes that use scheme colours) ---- */
+  /* ---- theme colours (for shapes that use scheme colours) and theme fonts (Word's +Body / +Headings fonts) ---- */
   async function loadTheme(z, rels) {
-    const map = { dk1: '000000', lt1: 'FFFFFF', dk2: '44546A', lt2: 'E7E6E6', accent1: '4472C4', accent2: 'ED7D31', accent3: 'A5A5A5', accent4: 'FFC000', accent5: '5B9BD5', accent6: '70AD47', hlink: '0563C1', folHlink: '954F72' };
+    const map: Record<string, any> = { dk1: '000000', lt1: 'FFFFFF', dk2: '44546A', lt2: 'E7E6E6', accent1: '4472C4', accent2: 'ED7D31', accent3: 'A5A5A5', accent4: 'FFC000', accent5: '5B9BD5', accent6: '70AD47', hlink: '0563C1', folHlink: '954F72' };
+    const fonts = { majorLatin: null, minorLatin: null, majorCs: null, minorCs: null };
     const r = Object.values(rels as Rels).find((x) => /\/theme$/.test(x.type));
     const txt = r && (await z.text(resolvePath('word/', r.target)));
     if (txt) {
-      const cs = parseXML(txt).getElementsByTagNameNS(A_NS, 'clrScheme')[0];
+      const td = parseXML(txt);
+      const cs = td.getElementsByTagNameNS(A_NS, 'clrScheme')[0];
       if (cs) Array.from(cs.children).forEach((c) => { const v = c.firstElementChild; const hx = v && (v.localName === 'srgbClr' ? v.getAttribute('val') : v.getAttribute('lastClr')); if (hx) map[c.localName] = hx.toUpperCase(); });
+      ['major', 'minor'].forEach((k) => {
+        const f = td.getElementsByTagNameNS(A_NS, k + 'Font')[0];
+        if (!f) return;
+        const face = (el2) => (el2 && el2.getAttribute('typeface')) || null;
+        fonts[k + 'Latin'] = face(Array.from(f.children).find((c) => c.localName === 'latin'));
+        // the Arabic font: the theme's font for the Arab script, else its complex-script font
+        fonts[k + 'Cs'] = face(Array.from(f.children).find((c) => c.localName === 'font' && c.getAttribute('script') === 'Arab')) || face(Array.from(f.children).find((c) => c.localName === 'cs'));
+      });
     }
     Object.assign(map, { tx1: map.dk1, bg1: map.lt1, tx2: map.dk2, bg2: map.lt2, phClr: map.accent1 });
+    map.fonts = fonts;
     return map;
   }
   /** #RRGGBB of a DrawingML colour element's parent (srgbClr/schemeClr/sysClr + lumMod/lumOff/shade/tint). */
@@ -1156,52 +1219,74 @@ namespace App {
     if (!docTxt) throw new Error('word/document.xml missing');
     const doc = parseXML(docTxt);
     const rels = await loadRels(z, 'word/_rels/document.xml.rels');
-    // styles
+    const theme = await loadTheme(z, rels);
+    // styles: what Word's style inheritance needs (basedOn, the style's own paragraph and character properties)
     const styles = {};
-    let defFont = null, defSize = null;
+    let defPPr = null, defRPr = null;
     const stTxt = await z.text('word/styles.xml');
     if (stTxt) {
       const sd = parseXML(stTxt);
-      const rd = sd.getElementsByTagNameNS(W, 'rPrDefault')[0];
-      const rpr = rd && kid(rd, 'rPr');
-      if (rpr) {
-        const f = kid(rpr, 'rFonts');
-        if (f) defFont = at(f, 'cs') || at(f, 'ascii') || at(f, 'hAnsi');
-        const sz = kid(rpr, 'szCs') || kid(rpr, 'sz');
-        if (sz) defSize = +at(sz, 'val') / 2;
-      }
+      const pd = sd.getElementsByTagNameNS(W, 'pPrDefault')[0], rd = sd.getElementsByTagNameNS(W, 'rPrDefault')[0];
+      defPPr = pd && kid(pd, 'pPr');
+      defRPr = rd && kid(rd, 'rPr');
       Array.from(sd.getElementsByTagNameNS(W, 'style')).forEach((s) => {
         const id = at(s, 'styleId');
         const name = (at(kid(s, 'name'), 'val') || id || '').toLowerCase();
         const ppr = kid(s, 'pPr');
         const numPr = ppr && kid(ppr, 'numPr');
-        styles[id] = { name, basedOn: at(kid(s, 'basedOn'), 'val'), numId: numPr ? at(kid(numPr, 'numId'), 'val') : null, ilvl: numPr ? +(at(kid(numPr, 'ilvl'), 'val') || 0) : 0, def: at(s, 'default') === '1', type: at(s, 'type') };
-        if (styles[id].def && styles[id].type === 'paragraph') {
-          const rp = kid(s, 'rPr');
-          const sz = rp && (kid(rp, 'szCs') || kid(rp, 'sz'));
-          if (sz) defSize = +at(sz, 'val') / 2;
-          const f = rp && kid(rp, 'rFonts');
-          if (f && (at(f, 'cs') || at(f, 'ascii'))) defFont = at(f, 'cs') || at(f, 'ascii');
-        }
+        const ol = ppr && kid(ppr, 'outlineLvl');
+        styles[id] = { name, basedOn: at(kid(s, 'basedOn'), 'val'), numId: numPr ? at(kid(numPr, 'numId'), 'val') : null, ilvl: numPr ? +(at(kid(numPr, 'ilvl'), 'val') || 0) : 0, def: at(s, 'default') === '1', type: at(s, 'type'),
+          pPr: ppr, rPr: kid(s, 'rPr'), outline: ol && at(ol, 'val') != null ? +at(ol, 'val') : null };
       });
     }
-    // numbering
+    const normalId = Object.keys(styles).find((k) => styles[k].def && styles[k].type === 'paragraph') || null;
+    // numbering: each list level's format, text, first number and (for bullets) font
     const numbering = {};
     const nTxt = await z.text('word/numbering.xml');
     if (nTxt) {
       const nd = parseXML(nTxt);
+      const lvlOf = (l) => {
+        const rp = kid(l, 'rPr'), f = rp && kid(rp, 'rFonts'), lt = kid(l, 'lvlText');
+        return { fmt: at(kid(l, 'numFmt'), 'val') || 'decimal', text: lt ? at(lt, 'val') || '' : null, start: kid(l, 'start') ? +at(kid(l, 'start'), 'val') : 1, font: f ? at(f, 'ascii') || at(f, 'hAnsi') || at(f, 'cs') : null };
+      };
       const abs = {};
       Array.from(nd.getElementsByTagNameNS(W, 'abstractNum')).forEach((a) => {
-        abs[at(a, 'abstractNumId')] = kids(a, 'lvl').map((l) => ({ fmt: at(kid(l, 'numFmt'), 'val') || 'decimal', text: at(kid(l, 'lvlText'), 'val') || '' }));
+        const levels = [];
+        kids(a, 'lvl').forEach((l, i) => { levels[at(l, 'ilvl') != null ? +at(l, 'ilvl') : i] = lvlOf(l); });
+        abs[at(a, 'abstractNumId')] = levels;
       });
-      Array.from(nd.getElementsByTagNameNS(W, 'num')).forEach((n) => { numbering[at(n, 'numId')] = abs[at(kid(n, 'abstractNumId'), 'val')] || []; });
+      Array.from(nd.getElementsByTagNameNS(W, 'num')).forEach((n) => {
+        const levels = (abs[at(kid(n, 'abstractNumId'), 'val')] || []).slice();
+        kids(n, 'lvlOverride').forEach((o) => { // Restart Numbering / Set Numbering Value, or a level of its own
+          const i = +(at(o, 'ilvl') || 0), l = kid(o, 'lvl'), so = kid(o, 'startOverride');
+          if (l) levels[i] = lvlOf(l);
+          if (so) levels[i] = Object.assign({ fmt: 'decimal', text: '%' + (i + 1) + '.', font: null }, levels[i] || {}, { start: +at(so, 'val') || 0 });
+        });
+        numbering[at(n, 'numId')] = levels;
+      });
     }
     const body = doc.getElementsByTagNameNS(W, 'body')[0];
-    const sect = kid(body, 'sectPr') || Array.from(body.getElementsByTagNameNS(W, 'sectPr')).pop();
-    // document direction: section bidi or majority of paragraphs
+    // the sections: each paragraph's sectPr ends one, the body's own is the last (older versions kept by Track Changes left out)
+    const inChange = (e) => { for (let x = e.parentElement; x && x !== body; x = x.parentElement) if (/Change$/.test(x.localName)) return true; return false; };
+    const sects = Array.from(body.getElementsByTagNameNS(W, 'sectPr')).filter((x) => !inChange(x));
+    const sect = kid(body, 'sectPr') || sects[sects.length - 1] || null;
+    // document direction: section bidi or majority of paragraphs (right-to-left set on them or by their style)
+    const sctx = { styles, defPPr };
     const paras = Array.from(body.getElementsByTagNameNS(W, 'p'));
-    const rtlCount = paras.filter((p) => on(kid(kid(p, 'pPr'), 'bidi'))).length;
+    const rtlCount = paras.filter((p) => { const pp = kid(p, 'pPr'); return on(kid(pp, 'bidi') || stylePPr(sctx, at(kid(pp, 'pStyle'), 'val') || normalId, 'bidi')); }).length;
     const docDir = (sect && on(kid(sect, 'bidi'))) || rtlCount * 2 >= paras.length ? 'rtl' : 'ltr';
+    // the document's font and size (Normal's, else the defaults): the Latin ones, the complex-script ones in right-to-left documents
+    const rtlDoc = docDir === 'rtl';
+    let defFont = null, defSize = null;
+    const pickDefaults = (rpr) => {
+      if (!rpr) return;
+      const f = kid(rpr, 'rFonts'), name = fontOf(f, rtlDoc, theme) || fontOf(f, !rtlDoc, theme);
+      if (name) defFont = name;
+      const sz = rtlDoc ? kid(rpr, 'szCs') || kid(rpr, 'sz') : kid(rpr, 'sz') || kid(rpr, 'szCs');
+      if (sz && +at(sz, 'val')) defSize = +at(sz, 'val') / 2;
+    };
+    pickDefaults(defRPr);
+    if (normalId) pickDefaults(styles[normalId].rPr);
     const geo = (() => {
       const sz = sect && kid(sect, 'pgSz'), mg = sect && kid(sect, 'pgMar'), v = (el2, n, d) => (el2 && at(el2, n) != null ? Math.abs(+at(el2, n)) / 20 : d);
       let pw = v(sz, 'w', 595.28), ph = v(sz, 'h', 841.89);
@@ -1217,7 +1302,7 @@ namespace App {
       const PW = px(pw), PH = px(ph), ML = px(m.l), MR = px(m.r), MT = px(m.t), MB = px(m.b);
       return { PW, PH, ML, MT, MB, CW: Math.max(48, PW - ML - MR), CH: Math.max(48, PH - MT - MB) };
     })();
-    const ctx = { z, rels, styles, numbering, base: 'word/', docDir, defFont, defSize, geo, theme: await loadTheme(z, rels) };
+    const ctx = { z, rels, styles, numbering, base: 'word/', docDir, defFont, defSize, geo, theme, normalId, defPPr, defRPr, srun: {}, numDone: {} };
     const cm = await loadComments(z, rels);
     const anchored = anchorComments(normalizeZ(await convertBlocks(body, ctx)), cm);
     const html = anchored.html;
@@ -1228,6 +1313,8 @@ namespace App {
     s.dir = docDir;
     if (defFont && !/^\+|theme/i.test(defFont)) s.font = defFont;
     if (defSize) s.fontSize = defSize;
+    const dts = setTxt && /<w:defaultTabStop w:val="(\d+)"/.exec(setTxt); // the document's default tab stops (Word: every 0.5 inch)
+    if (dts && +dts[1] > 0 && +dts[1] !== 720) s.tabStop = U.round(+dts[1] / 20, 2);
     let header = '', footer = '';
     if (sect) {
       const sz = kid(sect, 'pgSz');
@@ -1246,8 +1333,11 @@ namespace App {
         s.footerDist = v('footer', 36);
       }
       for (const kind of ['header', 'footer']) {
-        const refsEls = kids(sect, kind + 'Reference');
-        const ref = refsEls.find((r) => at(r, 'type') === 'default') || refsEls[0];
+        // a section without a header of its own carries on the one before it (Word's Link to Previous): the last section's
+        // header is the nearest one defined at or before it
+        let ref = null;
+        for (let k = sects.length - 1; k >= 0 && !ref; k--) ref = kids(sects[k], kind + 'Reference').find((r) => at(r, 'type') === 'default') || null;
+        for (let k = sects.length - 1; k >= 0 && !ref; k--) ref = kids(sects[k], kind + 'Reference')[0] || null;
         if (!ref) continue;
         const rel = rels[ref.getAttributeNS(R, 'id')];
         if (!rel) continue;
@@ -1263,7 +1353,39 @@ namespace App {
     let title = '';
     const core = await z.text('docProps/core.xml');
     if (core) { const m = /<dc:title>([^<]*)<\/dc:title>/.exec(core); if (m) title = m[1]; }
-    return { html, header, footer, settings: s, title, comments: anchored.comments, track };
+    return { html, header, footer, settings: s, title, docTitle: title, comments: anchored.comments, track };
+  }
+
+  /** A font from <w:rFonts>: the Latin one (ascii/hAnsi) or the complex-script (Arabic) one, theme fonts resolved. */
+  function fontOf(f, cs, theme) {
+    if (!f) return null;
+    const fonts = (theme && theme.fonts) || {};
+    const th = (k) => { const v = at(f, k); return v ? (/major/i.test(v) ? (/bidi/i.test(v) ? fonts.majorCs : fonts.majorLatin) : /bidi/i.test(v) ? fonts.minorCs : fonts.minorLatin) || null : null; };
+    return cs ? at(f, 'cs') || th('cstheme') : at(f, 'ascii') || at(f, 'hAnsi') || th('asciiTheme') || th('hAnsiTheme');
+  }
+  /** A paragraph property from Word's style inheritance: the nearest of the style, its basedOn styles and the document
+   *  defaults that has the element (with attr: that has the attribute, or alt; spacing and ind merge attribute by attribute). */
+  function stylePPr(ctx, sid, name, attr?, alt?) {
+    const has = (e) => !!e && (!attr || at(e, attr) != null || (!!alt && at(e, alt) != null));
+    for (let id = sid, i = 0; id && i < 12; i++) {
+      const st = ctx.styles[id];
+      if (!st) break;
+      const e = kid(st.pPr, name);
+      if (has(e)) return e;
+      id = st.basedOn;
+    }
+    const d = kid(ctx.defPPr, name);
+    return has(d) ? d : null;
+  }
+  /** The character properties a style gives (its basedOn styles' first, a paragraph style on the document defaults). */
+  function styleRun(ctx, sid, withDefaults) {
+    const key = (withDefaults ? 'p:' : 'c:') + sid;
+    if (ctx.srun[key]) return ctx.srun[key];
+    const chain = [];
+    for (let id = sid, i = 0; id && i < 12 && ctx.styles[id]; i++) { chain.unshift(ctx.styles[id]); id = ctx.styles[id].basedOn; }
+    const raw: RawRun = withDefaults ? rawRun(ctx.defRPr, ctx) : {};
+    chain.forEach((st) => mergeRaw(raw, rawRun(st.rPr, ctx)));
+    return (ctx.srun[key] = raw);
   }
 
   /** Stacking order of the floating objects in one converted part. relativeHeight values differ wildly between
@@ -1281,12 +1403,31 @@ namespace App {
     const frag = document.createElement('div');
     let lists = [];
     const close = () => { lists = []; };
+    let drop = null; // a drop cap waiting for the paragraph it starts
+    const flushDrop = () => { if (!drop) return; const p0 = document.createElement('p'); p0.appendChild(drop); frag.appendChild(p0); drop = null; };
     const walk = async (parent) => {
       for (const node of Array.from(parent.children)) {
         const name = node.localName;
         if (name === 'p') {
           const info = paraInfo(node, ctx);
+          if (info.pageBreakBefore && container.localName === 'body' && !frag.firstChild) info.pageBreakBefore = false; // no blank first page
           const els = await convertParagraph(node, info, ctx);
+          if (info.dropCap && els.length && /^(P|H[1-6])$/.test(els[els.length - 1].tagName)) {
+            flushDrop();
+            const b = els.pop();
+            drop = document.createElement('span');
+            drop.setAttribute('data-dropcap', info.dropCap.kind);
+            drop.setAttribute('data-lines', String(info.dropCap.lines));
+            drop.style.lineHeight = U.round(info.dropCap.lineH || info.dropCap.lines * (ctx.defSize || 11) * 1.25, 1) + 'pt';
+            while (b.firstChild) drop.appendChild(b.firstChild);
+            if (drop.lastChild && drop.lastChild.nodeName === 'BR') drop.lastChild.remove();
+            els.forEach((e) => { close(); frag.appendChild(e); });
+            continue;
+          }
+          if (drop) {
+            const first = els.find((e) => /^(P|H[1-6])$/.test(e.tagName));
+            if (first) { if (first.firstChild && first.firstChild.nodeName === 'BR' && first.childNodes.length === 1) first.firstChild.remove(); first.insertBefore(drop, first.firstChild); drop = null; } else flushDrop();
+          }
           if (info.num && els[0]) {
             const lvl = Math.min(info.num.ilvl, 8);
             while (lists.length > lvl + 1) lists.pop();
@@ -1295,6 +1436,12 @@ namespace App {
               const L = document.createElement(info.num.tag);
               if (info.num.style) L.style.listStyleType = info.num.style;
               if (info.dir) L.setAttribute('dir', info.dir);
+              // its first number: the level's start value, plus the items an earlier part of the same list already
+              // numbered (Word numbers a list on across the paragraphs that interrupt it)
+              if (info.num.tag === 'OL' && lists.length === lvl) {
+                const first = (info.num.start ?? 1) + (lvl === 0 ? ctx.numDone[info.num.numId] || 0 : 0);
+                if (first !== 1) L.setAttribute('start', String(first));
+              }
               if (!lists.length) frag.appendChild(L);
               else {
                 const parentList = lists[lists.length - 1].el;
@@ -1309,14 +1456,15 @@ namespace App {
             while (p.firstChild) li.appendChild(p.firstChild);
             if (!li.firstChild) li.appendChild(document.createElement('br'));
             if (p.style.textAlign) li.style.textAlign = p.style.textAlign;
-            ['data-tc', 'data-tca', 'data-tcd'].forEach((a) => { if (p.getAttribute(a)) li.setAttribute(a, p.getAttribute(a)); });
+            ['data-tc', 'data-tca', 'data-tcd', 'data-kashida'].forEach((a) => { if (p.getAttribute(a)) li.setAttribute(a, p.getAttribute(a)); });
             lists[lvl].el.appendChild(li);
+            if (lvl === 0 && info.num.tag === 'OL') ctx.numDone[info.num.numId] = (ctx.numDone[info.num.numId] || 0) + 1;
             els.slice(1).forEach((e) => { close(); frag.appendChild(e); });
           } else {
             close();
             els.forEach((e) => frag.appendChild(e));
           }
-        } else if (name === 'tbl') { close(); frag.appendChild(await convertTable(node, ctx)); }
+        } else if (name === 'tbl') { close(); flushDrop(); frag.appendChild(await convertTable(node, ctx)); }
         else if (name === 'sdt') { const c = kid(node, 'sdtContent'); if (c) await walk(c); }
         else if (name === 'customXml' || name === 'ins' || name === 'smartTag' || name === 'txbxContent') await walk(node);
         else if (name === 'commentRangeStart') frag.appendChild(qmark('s', at(node, 'id')));
@@ -1324,14 +1472,16 @@ namespace App {
       }
     };
     await walk(container);
+    flushDrop();
     return frag.innerHTML;
   }
 
   function styleTag(styleId, ctx) {
     let id = styleId;
-    for (let i = 0; i < 6 && id; i++) {
+    for (let i = 0; i < 8 && id; i++) {
       const st = ctx.styles[id];
       const name = st ? st.name : String(id).toLowerCase();
+      if (st && st.outline != null && st.outline >= 9) return { tag: 'P' }; // body-text level (e.g. TOC Heading): not a heading
       let m = /^heading\s*([1-6])$/.exec(name) || /^heading([1-6])$/.exec(String(id).toLowerCase());
       if (m) return { tag: 'H' + m[1] };
       if (name === 'title') return { tag: 'P', cls: 'st-title' };
@@ -1339,62 +1489,94 @@ namespace App {
       if (name === 'quote') return { tag: 'P', cls: 'st-quote' };
       if (name === 'intense quote') return { tag: 'P', cls: 'st-intense' };
       if (name === 'no spacing') return { tag: 'P', cls: 'st-nospace' };
+      if (st && st.outline != null && st.outline >= 0 && st.outline < 6) return { tag: 'H' + (st.outline + 1) }; // a style at an outline level
       id = st && st.basedOn;
     }
     return { tag: 'P' };
   }
 
-  function listStyleOf(numId, ilvl, ctx) {
-    const lv = (ctx.numbering[numId] || [])[ilvl] || { fmt: 'decimal' };
+  /** How a list level shows in Qalam (null: a level that shows no number). Bullets in symbol fonts become their Unicode
+   *  characters; a list whose levels repeat the numbers above them (1.1, 1.1.1) is a "legal" list (doc-styles.ts). */
+  function listStyleOf(numId, ilvl, ctx): { tag: string; style: string | null; start?: number; ch?: string } | null {
+    const levels = ctx.numbering[numId] || [];
+    const lv = levels[ilvl] || { fmt: 'decimal', text: null, start: 1, font: null };
+    if (lv.fmt === 'none' || (lv.text === '' && lv.fmt !== 'bullet')) return null;
     if (lv.fmt === 'bullet') {
-      const ch = lv.text || '•';
-      const style = ch === 'o' ? 'circle' : /[▪■§]/.test(ch) ? 'square' : /[•●·]/.test(ch) ? null : `"${ch} "`;
-      return { tag: 'UL', style };
+      let ch = lv.text || '•';
+      const sym = U.symbolText(ch, lv.font);
+      if (sym.mapped) ch = sym.text; else if (/^[-]/.test(ch)) ch = '•'; // a symbol-font bullet with no known character
+      ch = Array.from(ch.trim())[0] || '•';
+      const style = ch === 'o' ? 'circle' : /[▪■§]/.test(ch) ? 'square' : /[•●·]/.test(ch) ? null : `"${ch}  "`;
+      return { tag: 'UL', style, ch };
     }
     const map = { decimal: null, lowerLetter: 'lower-alpha', upperLetter: 'upper-alpha', lowerRoman: 'lower-roman', upperRoman: 'upper-roman', hindiNumbers: 'arabic-indic', arabicAlpha: 'arabic-alpha', arabicAbjad: 'arabic-abjad' };
     let style = map[lv.fmt] !== undefined ? map[lv.fmt] : null;
-    if (lv.fmt === 'decimal' && /\)$/.test(lv.text)) style = 'paren-decimal';
-    return { tag: 'OL', style };
+    if (lv.fmt === 'decimal' && /\)$/.test(lv.text || '')) style = 'paren-decimal';
+    if (levels.some((x, i) => i > 0 && x && x.fmt !== 'bullet' && x.fmt !== 'none' && /%[1-9][^%]*%[1-9]/.test(x.text || ''))) style = 'legal';
+    return { tag: 'OL', style, start: lv.start >= 0 ? lv.start : 1 };
   }
 
-  function paraInfo(p, ctx) {
+  interface ParaInfo {
+    tag: string; cls: string | null; css: Record<string, string>; dir: string | null; num: any; pageBreakBefore: boolean; tc?: { type: string; a: any; d: any };
+    sid?: string | null; hnum?: string; hchar?: string; kashida?: string; dropCap?: { kind: string; lines: number; lineH: number | null }; look?: Record<string, string>;
+  }
+  /** Blocks Qalam's own styles give a look of their own (heading colours, sizes, centring): a Word file's style replaces it. */
+  const ownLook = (info) => /^H[1-6]$/.test(info.tag) || /\bst-(title|subtitle|quote|intense)\b/.test(info.cls || '');
+
+  function paraInfo(p, ctx): ParaInfo {
     const pPr = kid(p, 'pPr');
-    const info: { tag: string; cls: string | null; css: Record<string, string>; dir: string | null; num: any; pageBreakBefore: boolean; tc?: { type: string; a: any; d: any } } = { tag: 'P', cls: null, css: {}, dir: null, num: null, pageBreakBefore: false };
-    if (!pPr) { if (ctx.docDir === 'rtl') info.dir = 'ltr'; return info; }
-    const sid = at(kid(pPr, 'pStyle'), 'val');
+    const info: ParaInfo = { tag: 'P', cls: null, css: {}, dir: null, num: null, pageBreakBefore: false };
+    const sid = at(kid(pPr, 'pStyle'), 'val') || ctx.normalId || null;
+    info.sid = sid;
     if (sid) Object.assign(info, styleTag(sid, ctx));
+    // a property set on the paragraph, else by its style (Word's style inheritance)
+    const pv = (name, attr?, alt?) => { const d = kid(pPr, name); return d && (!attr || at(d, attr) != null || (!!alt && at(d, alt) != null)) ? d : stylePPr(ctx, sid, name, attr, alt); };
     const numPr = kid(pPr, 'numPr');
     let numId = numPr ? at(kid(numPr, 'numId'), 'val') : null;
     let ilvl = numPr ? +(at(kid(numPr, 'ilvl'), 'val') || 0) : 0;
     if (!numId && sid && ctx.styles[sid] && ctx.styles[sid].numId) { numId = ctx.styles[sid].numId; ilvl = ctx.styles[sid].ilvl; }
-    if (numId && numId !== '0' && ctx.numbering[numId]) info.num = Object.assign({ numId, ilvl }, listStyleOf(numId, ilvl, ctx));
-    const rtl = on(kid(pPr, 'bidi'));
+    if (numId && numId !== '0' && ctx.numbering[numId]) { const ls = listStyleOf(numId, ilvl, ctx); if (ls) info.num = Object.assign({ numId, ilvl }, ls); }
+    // a numbered heading stays a heading: its number style goes to data-hnum (format.ts)
+    if (info.num && /^H[1-6]$/.test(info.tag)) {
+      info.hnum = info.num.tag === 'UL' ? 'bullet' : !info.num.style || info.num.style === 'legal' ? 'decimal' : info.num.style;
+      if (info.num.tag === 'UL') info.hchar = info.num.ch || '•';
+      info.num = null;
+    }
+    const own = ownLook(info);
+    const rtl = on(pv('bidi'));
     const dir = rtl ? 'rtl' : 'ltr';
     if (dir !== ctx.docDir) info.dir = dir;
-    const jc = at(kid(pPr, 'jc'), 'val');
+    const jc = at(pv('jc'), 'val');
     if (jc) {
-      const logical = /^(left|start)$/.test(jc) ? 'start' : /^(right|end)$/.test(jc) ? 'end' : jc === 'center' ? 'center' : /both|distribute/.test(jc) ? 'justify' : null;
+      const logical = /^(left|start)$/.test(jc) ? 'start' : /^(right|end)$/.test(jc) ? 'end' : jc === 'center' ? 'center' : /both|distribute|kashida/i.test(jc) ? 'justify' : null;
       if (logical === 'center' || logical === 'justify') info.css.textAlign = logical;
       else if (logical === 'end') info.css.textAlign = rtl ? 'left' : 'right';
+      const k = /^(low|medium|high)Kashida$/i.exec(jc); // Arabic justified with kashida: kept for Word (browsers widen the spaces)
+      if (k) info.kashida = k[1].toLowerCase();
     }
-    const ind = kid(pPr, 'ind');
-    if (ind && !info.num) {
-      const st = +(at(ind, 'start') ?? at(ind, 'left') ?? 0), en = +(at(ind, 'end') ?? at(ind, 'right') ?? 0);
-      const fl = +(at(ind, 'firstLine') || 0), hg = +(at(ind, 'hanging') || 0);
+    if (!info.css.textAlign && /\bst-(quote|intense)\b/.test(info.cls || '')) info.css.textAlign = 'start'; // Qalam's centres them
+    if (!info.num && !info.hnum) {
+      const se = pv('ind', 'start', 'left'), ee = pv('ind', 'end', 'right'), fe = pv('ind', 'firstLine', 'hanging');
+      const st = +(at(se, 'start') ?? at(se, 'left') ?? 0), en = +(at(ee, 'end') ?? at(ee, 'right') ?? 0);
+      const fl = +(at(fe, 'firstLine') || 0), hg = +(at(fe, 'hanging') || 0);
       if (st) info.css.marginInlineStart = U.round(st / 20, 1) + 'pt';
       if (en) info.css.marginInlineEnd = U.round(en / 20, 1) + 'pt';
       if (fl) info.css.textIndent = U.round(fl / 20, 1) + 'pt';
       else if (hg) info.css.textIndent = -U.round(hg / 20, 1) + 'pt';
     }
-    const sp = kid(pPr, 'spacing');
-    if (sp) {
-      if (at(sp, 'before') != null && !info.num) info.css.marginTop = U.round(+at(sp, 'before') / 20, 1) + 'pt';
-      if (at(sp, 'after') != null && !info.num) info.css.marginBottom = U.round(+at(sp, 'after') / 20, 1) + 'pt';
-      const line = at(sp, 'line'), rule = at(sp, 'lineRule');
-      if (line) {
-        if (!rule || rule === 'auto') { const mult = +line / 240; if (Math.abs(mult - 1.08) > 0.02) info.css.lineHeight = String(+(mult * App.format.LH_BASE).toFixed(3)); }
-        else info.css.lineHeight = U.round(+line / 20, 1) + 'pt';
-      }
+    // spacing: what Word shows (0 before and after, single lines, where nothing sets them); written where it differs from
+    // Qalam's paragraph (8 pt after, Word's 1.08 lines), always for blocks with a look of their own; table cells keep
+    // Qalam's (the table style's) spacing unless the paragraph sets its own
+    const be = pv('spacing', 'before'), ae = pv('spacing', 'after'), le = pv('spacing', 'line');
+    const direct = (e) => !!e && e.parentElement === pPr;
+    const before = be ? +at(be, 'before') : 0, after = ae ? +at(ae, 'after') : 0;
+    const line = le ? +at(le, 'line') : 240, rule = le ? at(le, 'lineRule') : 'auto';
+    if (!info.num && (!ctx.inCell || direct(be))) { const v = U.round(before / 20, 1); if (own || v || direct(be)) info.css.marginTop = v + 'pt'; }
+    if (!info.num && (!ctx.inCell || direct(ae))) { const v = U.round(after / 20, 1); if (own || v !== 8 || direct(ae)) info.css.marginBottom = v + 'pt'; }
+    if (line && (!ctx.inCell || direct(le))) {
+      if (!rule || rule === 'auto') { const mult = line / 240; if (own || Math.abs(mult - 1.08) > 0.02) info.css.lineHeight = String(+(mult * App.format.LH_BASE).toFixed(3)); }
+      else if (rule === 'exact') info.css.lineHeight = U.round(line / 20, 1) + 'pt';
+      else info.css.lineHeight = `max(${App.format.LH_BASE}em, ${U.round(line / 20, 1)}pt)`; // "At least": never smaller than single spacing
     }
     const shd = kid(pPr, 'shd');
     const fill = shd && at(shd, 'fill');
@@ -1410,7 +1592,9 @@ namespace App {
       const sp = +at(b, 'space');
       if (sp > 1 && (k === 'top' || k === 'bottom')) info.css['padding' + K] = sp + 'pt';
     });
-    info.pageBreakBefore = on(kid(pPr, 'pageBreakBefore'));
+    info.pageBreakBefore = on(pv('pageBreakBefore'));
+    const fp = kid(pPr, 'framePr'), dc = at(fp, 'dropCap'); // Insert › Drop Cap: the letter's paragraph, merged into the next one
+    if (dc === 'drop' || dc === 'margin') info.dropCap = { kind: dc, lines: Math.max(1, Math.min(10, +at(fp, 'lines') || 3)), lineH: rule === 'exact' && line ? line / 20 : null };
     const prPr = kid(pPr, 'rPr');
     const pdel = prPr && (kid(prPr, 'del') || kid(prPr, 'moveFrom')), pins = prPr && (kid(prPr, 'ins') || kid(prPr, 'moveTo'));
     if (pdel || pins) info.tc = { type: pdel ? 'del' : 'ins', a: at(pdel || pins, 'author') || '', d: at(pdel || pins, 'date') || '' };
@@ -1421,7 +1605,10 @@ namespace App {
     const b = document.createElement(info.tag);
     if (info.cls) b.className = info.cls;
     if (info.dir) b.setAttribute('dir', info.dir);
+    if (info.hnum) { b.setAttribute('data-hnum', info.hnum); if (info.hchar) b.setAttribute('data-hchar', info.hchar); }
+    if (info.kashida) b.setAttribute('data-kashida', info.kashida);
     Object.assign(b.style, info.css);
+    if (info.look) Object.keys(info.look).forEach((k) => { if (info.look[k]) b.style[k] = info.look[k]; });
     return b;
   }
   const pageBreakEl = () => { const d = document.createElement('div'); d.className = 'page-break'; d.setAttribute('contenteditable', 'false'); return d; };
@@ -1442,8 +1629,13 @@ namespace App {
 
   async function convertParagraph(p, info, ctx) {
     const blocks = [];
-    const outerRTL = ctx.paraRTL;
+    const outerRTL = ctx.paraRTL, outerOwn = ctx.ownLook, outerRun = ctx.pRun;
     ctx.paraRTL = info.dir ? info.dir === 'rtl' : ctx.docDir === 'rtl'; // shapes in this paragraph position from its start side
+    ctx.ownLook = ownLook(info); // Word's look for the paragraph style replaces Qalam's (runFmt)
+    ctx.pRun = info.sid ? styleRun(ctx, info.sid, true) : null; // the character formatting the paragraph style gives
+    // …on the block too, so what Qalam draws itself in it (a heading's number) and text typed later look the same
+    // (the complex-script size and font in right-to-left blocks)
+    if (ctx.ownLook) { const lk = runFmt(null, ctx, ctx.paraRTL); info.look = { fontWeight: lk.b ? 'bold' : lk.b === false ? 'normal' : '', fontStyle: lk.i ? 'italic' : lk.i === false ? 'normal' : '', color: lk.color || '', fontSize: lk.size ? lk.size + 'pt' : '', fontFamily: lk.font ? App.layout.fontStack(lk.font) : '' }; }
     let cur = makeBlock(info);
     if (info.pageBreakBefore) blocks.push(pageBreakEl());
     const field = { phase: 0, instr: '' }; // 0 none, 1 instruction, 2 result
@@ -1452,7 +1644,12 @@ namespace App {
     const runNode = async (r, target) => {
       const rPr = kid(r, 'rPr');
       const fmt = runFmt(rPr, ctx);
-      if (fmt.hidden) return;
+      if (fmt.hidden) { // hidden text: kept, in a span that isn't shown (Show/Hide ¶ shows it), so saving keeps it
+        const hs = document.createElement('span');
+        hs.setAttribute('data-hidden', '1');
+        target.appendChild(hs);
+        target = hs;
+      }
       // mc:AlternateContent: use the wordprocessing-shape choice (or the fallback)
       const alt = (ac) => { const ch = kids(ac, 'Choice').find((x) => /\bwps\b/.test(x.getAttribute('Requires') || '')); const src = ch || kid(ac, 'Fallback'); return src ? Array.from(src.children) : []; };
       const children = [];
@@ -1472,12 +1669,19 @@ namespace App {
         }
         if (n === 'instrText') { if (field.phase === 1) field.instr += c.textContent; continue; }
         if (field.phase === 1 || field.phase === 3) continue;
-        if (n === 't' || n === 'delText') appendText(target, c.textContent, fmt);
+        if (n === 't' || n === 'delText') {
+          // text in a symbol font (Wingdings, Symbol): the characters it draws, in an ordinary font when they are all known
+          if (fmt.font && U.isSymbolFont(fmt.font)) { const sm = U.symbolText(c.textContent, fmt.font); appendText(target, sm.text, sm.mapped ? Object.assign({}, fmt, { font: undefined }) : fmt); }
+          else appendText(target, c.textContent, fmt);
+        }
         else if (n === 'commentReference') target.appendChild(qmark('r', at(c, 'id')));
         else if (n === 'tab' || n === 'ptab') appendText(target, '\t', fmt);
         else if (n === 'br' || n === 'cr') { if (at(c, 'type') === 'page') { breakPage(); target = cur; } else target.appendChild(document.createElement('br')); }
         else if (n === 'noBreakHyphen') appendText(target, '‑', fmt);
-        else if (n === 'sym') { const ch = at(c, 'char'); if (ch) { const code = parseInt(ch, 16); appendText(target, String.fromCodePoint(code >= 0xf000 ? code - 0xf000 : code), fmt); } }
+        else if (n === 'sym') { // Insert › Symbol in a symbol font: its Unicode character (else the code, in that font)
+          const ch = at(c, 'char'), font = at(c, 'font');
+          if (ch) { const sm = U.symbolText(String.fromCodePoint(parseInt(ch, 16) || 0x20), font); appendText(target, sm.text, sm.mapped || !font ? fmt : Object.assign({}, fmt, { font })); }
+        }
         else if (n === 'drawing' && c.getElementsByTagNameNS(WPS, 'wsp')[0] && !c.getElementsByTagNameNS('http://schemas.microsoft.com/office/word/2010/wordprocessingGroup', 'wgp')[0]) {
           const shp = await shapeFromDrawing(c, c.getElementsByTagNameNS(WPS, 'wsp')[0], ctx);
           if (shp) target.appendChild(shp);
@@ -1530,6 +1734,8 @@ namespace App {
     };
     await walk(p, null);
     ctx.paraRTL = outerRTL;
+    ctx.ownLook = outerOwn;
+    ctx.pRun = outerRun;
     if (!cur.firstChild) cur.appendChild(document.createElement('br'));
     if (info.tc) setTC(cur, info.tc);
     blocks.push(cur);
@@ -1538,44 +1744,68 @@ namespace App {
 
   function fieldSpan(cls) { const s = document.createElement('span'); s.className = cls; s.setAttribute('contenteditable', 'false'); s.textContent = '1'; return s; }
 
-  /** Character formatting read from a Word run (<w:rPr>). */
+  /** Character formatting read from a Word run (<w:rPr>), as Qalam shows it. */
   interface RunFormat { hidden?: boolean; b?: boolean; i?: boolean; u?: boolean; s?: boolean; caps?: boolean; sup?: boolean; sub?: boolean; color?: string; rtl?: boolean; size?: number; font?: string; bg?: string; ls?: number }
+  /** The character properties set in one <w:rPr> (a property switched off counts too: it turns off a style's). Sizes and
+   *  fonts come twice: for Latin text and for complex-script (Arabic) text. */
+  interface RawRun { b?: boolean; i?: boolean; u?: boolean; s?: boolean; caps?: boolean; hidden?: boolean; color?: string; sizeL?: number; sizeC?: number; fontL?: string; fontC?: string; hl?: string; shd?: string; ls?: number; va?: string; rtl?: boolean }
+  function rawRun(rPr, ctx): RawRun {
+    const f: RawRun = {};
+    if (!rPr) return f;
+    const flag = (...names) => { for (const n of names) { const e = kid(rPr, n); if (e) return on(e); } return undefined; };
+    f.b = flag('b', 'bCs'); f.i = flag('i', 'iCs'); f.caps = flag('caps'); f.hidden = flag('vanish');
+    const strike = flag('strike', 'dstrike'); if (strike !== undefined) f.s = strike;
+    const u = kid(rPr, 'u'); if (u) f.u = at(u, 'val') !== 'none';
+    const ls = kid(rPr, 'spacing'); if (ls && at(ls, 'val') != null) f.ls = U.round(+at(ls, 'val') / 20, 2);
+    const va = at(kid(rPr, 'vertAlign'), 'val'); if (va) f.va = va;
+    const col = at(kid(rPr, 'color'), 'val'); if (col) f.color = col;
+    const sz = kid(rPr, 'sz'), szc = kid(rPr, 'szCs');
+    if (sz && +at(sz, 'val')) f.sizeL = +at(sz, 'val') / 2;
+    if (szc && +at(szc, 'val')) f.sizeC = +at(szc, 'val') / 2;
+    const fonts = kid(rPr, 'rFonts');
+    if (fonts) { const l = fontOf(fonts, false, ctx.theme), c = fontOf(fonts, true, ctx.theme); if (l) f.fontL = l; if (c) f.fontC = c; }
+    const hl = at(kid(rPr, 'highlight'), 'val'); if (hl) f.hl = hl;
+    const shd = kid(rPr, 'shd'); if (shd && at(shd, 'fill')) f.shd = at(shd, 'fill');
+    const rtl = flag('rtl'); if (rtl !== undefined) f.rtl = rtl;
+    Object.keys(f).forEach((k) => { if (f[k] === undefined) delete f[k]; });
+    return f;
+  }
+  const mergeRaw = (into: RawRun, from: RawRun) => { for (const k in from) if (from[k] !== undefined) into[k] = from[k]; return into; };
   /** Whether a fill (RRGGBB) is light, so automatic text on it is black (Word's rule of thumb). */
   const lightFill = (hex) => { const n = parseInt(hex, 16); return 0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) >= 128; };
-  function runFmt(rPr, ctx) {
-    const f: RunFormat = {};
-    if (!rPr) return f;
+  /** A run's formatting: its paragraph style's, then its character style's, then its own (Word's order). In blocks with a
+   *  look of their own in Qalam (headings, Title, Quote…) bold, italic, colour and size are always written, so the
+   *  document's style shows rather than Qalam's. */
+  function runFmt(rPr, ctx, rtlDefault?: boolean) {
+    const raw: RawRun = Object.assign({}, ctx.pRun || {});
     const rs = at(kid(rPr, 'rStyle'), 'val') || '';
-    if (/strong/i.test(rs)) f.b = true;
-    if (/emphasis/i.test(rs)) f.i = true;
-    const bEl = kid(rPr, 'b') || kid(rPr, 'bCs'), iEl = kid(rPr, 'i') || kid(rPr, 'iCs');
-    if (on(bEl)) f.b = true; else if (bEl && ctx.tstyled) f.b = false; // off over a table style's bold
-    if (on(iEl)) f.i = true; else if (iEl && ctx.tstyled) f.i = false;
-    const u = kid(rPr, 'u');
-    if (u && at(u, 'val') !== 'none') f.u = true;
-    if (on(kid(rPr, 'strike')) || on(kid(rPr, 'dstrike'))) f.s = true;
-    if (on(kid(rPr, 'vanish'))) f.hidden = true;
-    if (on(kid(rPr, 'caps'))) f.caps = true;
-    const ls = +at(kid(rPr, 'spacing'), 'val');
-    if (ls) f.ls = U.round(ls / 20, 2);
-    const va = at(kid(rPr, 'vertAlign'), 'val');
-    if (va === 'superscript') f.sup = true;
-    if (va === 'subscript') f.sub = true;
-    const col = at(kid(rPr, 'color'), 'val');
-    if (col && col !== 'auto' && /^[0-9A-F]{6}$/i.test(col) && (col !== '000000' || ctx.tstyled)) f.color = '#' + col;
+    if (rs && ctx.styles[rs]) mergeRaw(raw, styleRun(ctx, rs, false));
+    mergeRaw(raw, rawRun(rPr, ctx));
+    const f: RunFormat = {};
+    const own = !!ctx.ownLook;
+    if (/strong/i.test(rs) && raw.b === undefined) f.b = true;
+    if (/emphasis/i.test(rs) && raw.i === undefined) f.i = true;
+    if (raw.b === true) f.b = true; else if (raw.b === false ? ctx.tstyled || own : own && !f.b) f.b = false; // off over a table style's or a heading's bold
+    if (raw.i === true) f.i = true; else if (raw.i === false ? ctx.tstyled || own : own && !f.i) f.i = false;
+    if (raw.u) f.u = true;
+    if (raw.s) f.s = true;
+    if (raw.hidden) f.hidden = true;
+    if (raw.caps) f.caps = true;
+    if (raw.ls) f.ls = raw.ls;
+    if (raw.va === 'superscript') f.sup = true;
+    if (raw.va === 'subscript') f.sub = true;
+    const col = raw.color;
+    if (col && col !== 'auto' && /^[0-9A-F]{6}$/i.test(col) && (col !== '000000' || ctx.tstyled || own)) f.color = '#' + col;
     else if (col === 'auto' && ctx.tstyled && ctx.cellFill) f.color = lightFill(ctx.cellFill) ? '#000000' : '#FFFFFF'; // Automatic over the cell's shading
-    f.rtl = on(kid(rPr, 'rtl'));
-    const sz = kid(rPr, f.rtl ? 'szCs' : 'sz') || kid(rPr, 'sz') || kid(rPr, 'szCs');
-    if (sz) { const v = +at(sz, 'val') / 2; if (v && v !== ctx.defSize) f.size = v; }
-    const fonts = kid(rPr, 'rFonts');
-    if (fonts) {
-      const name = f.rtl ? at(fonts, 'cs') || at(fonts, 'ascii') : at(fonts, 'ascii') || at(fonts, 'hAnsi') || at(fonts, 'cs');
-      if (name && name !== ctx.defFont) f.font = name;
-    }
-    const hl = at(kid(rPr, 'highlight'), 'val');
-    if (hl && HL_REV[hl]) f.bg = '#' + HL_REV[hl];
-    const shd = kid(rPr, 'shd');
-    const fill = shd && at(shd, 'fill');
+    else if (own && (!col || col === 'auto')) f.color = '#000000'; // Word's automatic colour, not Qalam's heading blue
+    f.rtl = raw.rtl !== undefined ? !!raw.rtl : !!rtlDefault;
+    const size = f.rtl ? raw.sizeC ?? raw.sizeL : raw.sizeL ?? raw.sizeC;
+    if (size && (size !== ctx.defSize || own)) f.size = size;
+    else if (!size && own && ctx.defSize) f.size = ctx.defSize;
+    const font = f.rtl ? raw.fontC || raw.fontL : raw.fontL || raw.fontC;
+    if (font && font !== ctx.defFont) f.font = font;
+    if (raw.hl && HL_REV[raw.hl]) f.bg = '#' + HL_REV[raw.hl];
+    const fill = raw.shd;
     if (!f.bg && fill && /^[0-9A-F]{6}$/i.test(fill) && fill.toUpperCase() !== 'FFFFFF') f.bg = '#' + fill;
     return f;
   }
@@ -1596,7 +1826,7 @@ namespace App {
       if (f.i === false) s.style.fontStyle = 'normal';
       if (f.color) s.style.color = f.color;
       if (f.size) s.style.fontSize = f.size + 'pt';
-      if (f.font) s.style.fontFamily = /[\s\d]/.test(f.font) ? `"${f.font}"` : f.font;
+      if (f.font) s.style.fontFamily = App.layout.fontStack(f.font); // with fallbacks, for fonts this computer lacks
       if (f.bg) s.style.backgroundColor = f.bg;
       if (f.caps) s.style.textTransform = 'uppercase';
       if (f.ls) s.style.letterSpacing = f.ls + 'pt';
@@ -1694,12 +1924,14 @@ namespace App {
         const vAlign = at(kid(tcPr, 'vAlign'), 'val');
         if (vAlign === 'center' || vAlign === 'bottom') td.style.verticalAlign = vAlign === 'center' ? 'middle' : 'bottom';
         if (first && grid.length) td.style.width = U.round((grid.slice(col, col + span).reduce((a, b) => a + b, 0) / total) * 100, 2) + '%';
-        const styled = ctx.tstyled, cellFill = ctx.cellFill;
+        const styled = ctx.tstyled, cellFill = ctx.cellFill, inCell = ctx.inCell;
         ctx.tstyled = !!tstyle;
         ctx.cellFill = tstyle && fill && /^[0-9A-F]{6}$/i.test(fill) ? fill : '';
+        ctx.inCell = true; // the table's paragraphs keep Qalam's cell spacing unless they set their own (paraInfo)
         td.innerHTML = await convertBlocks(tc, ctx);
         ctx.tstyled = styled;
         ctx.cellFill = cellFill;
+        ctx.inCell = inCell;
         if (!td.firstChild) td.innerHTML = '<p><br></p>';
         row.appendChild(td);
         col += span;

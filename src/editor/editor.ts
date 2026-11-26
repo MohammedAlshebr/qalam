@@ -160,6 +160,13 @@ namespace App {
       const cell = Sel.closest(r.startContainer, 'td,th');
       if (cell && App.tables) { App.tables.moveCell(cell, e.shiftKey ? -1 : 1); return; }
       if (Sel.closest(r.startContainer, 'li')) { App.format.listLevel(e.shiftKey ? -1 : 1); return; }
+      // at the start of a numbered heading, Tab / Shift+Tab move it a level down / up (Heading 1 → Heading 2), as in Word
+      const head = Sel.blockOf(r.startContainer, r.startOffset);
+      if (head && /^H[1-6]$/.test(head.tagName) && head.hasAttribute('data-hnum') && r.collapsed && Sel.atBlockStart(head, r.startContainer, r.startOffset)) {
+        const n = +head.tagName.charAt(1) + (e.shiftKey ? -1 : 1);
+        if (n >= 1 && n <= 6) this.change(() => { const m = Sel.mark(Sel.range()); App.format.headingLevel(head, n); Sel.unmark(m); });
+        return;
+      }
       if (!e.shiftKey) this.change(() => this.typeText('\t'));
     },
 
@@ -187,6 +194,12 @@ namespace App {
     onBackspace(e) {
       const r = Sel.get();
       if (!r || !r.collapsed) return;
+      const head = Sel.blockOf(r.startContainer, r.startOffset);
+      if (head && /^H[1-6]$/.test(head.tagName) && head.hasAttribute('data-hnum') && Sel.atBlockStart(head, r.startContainer, r.startOffset)) {
+        e.preventDefault(); // like a list item: the first Backspace takes the number away
+        this.change(() => App.format.setHeadNum(head, null));
+        return;
+      }
       const li = Sel.closest(r.startContainer, 'li');
       if (!li || Sel.blockOf(r.startContainer, r.startOffset) !== li) return;
       if (!Sel.atBlockStart(li, r.startContainer, r.startOffset)) return;
@@ -381,6 +394,11 @@ namespace App {
       const li = Sel.closest(r.startContainer, 'li');
       st.list = li ? li.parentElement.tagName.toLowerCase() : null;
       st.listStyle = li ? li.parentElement.style.listStyleType : '';
+      const hnum = !li && block && block.getAttribute('data-hnum'); // a numbered heading shows as numbered (Numbering is on)
+      if (hnum) {
+        st.list = hnum === 'bullet' ? 'ul' : 'ol';
+        st.listStyle = hnum === 'bullet' ? App.format.bulletStyle(block.getAttribute('data-hchar') || '•') : hnum === 'decimal' ? '' : hnum;
+      }
       st.cell = Sel.closest(r.startContainer, 'td,th');
       st.inTable = !!st.cell;
       st.link = Sel.closest(r.startContainer, 'a');

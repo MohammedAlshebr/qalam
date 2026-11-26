@@ -21,6 +21,34 @@ namespace App {
     });
   }
 
+  /* ---------------- Symbol fonts (util.symbolText) ---------------- */
+  /** Character codes of Word's symbol fonts → the Unicode characters they draw. Symbol is Adobe's Symbol encoding (Greek
+   *  letters and maths; its digits and most punctuation are plain ASCII); Wingdings and Wingdings 2 hold the symbols
+   *  Word uses for bullets, arrows, check marks and form boxes. Codes missing here have no reliable equivalent. */
+  const SYMBOL_FONTS: Record<string, Record<number, string>> = (() => {
+    const rows = (start: number, ...lines: string[]) => { const m: Record<number, string> = {}; lines.forEach((s, i) => Array.from(s).forEach((ch, k) => { if (ch !== ' ') m[start + i * 16 + k] = ch; })); return m; };
+    const symbol: Record<number, string> = {};
+    for (let c = 0x20; c < 0x7f; c++) symbol[c] = String.fromCharCode(c); // digits and punctuation are ASCII
+    Object.assign(symbol, { 0x22: '∀', 0x24: '∃', 0x27: '∋', 0x2a: '∗', 0x2d: '−', 0x40: '≅', 0x5c: '∴', 0x5e: '⊥', 0x60: '‾', 0x7e: '∼' });
+    Array.from('ΑΒΧΔΕΦΓΗΙϑΚΛΜΝΟΠΘΡΣΤΥςΩΞΨΖ').forEach((ch, i) => { symbol[0x41 + i] = ch; });
+    Array.from('αβχδεφγηιϕκλμνοπθρστυϖωξψζ').forEach((ch, i) => { symbol[0x61 + i] = ch; });
+    Object.assign(symbol, rows(0xa0, '€ϒ′≤⁄∞ƒ♣♦♥♠↔←↑→↓', '°±″≥×∝∂•÷≠≡≈…⏐⎯↵', 'ℵℑℜ℘⊗⊕∅∩∪⊃⊇⊄⊂⊆∈∉', '∠∇®©™∏√⋅¬∧∨⇔⇐⇑⇒⇓', '◊⟨®©™∑⎛⎜⎝⎡⎢⎣⎧⎨⎩⎪', ' ⟩∫⌠⎮⌡⎞⎟⎠⎤⎥⎦⎫⎬⎭'));
+    const wingdings: Record<number, string> = {
+      0x22: '✂', 0x23: '✁', 0x28: '☎', 0x29: '✆', 0x2a: '✉', 0x36: '⌛', 0x3e: '✇', 0x3f: '✍', 0x41: '✌', 0x42: '👌', 0x43: '👍', 0x44: '👎',
+      0x45: '☜', 0x46: '☞', 0x47: '☝', 0x48: '☟', 0x4a: '☺', 0x4b: '😐', 0x4c: '☹', 0x4d: '💣', 0x4e: '☠', 0x51: '✈', 0x52: '☼', 0x53: '💧',
+      0x54: '❄', 0x56: '✞', 0x58: '✠', 0x59: '✡', 0x5a: '☪', 0x5b: '☯', 0x5c: 'ॐ', 0x5d: '☸', 0x6c: '●', 0x6e: '■', 0x6f: '□', 0x71: '❑',
+      0x72: '❒', 0x73: '⬧', 0x74: '⧫', 0x75: '◆', 0x76: '❖', 0x77: '⬥', 0x78: '⌧', 0x7a: '⌘', 0x7b: '❀', 0x7c: '✿', 0x7d: '❝', 0x7e: '❞',
+      0x9f: '•', 0xa1: '○', 0xa4: '◉', 0xa5: '◎', 0xa7: '▪', 0xa8: '◻', 0xaa: '✦', 0xab: '★', 0xac: '✶', 0xad: '✴', 0xae: '✹', 0xaf: '✵',
+      0xb1: '⌖', 0xb5: '✪', 0xb6: '✰', 0xd5: '⌫', 0xd6: '⌦', 0xd8: '➢', 0xe8: '➔', 0xef: '⇦', 0xf0: '⇨', 0xf1: '⇧', 0xf2: '⇩', 0xf3: '⬄',
+      0xf4: '⇳', 0xfb: '✗', 0xfc: '✓', 0xfd: '☒', 0xfe: '☑',
+    };
+    Array.from('♈♉♊♋♌♍♎♏♐♑♒♓').forEach((ch, i) => { wingdings[0x5e + i] = ch; });
+    Array.from('①②③④⑤⑥⑦⑧⑨⑩').forEach((ch, i) => { wingdings[0x81 + i] = ch; });
+    Array.from('❶❷❸❹❺❻❼❽❾❿').forEach((ch, i) => { wingdings[0x8c + i] = ch; });
+    const wingdings2: Record<number, string> = { 0x4f: '✗', 0x50: '✓', 0x52: '☑', 0x54: '☒', 0xa3: '☐' }; // form check marks and boxes
+    return { symbol, wingdings, 'wingdings 2': wingdings2 };
+  })();
+
   /* ---------------- Utilities ---------------- */
   /** Tiny DOM builder: el('div', {class:'x', onclick: fn}, child1, 'text') — typed by tag: el('input') is an HTMLInputElement. */
   function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs?: Record<string, any> | null, ...children: any[]): HTMLElementTagNameMap[K];
@@ -92,6 +120,24 @@ namespace App {
       if (!m) return null;
       return U.hasRTL(m[0]) ? 'rtl' : 'ltr';
     },
+
+    /** Text written in a symbol font (Symbol, Wingdings, Wingdings 2), as Word stores it: character codes the font draws
+     *  as symbols, often moved to U+F020–U+F0FF. Returns the Unicode characters those codes show; mapped is false when
+     *  some code has no known character (it comes back as the plain code, which the font itself draws where installed). */
+    symbolText(text: string, font: string | null | undefined): { text: string; mapped: boolean } {
+      const table = SYMBOL_FONTS[(font || '').toLowerCase().replace(/\s+/g, ' ').trim()];
+      if (!table || !text) return { text, mapped: false };
+      let out = '', mapped = true;
+      for (const ch of text) {
+        let c = ch.codePointAt(0);
+        if (c >= 0xf020 && c <= 0xf0ff) c -= 0xf000;
+        const m = c < 0x100 ? table[c] : undefined;
+        if (m) out += m;
+        else { out += c < 0x100 ? String.fromCharCode(c) : ch; if (!/\s/.test(ch)) mapped = false; }
+      }
+      return { text: out, mapped };
+    },
+    isSymbolFont: (font: string | null | undefined) => !!SYMBOL_FONTS[(font || '').toLowerCase().replace(/\s+/g, ' ').trim()],
 
     downloadBlob(blob: Blob, name: string) {
       const a = document.createElement('a');

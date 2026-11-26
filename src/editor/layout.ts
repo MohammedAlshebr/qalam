@@ -17,7 +17,16 @@ namespace App {
   const $ = (id) => document.getElementById(id);
   let workspace, zoomer, docroot, sheets, flow, floats, editor, rulerEl, rulerCanvas;
 
-  const fontStack = (name) => `"${name}", Arial, "Geeza Pro", "SF Arabic", sans-serif`;
+  /** A font with fallbacks of the same kind, for fonts this computer may lack (Office fonts in Word files): serif fonts
+   *  (Cambria, Times…) fall back to a serif, code fonts to a monospace, the rest to Arial. */
+  const SERIF_RE = /^(cambria|times|georgia|garamond|book antiqua|bookman|palatino|constantia|baskerville|didot|hoefler|traditional arabic|simplified arabic|sakkal majalla|arabic typesetting|amiri|scheherazade|lotus|mitra|nazanin|badr)/i;
+  const MONO_RE = /^(consolas|courier|lucida console|menlo|monaco|andale mono)/i;
+  const fontStack = (name) => {
+    const q = `"${String(name).replace(/"/g, '')}"`;
+    if (MONO_RE.test(name)) return `${q}, Menlo, Consolas, "Courier New", monospace`;
+    if (SERIF_RE.test(name)) return `${q}, "Times New Roman", Georgia, "Geeza Pro", serif`;
+    return `${q}, Arial, "Geeza Pro", "SF Arabic", sans-serif`;
+  };
 
   const L = {
     /** Repaginates at most once per frame (set up in init). */
@@ -78,6 +87,7 @@ namespace App {
       editor.setAttribute('lang', App.i18n.textLang(s.dir === 'ltr' ? 'ltr' : 'rtl'));
       editor.style.fontFamily = fontStack(s.font || 'Arial');
       editor.style.fontSize = (s.fontSize || 14) + 'pt';
+      editor.style.tabSize = s.tabStop > 0 ? s.tabStop + 'pt' : ''; // a Word file's default tab stops (else every 0.5 inch)
       docroot.style.setProperty('--pb-label', JSON.stringify(t('cmd.pageBreak')));
       const g = (this.g = this.geom());
       if (this.view === 'web') {
@@ -305,6 +315,7 @@ namespace App {
         el.setAttribute('dir', s.dir || 'rtl');
         el.style.fontFamily = fontStack(s.font || 'Arial');
         el.style.fontSize = (s.fontSize || 14) + 'pt';
+        el.style.tabSize = s.tabStop > 0 ? s.tabStop + 'pt' : '';
         el.dataset.label = t('hf.' + kind);
         if (el !== App.editor.hfActive && el.dataset.v !== String(this._hfVersion)) {
           el.innerHTML = App.doc[kind] || '';

@@ -42,6 +42,123 @@ namespace App {
     return out.join('; ');
   }
 
+  /** Qalam's own markers, with their values checked: numbered headings (format.ts), hidden text, drop caps and kashida
+   *  justification (io/docx.ts). */
+  const HNUM_RE = /^(decimal|paren-decimal|arabic-indic|arabic-alpha|arabic-abjad|upper-roman|lower-roman|upper-alpha|lower-alpha|bullet)$/;
+  function keepMarks(src, out) {
+    if (/^H[1-6]$/.test(out.tagName)) {
+      const hn = src.getAttribute('data-hnum');
+      if (hn && HNUM_RE.test(hn)) {
+        out.setAttribute('data-hnum', hn);
+        const hc = src.getAttribute('data-hchar');
+        if (hn === 'bullet') out.setAttribute('data-hchar', (hc && Array.from(hc)[0]) || '•');
+      }
+    }
+    if (out.tagName === 'SPAN') {
+      if (src.hasAttribute('data-hidden')) out.setAttribute('data-hidden', '1');
+      const dc = src.getAttribute('data-dropcap');
+      if (dc === 'drop' || dc === 'margin') {
+        out.setAttribute('data-dropcap', dc);
+        const ln = parseInt(src.getAttribute('data-lines'), 10);
+        if (ln >= 1 && ln <= 10) out.setAttribute('data-lines', String(ln));
+      }
+    }
+    if (/^(P|H[1-6]|LI)$/.test(out.tagName) && /^(low|medium|high)$/.test(src.getAttribute('data-kashida') || '')) out.setAttribute('data-kashida', src.getAttribute('data-kashida'));
+  }
+
+  /** Word's HTML (its clipboard, Save as Web Page) has no real lists: each item is a paragraph with an mso-list style (list
+   *  and level) whose bullet or number is typed in a span marked mso-list:Ignore (or between [if !supportLists] comments).
+   *  Rebuild the lists, nested by level, with their bullet, number style and first number; a numbered heading keeps its
+   *  heading and gets heading numbering (data-hnum). */
+  function wordLists(body) {
+    const items = Array.from(body.querySelectorAll('p,h1,h2,h3,h4,h5,h6')).filter((p) => /mso-list:\s*l\d+\s+level\d+/i.test(p.getAttribute('style') || ''));
+    if (!items.length) return;
+    const fontOf = (e, stop) => { for (let x = e; x && x !== stop; x = x.parentElement) { const f = x.style && x.style.fontFamily; if (f) return f.split(',')[0].replace(/["']/g, '').trim(); } return ''; };
+    const marker = (p) => {
+      let text = '', font = '';
+      const ign = Array.from(p.querySelectorAll('span')).find((s) => /mso-list:\s*Ignore/i.test(s.getAttribute('style') || ''));
+      if (ign) {
+        text = ign.textContent;
+        font = fontOf(ign, p);
+        let top = ign;
+        while (top.parentElement && top.parentElement !== p && top.parentElement.tagName === 'SPAN' && top.parentElement.textContent === top.textContent) top = top.parentElement;
+        top.remove();
+      } else {
+        let inside = false;
+        const taken = [];
+        for (const c of Array.from(p.childNodes)) {
+          if (c.nodeType === 8 && /if\s*!supportLists/i.test((c as Comment).data)) { inside = true; c.remove(); continue; }
+          if (c.nodeType === 8 && inside && /endif/i.test((c as Comment).data)) { c.remove(); break; }
+          if (inside) taken.push(c);
+        }
+        if (taken.length) {
+          text = taken.map((c) => c.textContent).join('');
+          const e = taken.find((c) => c.nodeType === 1);
+          font = e ? fontOf(e, p) : '';
+          taken.forEach((c) => (c as ChildNode).remove());
+        } else { // the marker left as plain text at the start
+          const first = p.firstChild;
+          const m = first && first.nodeType === 3 ? /^\s*(\(?[0-9a-zA-Z٠-٩ء-ي]{1,5}[.)\-]|[·•o§•])[ \s]+/.exec((first as Text).data) : null;
+          if (m) { text = m[1]; (first as Text).data = (first as Text).data.slice(m[0].length); }
+        }
+      }
+      return { text: text.replace(/[ \s]+/g, ' ').trim(), font };
+    };
+    const kindOf = (mk) => {
+      const sym = App.util.symbolText(mk.text, mk.font);
+      const ch = sym.mapped ? sym.text : mk.text;
+      let m;
+      if ((m = /^\(?(\d+)([.)\-]?)\)?$/.exec(ch))) return { tag: 'OL', style: m[2] === ')' && !/^\(/.test(ch) ? 'paren-decimal' : null, start: +m[1] };
+      if ((m = /^([٠-٩]+)[.)\-]?$/.exec(ch))) return { tag: 'OL', style: 'arabic-indic', start: +m[1].replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660)) };
+      if ((m = /^(i{1,3}|iv|vi{0,3}|ix|xi{0,3})[.)]$/.exec(ch))) return { tag: 'OL', style: 'lower-roman', start: 1 };
+      if ((m = /^(I{1,3}|IV|VI{0,3}|IX|XI{0,3})[.)]$/.exec(ch))) return { tag: 'OL', style: 'upper-roman', start: 1 };
+      if ((m = /^([a-z])[.)]$/.exec(ch))) return { tag: 'OL', style: 'lower-alpha', start: m[1].charCodeAt(0) - 96 };
+      if ((m = /^([A-Z])[.)]$/.exec(ch))) return { tag: 'OL', style: 'upper-alpha', start: m[1].charCodeAt(0) - 64 };
+      if (/^[ء-ي][.)\-]$/.test(ch)) return { tag: 'OL', style: 'arabic-alpha', start: 1 };
+      const c0 = Array.from(ch)[0] || '•';
+      return { tag: 'UL', style: c0 === 'o' ? 'circle' : /[▪■§]/.test(c0) ? 'square' : /[•●·]/.test(c0) ? null : `"${c0}  "`, start: 1 };
+    };
+    const nextOf = (el) => { let x = el.nextSibling; while (x && (x.nodeType === 8 || (x.nodeType === 3 && !(x as Text).data.trim()))) x = x.nextSibling; return x; };
+    for (let i = 0; i < items.length;) {
+      const run = [items[i]];
+      let k = i + 1;
+      while (k < items.length && nextOf(run[run.length - 1]) === items[k]) run.push(items[k++]);
+      i = k;
+      const stack: { el: HTMLElement; level: number; id: string }[] = [];
+      for (const p of run) {
+        const ms = /mso-list:\s*l(\d+)\s+level(\d+)/i.exec(p.getAttribute('style'));
+        const level = Math.max(1, +ms[2]), id = ms[1];
+        const mk = marker(p);
+        if (/^H[1-6]$/.test(p.tagName)) { // a numbered heading stays a heading
+          const kd = kindOf(mk);
+          p.setAttribute('data-hnum', kd.tag === 'UL' ? 'bullet' : kd.style && kd.style !== 'paren-decimal' ? kd.style : 'decimal');
+          if (kd.tag === 'UL') p.setAttribute('data-hchar', Array.from(App.util.symbolText(mk.text, mk.font).text)[0] || '•');
+          stack.length = 0;
+          continue;
+        }
+        while (stack.length && stack[stack.length - 1].level > level) stack.pop();
+        if (stack.length && stack[stack.length - 1].level === level && stack[stack.length - 1].id !== id) stack.pop();
+        let top = stack[stack.length - 1];
+        const dir = (p.getAttribute('dir') || '').toLowerCase(); // Word writes dir=RTL
+        if (!top || top.level < level) {
+          const kd = kindOf(mk);
+          const L = document.createElement(kd.tag === 'OL' ? 'ol' : 'ul');
+          if (dir === 'rtl' || dir === 'ltr') L.setAttribute('dir', dir);
+          if (kd.style) L.style.listStyleType = kd.style;
+          if (kd.tag === 'OL' && kd.start > 1) L.setAttribute('start', String(kd.start));
+          if (top) { let li = top.el.lastElementChild; if (!li) { li = document.createElement('li'); top.el.appendChild(li); } li.appendChild(L); } else p.before(L);
+          stack.push({ el: L, level, id });
+          top = stack[stack.length - 1];
+        }
+        const li = document.createElement('li');
+        if (p.style.textAlign) li.style.textAlign = p.style.textAlign;
+        while (p.firstChild) li.appendChild(p.firstChild);
+        top.el.appendChild(li);
+        p.remove();
+      }
+    }
+  }
+
   function safeURL(u, img) {
     u = (u || '').trim();
     if (/^(https?:|mailto:|tel:|#)/i.test(u)) return u;
@@ -190,6 +307,7 @@ namespace App {
       }
 
       if (ctx.review) copyTC(n, out);
+      keepMarks(n, out);
       walk(n, out, { pre: ctx.pre || tag === 'PRE', review: ctx.review, own: ctx.own });
 
       if (out.tagName === 'SPAN' && !out.attributes.length) { while (out.firstChild) dst.appendChild(out.firstChild); continue; }
@@ -233,6 +351,7 @@ namespace App {
       if (m) html = m[1];
       html = html.replace(/<!--\[if[\s\S]*?<!\[endif\]-->/gi, '').replace(/<!--[\s\S]*?-->/g, '');
       const doc = new DOMParser().parseFromString(html, 'text/html');
+      if (/mso-list/i.test(html)) wordLists(doc.body); // lists from Word's HTML
       const frag = document.createDocumentFragment();
       walk(doc.body, frag, { pre: false, review: !!(opts && opts.review), own: !!(opts && (opts.own || opts.review)) });
       return structure(frag);

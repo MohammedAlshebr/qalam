@@ -57,6 +57,12 @@ namespace App {
   ];
   const ST_CLASSES = STYLES.map((s) => s.cls).filter(Boolean);
   const LH_BASE = 1.15; // CSS line-height for Word "single" spacing
+  const HEAD_RE = /^H[1-6]$/;
+  /** The bullet character of a list style (as the bullet library sets it: disc, circle, square or a "X  " string). */
+  const bulletChar = (ls) => { const m = /^"\s*([^"]*?)\s*"$/.exec(ls || ''); return m ? Array.from(m[1])[0] || '•' : ({ circle: '○', square: '■' }[ls] || '•'); };
+  /** …and back: the list style that draws a bullet character. */
+  const bulletStyle = (ch) => ({ '•': 'disc', '○': 'circle', '■': 'square' }[ch] || `"${ch}  "`);
+  const roman = (n) => { let s = ''; [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']].forEach(([v, r]: [number, string]) => { while (n >= v) { s += r; n -= v; } }); return s; };
 
   function ptOf(v) {
     if (!v) return 0;
@@ -77,7 +83,7 @@ namespace App {
 
   const F = {
     _painterUp: undefined as () => unknown,
-    SIZES, STYLES, THEME, STANDARD, HIGHLIGHT, LH_BASE, ptOf,
+    SIZES, STYLES, THEME, STANDARD, HIGHLIGHT, LH_BASE, ptOf, bulletChar, bulletStyle,
     fonts: null,
     getFonts() { if (!F.fonts) F.fonts = detectFonts(); return F.fonts; },
     recentFonts() { return App.prefs.get('recentFonts', []); },
@@ -97,6 +103,14 @@ namespace App {
         const blocks = Sel.blocks();
         const m = Sel.mark(Sel.range());
         blocks.forEach((b) => {
+          // a list item given a heading style leaves its list and becomes a heading that keeps its number or bullet (Word)
+          if (b.tagName === 'LI' && HEAD_RE.test(st.tag) && b.parentElement && !Sel.closest(b.parentElement, 'td,th')) {
+            const L = b.parentElement;
+            const num = L.tagName === 'OL' ? F.headNumValue('OL', L.style.listStyleType || null) : 'bullet';
+            const ch = L.tagName === 'UL' ? bulletChar(L.style.listStyleType || getComputedStyle(L).listStyleType) : null;
+            b = F.unlistItem(b);
+            F.setHeadNum(b, num, ch);
+          }
           let target = b;
           const convertible = /^(P|H[1-6]|DIV|PRE|BLOCKQUOTE)$/.test(b.tagName) && !(b.tagName === 'DIV' && b.classList.contains('page-break'));
           if (convertible && b.tagName !== st.tag) {
@@ -105,12 +119,54 @@ namespace App {
             while (b.firstChild) target.appendChild(b.firstChild);
             b.replaceWith(target);
           }
+          if (!HEAD_RE.test(target.tagName)) F.setHeadNum(target, null); // numbering belongs to headings
           ST_CLASSES.forEach((c) => target.classList.remove(c));
           if (st.cls && (convertible || target.tagName === 'LI')) target.classList.add(st.cls);
           cleanAttr(target);
         });
         Sel.unmark(m);
       });
+    },
+
+    /* ---- numbered headings: Numbering (or Bullets) on a heading keeps it a heading, like Word's heading numbering.
+     * data-hnum holds the number style (decimal, arabic-indic, upper-roman…; "bullet" with data-hchar for a bullet);
+     * doc-styles.ts numbers the headings 1., 1.1., 1.1.1. … with CSS counters, and Word files carry them as numPr. ---- */
+    headNumValue(want, styleType) {
+      if (want === 'UL') return 'bullet';
+      return !styleType || styleType === 'legal' || styleType === 'decimal' ? 'decimal' : styleType;
+    },
+    setHeadNum(h, val, ch?) {
+      if (!val) { h.removeAttribute('data-hnum'); h.removeAttribute('data-hchar'); return; }
+      h.setAttribute('data-hnum', val);
+      if (val === 'bullet') h.setAttribute('data-hchar', ch || '•'); else h.removeAttribute('data-hchar');
+    },
+    /** Tab / Shift+Tab at the start of a numbered heading: one level down or up (Heading 1 ↔ 2 …), as in Word. */
+    headingLevel(h, n) {
+      if (n < 1 || n > 6 || !HEAD_RE.test(h.tagName)) return h;
+      const x = document.createElement('H' + n);
+      for (const a of Array.from(h.attributes)) x.setAttribute(a.name, a.value);
+      while (h.firstChild) x.appendChild(h.firstChild);
+      h.replaceWith(x);
+      return x;
+    },
+    /** The numbers the numbered headings show (for the Navigation pane), worked out as the CSS counters do. */
+    headingNumbers(root) {
+      const out = new Map<Element, string>();
+      const c = [0, 0, 0, 0, 0, 0, 0];
+      root.querySelectorAll('h1[data-hnum],h2[data-hnum],h3[data-hnum],h4[data-hnum],h5[data-hnum],h6[data-hnum]').forEach((h) => {
+        const v = h.getAttribute('data-hnum'), n = +h.tagName.charAt(1);
+        if (v === 'bullet') { out.set(h, h.getAttribute('data-hchar') || '•'); return; }
+        c[n]++;
+        for (let k = n + 1; k <= 6; k++) c[k] = 0;
+        const fmt = (x) => {
+          if (v === 'arabic-indic') return String(x).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d]);
+          if (/roman/.test(v)) { const r = roman(x); return v === 'lower-roman' ? r.toLowerCase() : r; }
+          if (/alpha/.test(v) && !/arabic/.test(v)) { const a = String.fromCharCode(64 + (((x - 1) % 26) + 1)); return v === 'lower-alpha' ? a.toLowerCase() : a; }
+          return String(x);
+        };
+        out.set(h, c.slice(1, n + 1).map(fmt).join('.') + (v === 'paren-decimal' ? ')' : '.'));
+      });
+      return out;
     },
 
     /* ---- inline formatting ---- */
@@ -255,12 +311,23 @@ namespace App {
         const blocks = Sel.blocks(r);
         if (!blocks.length) return;
         const marks = Sel.mark(r);
+        // headings stay headings: they get (or lose) heading numbering instead of turning into list items
+        const heads = blocks.filter((b) => HEAD_RE.test(b.tagName)), rest = blocks.filter((b) => !HEAD_RE.test(b.tagName));
+        const val = F.headNumValue(want, styleType), ch = want === 'UL' ? bulletChar(styleType) : null;
+        const headsOn = heads.every((h) => {
+          const v = h.getAttribute('data-hnum');
+          if (!v) return false;
+          if (want === 'UL') return v === 'bullet' && (styleType === undefined || h.getAttribute('data-hchar') === ch);
+          return v !== 'bullet' && (styleType === undefined || v === val);
+        });
         const sameStyle = (L) => (L.style.listStyleType || '') === (styleType || '');
-        const allIn = blocks.every((b) => b.tagName === 'LI' && b.parentElement.tagName === want);
-        if (allIn && (styleType === undefined || blocks.every((b) => sameStyle(b.parentElement)))) {
-          blocks.slice().reverse().forEach((li) => F.unlistItem(li));
+        const allIn = rest.every((b) => b.tagName === 'LI' && b.parentElement.tagName === want);
+        if (headsOn && allIn && (styleType === undefined || rest.every((b) => sameStyle(b.parentElement)))) {
+          heads.forEach((h) => F.setHeadNum(h, null));
+          rest.slice().reverse().forEach((li) => F.unlistItem(li));
         } else {
-          blocks.forEach((b) => F.listify(b, want, styleType));
+          heads.forEach((h) => F.setHeadNum(h, val, ch));
+          rest.forEach((b) => F.listify(b, want, styleType));
         }
         Sel.unmark(marks);
       });

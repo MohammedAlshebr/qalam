@@ -7,7 +7,7 @@ namespace App {
 @counter-style arabic-abjad { system: fixed; symbols: "أ" "ب" "ج" "د" "هـ" "و" "ز" "ح" "ط" "ي" "ك" "ل" "م" "ن" "س" "ع" "ف" "ص" "ق" "ر" "ش" "ت" "ث" "خ" "ذ" "ض" "ظ" "غ"; suffix: ". "; }
 @counter-style paren-decimal { system: extends decimal; suffix: ") "; }
 .doc { color: #000; font-size: 14pt; line-height: 1.24; white-space: pre-wrap; overflow-wrap: break-word;
-  text-align: start; tab-size: 4; -moz-tab-size: 4; font-kerning: normal; }
+  text-align: start; tab-size: 36pt; -moz-tab-size: 36pt; font-kerning: normal; }
 .doc p { margin: 0 0 8pt; }
 .doc h1, .doc h2, .doc h3, .doc h4, .doc h5, .doc h6 { font-weight: 600; line-height: 1.2; color: #2F5496; }
 .doc h1 { font-size: 1.45em; margin: 12pt 0 4pt; }
@@ -60,7 +60,46 @@ namespace App {
 .doc .shape[data-shape="picture"][data-wrap="inline"] { vertical-align: baseline; }
 .doc .shape > .pic-box { position: absolute; inset: 0; display: block; overflow: hidden; }
 .doc .shape > .pic-box > img { position: absolute; display: block; max-width: none; max-height: none; margin: 0; }
-`;
+/* lists numbered 1. 1.1. 1.1.1. (Numbering › 1.1., or a Word list whose levels repeat the numbers above them): the
+   list style "legal" is only a name; the numbers are counters drawn before each item, in the list's margin */
+.doc ol[style*="list-style-type: legal"], .doc ol[style*="list-style-type: legal"] li > ol { list-style-type: legal; counter-reset: qlg; }
+.doc ol[style*="list-style-type: legal"] > li, .doc ol[style*="list-style-type: legal"] li > ol > li { list-style-type: none; counter-increment: qlg; }
+.doc ol[style*="list-style-type: legal"] > li::before, .doc ol[style*="list-style-type: legal"] li > ol > li::before { content: counters(qlg, ".") ".";
+  display: inline-block; box-sizing: border-box; min-width: 0.5in; margin-inline-start: -0.5in; padding-inline-end: 0.4em; text-align: start;
+  font-weight: normal; font-style: normal; text-decoration: none; }
+/* hidden text (Word's Hidden font effect): kept, not shown (Show/Hide ¶ shows it) */
+.doc [data-hidden] { display: none; }
+/* a drop cap (Word's Insert › Drop Cap): the large first letter floats beside the first lines */
+.doc span[data-dropcap] { float: left; float: inline-start; margin-inline-end: 3pt; }
+/* …in a paragraph laid out on its own (flow-root): the page-break floats of the pagination (layout.ts) come earlier in the
+   document, and a float may not sit higher than earlier ones, which would push the letter pages down */
+.doc :is(p,h1,h2,h3,h4,h5,h6):has(> span[data-dropcap]) { display: flow-root; }
+` + headingNumberCSS();
+
+  /** Numbered headings (data-hnum, see format.ts): counters number them 1., 1.1., 1.1.1. … through the document in the
+   *  heading's number style; a bulleted heading shows its data-hchar. */
+  function headingNumberCSS() {
+    const lv = [1, 2, 3, 4, 5, 6];
+    // the counters live on the document; a heading sets the lower levels back to 0 with counter-set (a counter-reset on a
+    // heading would start new counters that Chromium doesn't carry on to the headings after it); browsers without
+    // counter-set (Safari before 17.2) reset them, which carries on there
+    let css = '.doc { counter-reset: qh1 qh2 qh3 qh4 qh5 qh6; }\n', old = '';
+    lv.forEach((n) => {
+      const lower = lv.filter((k) => k > n).map((k) => 'qh' + k);
+      const sel = `.doc h${n}[data-hnum]:not([data-hnum="bullet"])`;
+      css += `${sel} { counter-increment: qh${n};${lower.length ? ` counter-set: ${lower.map((c) => c + ' 0').join(' ')};` : ''} }\n`;
+      if (lower.length) old += `${sel} { counter-reset: ${lower.join(' ')}; }\n`;
+    });
+    css += `@supports not (counter-set: qh1 0) {\n${old}}\n`;
+    css += '.doc :is(h1,h2,h3,h4,h5,h6)[data-hnum]::before { margin-inline-end: 0.45em; }\n';
+    ['decimal', 'paren-decimal', 'arabic-indic', 'arabic-alpha', 'arabic-abjad', 'upper-roman', 'lower-roman', 'upper-alpha', 'lower-alpha'].forEach((st) => {
+      const cs = st === 'paren-decimal' ? 'decimal' : st;
+      lv.forEach((n) => {
+        css += `.doc h${n}[data-hnum="${st}"]::before { content: ${lv.filter((k) => k <= n).map((k) => `counter(qh${k}, ${cs})`).join(' "." ')} "${st === 'paren-decimal' ? ')' : '.'}"; }\n`;
+      });
+    });
+    return css + '.doc :is(h1,h2,h3,h4,h5,h6)[data-hnum="bullet"]::before { content: attr(data-hchar); }\n';
+  }
 
   /* Extra on-screen-only rules (formatting marks, field shading...). */
   export const docScreenCSS = `
@@ -69,6 +108,8 @@ namespace App {
 .show-marks .doc p:has(> br:last-child)::after, .show-marks .doc li:has(> br:last-child)::after,
 .show-marks .doc h1:has(> br:last-child)::after, .show-marks .doc h2:has(> br:last-child)::after { content: none; }
 .show-marks .doc p:has(> br:only-child)::before, .show-marks .doc li:has(> br:only-child)::before { content: '¶'; color: #4a7fcb; }
+.show-marks .doc ol[style*="list-style-type: legal"] li:has(> br:only-child)::before { content: counters(qlg, ".") "."; color: inherit; }
+.show-marks .doc [data-hidden] { display: inline; text-decoration: underline dotted #4a7fcb; }
 .show-marks .doc .page-break::before { content: var(--pb-label, "Page Break"); position: absolute; inset-inline: 0; top: 2px;
   border-top: 1px dotted #4a7fcb; color: #4a7fcb; font: 9pt -apple-system, sans-serif; text-align: center; line-height: 1; padding-top: 2px; }
 .doc .fld-page, .doc .fld-pages { background: rgba(0,0,0,.06); border-radius: 2px; }

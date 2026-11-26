@@ -29,7 +29,7 @@ namespace App {
   };
   const numberMenu = () => {
     const s = App.state || ({} as EditorState);
-    const lib = [['decimal', '1.', '2.', '3.'], ['paren-decimal', '1)', '2)', '3)'], ['arabic-indic', '١.', '٢.', '٣.'], ['arabic-alpha', 'أ.', 'ب.', 'ت.'],
+    const lib = [['decimal', '1.', '2.', '3.'], ['paren-decimal', '1)', '2)', '3)'], ['legal', '1.', '1.1.', '1.1.1.'], ['arabic-indic', '١.', '٢.', '٣.'], ['arabic-alpha', 'أ.', 'ب.', 'ت.'],
       ['arabic-abjad', 'أ.', 'ب.', 'ج.'], ['upper-roman', 'I.', 'II.', 'III.'], ['lower-alpha', 'a.', 'b.', 'c.'], ['upper-alpha', 'A.', 'B.', 'C.'], ['lower-roman', 'i.', 'ii.', 'iii.']];
     const box = App.util.el('div', { class: 'list-lib num' });
     lib.forEach(([v, a, b, c]) => {

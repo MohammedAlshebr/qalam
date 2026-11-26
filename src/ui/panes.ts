@@ -106,9 +106,11 @@ namespace App {
       const hs = Array.from(App.editor.el.querySelectorAll('h1,h2,h3,h4,.st-title'));
       this.list.innerHTML = '';
       if (!hs.length) { this.list.appendChild(el('div', { class: 'np-empty', text: t('nav.empty') })); return; }
+      const nums = App.format.headingNumbers(App.editor.el); // numbered headings show their numbers, as in Word
       hs.forEach((h) => {
         const lvl = h.classList.contains('st-title') ? 0 : +h.tagName[1] - 1;
-        const item = el('button', { class: 'np-item lvl' + lvl, text: h.textContent.trim() || '…', onmousedown: prevent, onclick: () => App.layout.scrollToElement(h) });
+        const text = (h.textContent.trim() || '…'), num = nums.get(h);
+        const item = el('button', { class: 'np-item lvl' + lvl, text: num ? num + ' ' + text : text, onmousedown: prevent, onclick: () => App.layout.scrollToElement(h) });
         (item as any)._h = h;
         this.list.appendChild(item);
       });

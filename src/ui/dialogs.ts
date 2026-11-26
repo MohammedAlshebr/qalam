@@ -309,7 +309,7 @@ namespace App {
     const cs = getComputedStyle(b);
     const rtl = cs.direction === 'rtl';
     const px = (v) => U.pxToPt(parseFloat(v) || 0);
-    const align = UI().select(['right', 'center', 'left', 'justify'].map((a) => ({ value: a, label: t({ right: 'cmd.alignRight', center: 'cmd.alignCenter', left: 'cmd.alignLeft', justify: 'cmd.justify' }[a]) })), st.align);
+    const align = UI().select((document.documentElement.dir === 'rtl' ? ['right', 'center', 'left', 'justify'] : ['left', 'center', 'right', 'justify']).map((a) => ({ value: a, label: t({ right: 'cmd.alignRight', center: 'cmd.alignCenter', left: 'cmd.alignLeft', justify: 'cmd.justify' }[a]) })), st.align);
     const dir = UI().select([{ value: 'rtl', label: t('ps.dirRtl') }, { value: 'ltr', label: t('ps.dirLtr') }], cs.direction);
     const before = UI().num(lenToUI(px(rtl ? cs.marginRight : cs.marginLeft)), { min: 0, step: 0.1 });
     const after = UI().num(lenToUI(px(rtl ? cs.marginLeft : cs.marginRight)), { min: 0, step: 0.1 });
@@ -319,10 +319,23 @@ namespace App {
     const spB = UI().num(Math.round(px(cs.marginTop)), { min: 0, step: 6 });
     const spA = UI().num(Math.round(px(cs.marginBottom)), { min: 0, step: 6 });
     const curLS = App.format.currentLineSpacing();
-    const lsKind = UI().select([{ value: '1', label: t('ls.single') }, { value: '1.5', label: t('ls.onehalf') }, { value: '2', label: t('ls.double') }, { value: 'multiple', label: t('ls.multiple') }],
-      [1, 1.5, 2].includes(curLS) ? String(curLS) : 'multiple');
-    const lsAt = UI().num(curLS, { min: 0.5, step: 0.05 });
-    lsKind.addEventListener('change', () => { if (lsKind.value !== 'multiple') lsAt.value = lsKind.value; });
+    // Word's line spacing kinds: single, 1.5, double, multiple (times single), at least and exactly (points; a line height of
+    // max(single, n pt) is "at least", a fixed one "exactly", as io/docx.ts reads and writes them)
+    const lhStyle = b.style.lineHeight || ''; // browsers may give the points back in px (max(1.15em, 40px))
+    const least = /^max\(.*?([\d.]+)(pt|px)\s*\)$/.exec(lhStyle), exact = /^([\d.]+)(pt|px)$/.exec(lhStyle);
+    const ptAt = (m) => (m[2] === 'px' ? U.round(+m[1] * 0.75, 2) : +m[1]);
+    const lsKind = UI().select([{ value: '1', label: t('ls.single') }, { value: '1.5', label: t('ls.onehalf') }, { value: '2', label: t('ls.double') }, { value: 'multiple', label: t('ls.multiple') },
+      { value: 'atLeast', label: t('ls.atLeast') }, { value: 'exact', label: t('ls.exactly') }],
+    least ? 'atLeast' : exact ? 'exact' : [1, 1.5, 2].includes(curLS) ? String(curLS) : 'multiple');
+    const lsAt = UI().num(least ? ptAt(least) : exact ? ptAt(exact) : curLS, { min: 0.5, step: 0.05 });
+    const ptKind = () => lsKind.value === 'atLeast' || lsKind.value === 'exact';
+    let wasPt = ptKind();
+    lsKind.addEventListener('change', () => {
+      if (ptKind()) { if (!wasPt) lsAt.value = '12'; lsAt.step = '1'; }
+      else { lsAt.step = '0.05'; lsAt.value = lsKind.value !== 'multiple' ? lsKind.value : wasPt ? '1' : lsAt.value; }
+      wasPt = ptKind();
+    });
+    if (ptKind()) lsAt.step = '1';
     const u = ' (' + unitLabel() + ')';
     const body = el('div', { class: 'form' },
       el('div', { class: 'fs-title', text: t('para.general') }),
@@ -352,7 +365,10 @@ namespace App {
               else s.removeProperty('text-indent');
               s.marginTop = (+spB.value || 0) + 'pt';
               s.marginBottom = (+spA.value || 0) + 'pt';
-              s.lineHeight = String(+((+lsAt.value || 1) * App.format.LH_BASE).toFixed(3));
+              const at = Math.max(1, Math.min(1584, +lsAt.value || 12));
+              if (lsKind.value === 'atLeast') s.lineHeight = `max(${App.format.LH_BASE}em, ${at}pt)`;
+              else if (lsKind.value === 'exact') s.lineHeight = at + 'pt';
+              else s.lineHeight = String(+((+lsAt.value || 1) * App.format.LH_BASE).toFixed(3));
               if (!blk.getAttribute('style')) blk.removeAttribute('style');
             }))), 0);
         },
