@@ -360,9 +360,20 @@ namespace App {
     const page = document.getElementById('docroot');
     return host && page && page.contains(host) && !document.body.classList.contains('ink-mode') ? host : null;
   }
+  /** A touch on a shape or its handles selects, moves or sizes the shape (shapes.ts) and puts no cursor in the text,
+   *  except in the text of a shape being typed in. */
+  function onShape(target: EventTarget) {
+    const node = target as Node, elt = node && node.nodeType === 1 ? node as Element : node && node.parentElement;
+    if (!elt || !elt.closest) return false;
+    if (elt.closest('.shape-ui')) return true;
+    const sh = elt.closest('.shape');
+    return !!sh && !(sh.classList.contains('editing') && elt.closest('.shape-text'));
+  }
   let downAt = 0; // when a finger (or a mouse or pen) last went down on the text while the keyboard was down
+  let shapeAt = 0; // … or on a shape: a tap on the selected one types in it (shapes.ts), and the keyboard comes for that
   document.addEventListener('pointerdown', (e) => {
     if (!M.on || M.typing || !e.isPrimary || !textHost(e.target)) return;
+    if (onShape(e.target)) { shapeAt = Date.now(); return; }
     downAt = Date.now();
     hosts().forEach((h) => h.removeAttribute('inputmode')); // the focus this tap brings may show the keyboard
   }, true);
@@ -379,8 +390,9 @@ namespace App {
   document.addEventListener('focusin', (e) => {
     const host = e.target as HTMLElement;
     if (!M.on || !host.isContentEditable || !textHost(host)) return;
-    if (downAt && Date.now() - downAt < 3000) { // a tap: the keyboard comes up
-      downAt = 0;
+    const tapped = downAt && Date.now() - downAt < 3000, shapeText = shapeAt && Date.now() - shapeAt < 1500 && !!host.closest('.shape-text');
+    if (tapped || shapeText) { // a tap: the keyboard comes up
+      downAt = shapeAt = 0;
       typing(true);
       if (M.sheetOpen) M.sheet(false);
       return;
@@ -398,6 +410,7 @@ namespace App {
   /* the bar and the sheet show the selection's formatting; the view picked on the phone is kept for it */
   App.on('selection', U.rafThrottle(() => {
     if (!M.on) return;
+    if (M.typing && App.shapes && App.shapes.selected && !App.shapes.editing) hideKeyboard(); // a shape was tapped: nothing to type
     paintSelection();
     App.ribbon.sync(barControls);
     if (M.sheetOpen) { M.tabs(); App.ribbon.sync(sheetControls); }

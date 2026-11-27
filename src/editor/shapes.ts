@@ -55,6 +55,7 @@ namespace App {
       const docroot = document.getElementById('docroot');
       docroot.addEventListener('mousedown', (e) => S.onMouseDown(e), true);
       docroot.addEventListener('dblclick', (e) => S.onDblClick(e), true);
+      docroot.addEventListener('touchstart', (e) => S.onTouch(e), { capture: true, passive: false });
       document.getElementById('workspace').addEventListener('mousedown', (e) => { if (S.drawType && !(e.target as HTMLElement).closest('#docroot')) S.cancelDraw(); });
       const upd = U.rafThrottle(() => S.updateUI());
       App.on('layout', upd);
@@ -405,6 +406,56 @@ namespace App {
       if (App.pictures && App.pictures.cropping) App.pictures.endCrop();
       if (S.selected) S.deselect();
     },
+
+    /* ---------------- fingers ---------------- */
+    /** A finger on the selected shape or on its handles moves, sizes or turns it, and while a shape is being drawn
+     *  (tablets) it draws it, instead of scrolling the page: the touch is passed on as the mouse's events that the
+     *  drags listen to. A shape that isn't selected is selected by a tap (the browser's own click), so a finger can
+     *  still scroll past a picture, as in Word. A tap on the selected shape types in it. */
+    onTouch(e: TouchEvent) {
+      if (e.touches.length !== 1) return; // a second finger: pinching or scrolling
+      const t0 = e.target as HTMLElement;
+      if (!t0 || !t0.closest) return;
+      const p = e.changedTouches[0], id = p.identifier, x0 = p.clientX, y0 = p.clientY;
+      const cur = S.current(), box = cur && cur.getBoundingClientRect();
+      const inside = !!box && x0 > box.left && x0 < box.right && y0 > box.top && y0 < box.bottom;
+      let handle = t0.closest('.sh-h, .sh-rot, .sh-adj, .sh-end') as HTMLElement;
+      // the ring a finger may use around a handle (ui.css) counts outside the shape only: inside it, the shape moves
+      if (handle && inside && !handle.classList.contains('sh-rot')) {
+        const hr = handle.getBoundingClientRect();
+        if (Math.hypot(x0 - (hr.left + hr.width / 2), y0 - (hr.top + hr.height / 2)) > hr.width / 2 + 6) handle = null;
+      }
+      const sh = (t0.closest('.shape') as HTMLElement) || (!handle && inside ? cur : null);
+      const body = !handle && !!sh && sh === S.selected && E().el.contains(sh);
+      if (!S.drawType && !(handle && cur) && !body) return;
+      e.preventDefault(); // no scrolling, no text selection, and no mouse events or focus of the browser's own
+      const send = (type: string, x: number, y: number, target: EventTarget) =>
+        target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window, clientX: x, clientY: y, button: 0, buttons: type === 'mouseup' ? 0 : 1 }));
+      if (body) S.dragMove({ clientX: x0, clientY: y0 }, sh); // not onMouseDown: a press on the text would type in it at once
+      else send('mousedown', x0, y0, t0);
+      let moved = false;
+      const mine = (ev: TouchEvent) => Array.from(ev.changedTouches).find((q) => q.identifier === id);
+      const move = (ev: TouchEvent) => {
+        const q = mine(ev);
+        if (!q) return;
+        ev.preventDefault();
+        if (Math.hypot(q.clientX - x0, q.clientY - y0) > 8) moved = true;
+        send('mousemove', q.clientX, q.clientY, document);
+      };
+      const end = (ev: TouchEvent) => {
+        const q = mine(ev);
+        if (!q) return;
+        document.removeEventListener('touchmove', move, true);
+        document.removeEventListener('touchend', end, true);
+        document.removeEventListener('touchcancel', end, true);
+        send('mouseup', q.clientX, q.clientY, document);
+        // in the touch's own handler, so that a phone shows its keyboard for the text
+        if (body && !moved && ev.type === 'touchend' && sh.isConnected) S.enterText(sh, null);
+      };
+      document.addEventListener('touchmove', move, { capture: true, passive: false });
+      document.addEventListener('touchend', end, true);
+      document.addEventListener('touchcancel', end, true);
+    },
     onDblClick(e) {
       const sh = e.target.closest && e.target.closest('.shape');
       if (sh && S.isPicture(sh)) { e.preventDefault(); e.stopPropagation(); return; } // pictures: the Picture Format tab is already showing
@@ -533,9 +584,24 @@ namespace App {
       if (L().view !== 'print') L().setView('print');
       S.exitText(true);
       S.deselect();
-      S.drawType = type;
       S.noteRecent(type);
+      if (App.mobile && App.mobile.on) { S.insertHere(type); return; }
+      S.drawType = type;
       document.body.classList.add('shape-drawing');
+    },
+    /** Phones: with no mouse to draw it, a shape goes in at once at its usual size, on the cursor's line in the middle
+     *  of the page, and the page scrolls to it, as in Word for iPhone and Android. Fingers then move and size it. */
+    insertHere(type) {
+      const def = D().get(type), line = def.kind === 'line';
+      const [w, h] = def.size || (line ? [96, 0] : [96, 96]);
+      const r = Sel.range();
+      let n: Node = r && E().el.contains(r.startContainer) ? r.startContainer : null;
+      while (n && n !== E().el && !(n.nodeType === 1 && Sel.isLeafBlock(n))) n = n.parentNode;
+      const block = (n && n !== E().el ? n : E().el.firstElementChild) as HTMLElement;
+      if (!block) return;
+      const br = block.getBoundingClientRect(), a = S.toDoc(br.left, br.top), b = S.toDoc(br.right, br.bottom);
+      const sh = S.insert(type, { x: (a.x + b.x - w) / 2, y: a.y, w, h });
+      if (sh) setTimeout(() => { if (!sh.isConnected) return; sh.scrollIntoView({ block: 'center', inline: 'nearest' }); S.updateUI(); }, 150); // after the page is fitted to the screen
     },
     cancelDraw() {
       S.drawType = null;

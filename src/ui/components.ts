@@ -257,19 +257,34 @@ namespace App {
         cells.push(cell);
         grid.appendChild(cell);
       }
-      grid.addEventListener('mouseover', (e) => {
-        const cell = (e.target as HTMLElement).closest('.tg-cell');
-        if (!cell) return;
+      let size: number[] = null; // [rows, columns] lit up now
+      const show = (cell: HTMLElement) => {
         const rr = +cell.dataset.r, cc = +cell.dataset.c;
         cells.forEach((x) => x.classList.toggle('on', +x.dataset.r <= rr && +x.dataset.c <= cc));
-        label.textContent = t('table.grid', { c: cc + 1, r: rr + 1 });
+        const text = t('table.grid', { c: cc + 1, r: rr + 1 });
+        if (label.textContent !== text) label.textContent = text;
+        size = [rr + 1, cc + 1];
+      };
+      const insert = (rows: number, cols: number) => { UI.closeAll(); App.commands.exec('table', [rows, cols]); };
+      grid.addEventListener('mouseover', (e) => {
+        const cell = (e.target as HTMLElement).closest('.tg-cell') as HTMLElement;
+        if (cell) show(cell);
       });
       grid.addEventListener('click', (e) => {
-        const cell = (e.target as HTMLElement).closest('.tg-cell');
-        if (!cell) return;
-        UI.closeAll();
-        App.commands.exec('table', [+cell.dataset.r + 1, +cell.dataset.c + 1]);
+        const cell = (e.target as HTMLElement).closest('.tg-cell') as HTMLElement;
+        if (cell) insert(+cell.dataset.r + 1, +cell.dataset.c + 1);
       });
+      // a finger has no hover: the size lights up under it, follows it across the grid, and the table goes in when it
+      // lifts (so a tap inserts the size tapped). The touch is the grid's own: no scrolling, no click from the browser
+      const under = (e: TouchEvent) => {
+        const p = e.changedTouches[0], hit = p && document.elementFromPoint(p.clientX, p.clientY);
+        const cell = hit && hit.closest ? hit.closest('.tg-cell') as HTMLElement : null;
+        if (cell && grid.contains(cell)) show(cell);
+      };
+      grid.addEventListener('touchstart', (e) => { if (e.touches.length > 1) return; e.preventDefault(); size = null; under(e); }, { passive: false });
+      grid.addEventListener('touchmove', (e) => { e.preventDefault(); under(e); }, { passive: false });
+      grid.addEventListener('touchend', (e) => { e.preventDefault(); if (size) insert(size[0], size[1]); });
+      grid.addEventListener('touchcancel', () => { size = null; });
       wrap.append(label, grid);
       return wrap;
     },

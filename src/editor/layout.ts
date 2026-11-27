@@ -305,7 +305,9 @@ namespace App {
       this.buildFloats(this.floatCount, suppressed);
     },
 
-    stripArtifacts(c) {
+    /** Take the layout's and the selection's marks out of the document's HTML: a copy's (saving, undo, copying) or, with
+     *  live, the page's own before it is laid out again, which keeps a selected shape and the text being typed in one. */
+    stripArtifacts(c, live?) {
       c.querySelectorAll('tr.pg-spacer').forEach((n) => n.remove());
       c.querySelectorAll('[data-pg]').forEach((n) => { n.style.removeProperty('margin-top'); n.removeAttribute('data-pg'); if (!n.getAttribute('style')) n.removeAttribute('style'); });
       c.querySelectorAll('.page-break, .col-break, .sect-break').forEach((n) => { n.style.removeProperty('height'); if (!n.getAttribute('style')) n.removeAttribute('style'); });
@@ -313,11 +315,13 @@ namespace App {
       c.querySelectorAll('.q-selected').forEach((n) => { n.classList.remove('q-selected'); if (!n.className) n.removeAttribute('class'); });
       c.querySelectorAll('.cmt-on').forEach((n) => n.classList.remove('cmt-on'));
       c.querySelectorAll('.q-cellsel, .q-cellsel-on').forEach((n) => { n.classList.remove('q-cellsel', 'q-cellsel-on'); if (!n.className) n.removeAttribute('class'); });
-      c.querySelectorAll('.shape.sel, .shape.editing').forEach((n) => n.classList.remove('sel', 'editing'));
-      c.querySelectorAll('.shape-text[contenteditable]').forEach((n) => n.removeAttribute('contenteditable'));
+      if (!live) {
+        c.querySelectorAll('.shape.sel, .shape.editing').forEach((n) => n.classList.remove('sel', 'editing'));
+        c.querySelectorAll('.shape-text[contenteditable]').forEach((n) => n.removeAttribute('contenteditable'));
+      }
       c.querySelectorAll('ins[title], del[title], a[title]').forEach((n) => n.removeAttribute('title')); // hover tooltips
     },
-    clearArtifacts() { this.stripArtifacts(editor); },
+    clearArtifacts() { this.stripArtifacts(editor, true); },
     cleanHTML(el) {
       const c = el.cloneNode(true);
       this.stripArtifacts(c);

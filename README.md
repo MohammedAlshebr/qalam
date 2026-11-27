@@ -123,8 +123,12 @@ shortcuts. Menus, colour pickers and dialogs open as sheets from the bottom, the
 the screen, comments show in a panel above the bar, and the Navigation pane covers the screen. The on-screen keyboard
 comes up when you tap the text and goes away for the ribbon sheet, menus and dialogs, or with the bar's last button: the
 text then gets `inputmode="none"`, which keeps the cursor and selection. On iPhones the page is sized to the part the
-keyboard leaves visible, and `interactive-widget=resizes-content` in index.html does the same on Android. Tablets keep
-the desktop ribbon, as Word for iPad does. To try it on a computer, use the browser's device mode (Chrome DevTools ⇧⌘M),
+keyboard leaves visible, and `interactive-widget=resizes-content` in index.html does the same on Android. Fingers work
+the objects as in Word for iPhone: Insert › Table's grid lights up under a sliding finger and inserts the size where it
+lifts; a picked shape goes in at once at its usual size on the cursor's line (there is no mouse to draw it); a tap selects
+a shape or picture, a finger on the selected one or on its handles (each takes a finger from a ring around it) moves,
+sizes or turns it, and a second tap types in it (`App.shapes.onTouch` hands the touch to the mouse drags; a finger on a
+shape that isn't selected still scrolls the page). Tablets keep the desktop ribbon, as Word for iPad does. To try it on a computer, use the browser's device mode (Chrome DevTools ⇧⌘M),
 which reports a touch screen.
 
 **On a phone or tablet:** a bar at the bottom offers to install Qalam, and File › Install Qalam does the same. On Android

@@ -466,6 +466,11 @@ namespace App {
     /** Insert a DocumentFragment at the caret, splitting paragraphs when block content is inserted.
      *  With Track Changes on, the inserted content is marked as an insertion. */
     insertFragment(frag) {
+      // a selected floating shape stays: what is inserted goes into its paragraph, after it, as in Word (deleting the
+      // selection would delete the shape, and its emptied paragraph could merge into a table above). An inline one is
+      // replaced, like the character it stands for
+      const shp = App.shapes && !this.shapeText ? App.shapes.selected : null;
+      if (shp && App.shapes.wrap(shp) !== 'inline') App.shapes.deselect(true);
       if (App.tables) App.tables.leaveBlock(); // a selected block of table cells: insert into its first cell
       if (App.track && App.track.active()) return App.track.trackedInsert(() => this.insertFragment(frag));
       let r = Sel.range();
