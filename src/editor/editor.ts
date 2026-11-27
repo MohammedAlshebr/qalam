@@ -451,7 +451,7 @@ namespace App {
       const out = document.createDocumentFragment();
       const add = (node) => {
         if (node.nodeType === 1 && (Sel.isBlockLevel(node) || node.classList.contains('page-break'))) {
-          if (node.tagName === 'HR' || node.classList.contains('page-break')) return;
+          if (node.tagName === 'HR' || node.matches('.page-break, .sect-break')) return;
           const before = out.childNodes.length;
           Array.from(node.childNodes).forEach(add);
           if (out.childNodes.length > before && Sel.isLeafBlock(node)) out.appendChild(document.createElement('br'));
@@ -577,6 +577,7 @@ namespace App {
         }
         this.fixNesting(root);
         if (App.captions) App.captions.fixIds(root); // one id, one element (what cross-references point to)
+        if (App.sections) App.sections.check(); // a deleted section break leaves its headers to the section after it
         if (App.pictures) App.pictures.adopt(root); // loose <img> → picture objects (Word-like pictures)
         if (App.review) App.review.tidy(root);
         if (App.comments) App.comments.gc();
@@ -586,7 +587,7 @@ namespace App {
           last = last.previousElementSibling;
           if (!last) { root.insertBefore(document.createElement('p'), root.firstChild).appendChild(document.createElement('br')); last = null; }
         }
-        if (last && (last.tagName === 'TABLE' || last.tagName === 'HR' || last.classList.contains('page-break') || last.classList.contains('col-break'))) {
+        if (last && (last.tagName === 'TABLE' || last.tagName === 'HR' || last.matches('.page-break, .col-break, .sect-break'))) {
           const p = document.createElement('p');
           p.appendChild(document.createElement('br'));
           last.after(p);
@@ -641,6 +642,7 @@ namespace App {
     setHTML(html) {
       this.el.innerHTML = html || '<p><br></p>';
       if (App.images) App.images.deselect();
+      if (App.sections) App.sections.remember(); // the section breaks of this document (not deleted ones of the last)
       this.normalize();
       if (App.tableStyles) App.tableStyles.decorateAll(this.el);
     },

@@ -14,7 +14,7 @@ namespace App {
   const E = () => App.editor;
   const now = () => new Date().toISOString().replace(/\.\d+Z$/, 'Z');
   const COLORS = ['#c42b1c', '#0f6cbd', '#107c10', '#8764b8', '#ca5010', '#038387', '#c239b3', '#986f0b'];
-  const OBJ_SEL = 'table, hr, div.page-break';
+  const OBJ_SEL = 'table, hr, div.page-break, div.sect-break';
   const FLAG_ATTRS = ['data-tc', 'data-tca', 'data-tcd'];
   const MODES = ['simple', 'all', 'none', 'original'];
   let bars = null, authorStyle = null;

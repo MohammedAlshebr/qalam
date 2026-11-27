@@ -77,6 +77,14 @@ namespace App {
     toc: '<path d="M2.5 4.5h7M2.5 9h6M4.5 13.5h5M4.5 17.5h4"/><path class="a" stroke-dasharray="1 1.8" d="M10.5 4.5h4M9.5 9h5M10.5 13.5h4M9.5 17.5h5"/><path d="M16 4.5h1.5M16 9h1.5M16 13.5h1.5M16 17.5h1.5"/>',
     tocAddText: '<path d="M3 5h8.5M3 9h8.5M3 13h5"/><path class="a" stroke-width="1.7" d="M14.5 11v7M11 14.5h7"/>',
     tocUpdate: '<path d="M3 4.5h9M3 8.5h6M3 12.5h4.5"/><path class="a" d="M17.4 13.4a3.6 3.6 0 1 1-1.1-2.7"/><path class="a" d="M16.6 8.6v2.3h-2.3"/>',
+    // section breaks (Layout › Breaks) and the Header & Footer tab
+    sectNext: '<rect x="4" y="2" width="12" height="5.5" rx=".8"/><rect x="4" y="12.5" width="12" height="5.5" rx=".8"/><path class="a" stroke-dasharray="1.6 1.2" d="M1.5 9.3h17M1.5 10.7h17"/>',
+    sectCont: '<path d="M4 3.5h12M4 6h12"/><path class="a" stroke-dasharray="1.6 1.2" d="M1.5 9.3h17M1.5 10.7h17"/><path d="M4 14h12M4 16.5h8"/>',
+    sectEven: '<path d="M4 3h12M4 5.5h8"/><path class="a" stroke-dasharray="1.6 1.2" d="M1.5 8.3h17M1.5 9.7h17"/><rect x="5.5" y="12" width="9" height="7" rx=".8"/>' + T(8.3, 17.6, 5.5, '2', 'class="at" ' + sans),
+    sectOdd: '<path d="M4 3h12M4 5.5h8"/><path class="a" stroke-dasharray="1.6 1.2" d="M1.5 8.3h17M1.5 9.7h17"/><rect x="5.5" y="12" width="9" height="7" rx=".8"/>' + T(8.4, 17.6, 5.5, '1', 'class="at" ' + sans),
+    hfLink: '<path d="M8.4 11.6l3.2-3.2"/><path class="a" d="M7 9.6l-1.7 1.7a2.5 2.5 0 0 0 3.5 3.5l1.7-1.7M13 10.4l1.7-1.7a2.5 2.5 0 0 0-3.5-3.5L9.5 6.9"/>',
+    hfPrev: '<rect x="3" y="11.5" width="14" height="5.5" rx=".8"/><path class="a" d="M10 9.2V3M7.4 5.6L10 3l2.6 2.6"/>',
+    hfNext: '<rect x="3" y="3" width="14" height="5.5" rx=".8"/><path class="a" d="M10 10.8V17M7.4 14.4L10 17l2.6-2.6"/>',
     // captions (References tab)
     caption: '<rect x="3" y="2.5" width="14" height="9.5" rx="1"/><path d="M5 10l2.8-3 2.3 2.3 1.6-1.5 2.6 2.2"/><circle cx="13.2" cy="5.4" r="1"/><path class="a" d="M4 15h12M6 17.8h8"/>',
     tableOfFigures: '<rect x="2.5" y="2.5" width="5" height="4" rx=".6"/><rect x="2.5" y="11.5" width="5" height="4" rx=".6"/><path d="M9.5 4h8M9.5 13h8"/><path class="a" stroke-dasharray="1 1.8" d="M9.5 6.6h6M9.5 15.6h6"/>',

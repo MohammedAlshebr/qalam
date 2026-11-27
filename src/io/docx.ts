@@ -749,16 +749,27 @@ namespace App {
   }
 
   /** The document's parts as Word sections: plain text, and each column section (columns.ts) a section of its own. */
+  /** The body as Word sections: a column section is one, the text between them another, and a section break (sections.ts)
+   *  ends one too; sec: the Qalam section each belongs to, first: whether it starts it (its headers and page numbers). */
   function segmentsOf(ed) {
-    const segs: { cols: ColOpts | null; el: Element; nodes: Node[] }[] = [];
-    let cur = null;
+    type Seg = { cols: ColOpts | null; el: Element; nodes: Node[]; sec: number; first?: boolean };
+    let segs: Seg[] = [];
+    let cur: Seg = null, sec = 0;
     Array.from(ed.childNodes).forEach((n: any) => {
       if (n.nodeType === 1 && n.classList.contains('q-endnotes')) return;
-      if (n.nodeType === 1 && n.classList.contains('cols') && App.columns) { cur = null; segs.push({ cols: App.columns.parse(n), el: n, nodes: Array.from(n.childNodes) }); return; }
-      if (!cur) { cur = { cols: null, el: ed, nodes: [] }; segs.push(cur); }
+      if (n.nodeType === 1 && n.classList.contains('sect-break')) { cur = null; sec++; return; }
+      if (n.nodeType === 1 && n.classList.contains('cols') && App.columns) { cur = null; segs.push({ cols: App.columns.parse(n), el: n, nodes: Array.from(n.childNodes), sec }); return; }
+      if (!cur) { cur = { cols: null, el: ed, nodes: [], sec }; segs.push(cur); }
       cur.nodes.push(n);
     });
-    return segs.filter((sg) => sg.cols || sg.nodes.some((n: any) => n.nodeType === 1 || n.data.trim()));
+    segs = segs.filter((sg) => sg.cols || sg.nodes.some((n: any) => n.nodeType === 1 || n.data.trim()));
+    for (let k = 0; k <= sec; k++) { // a section with nothing in it is still a Word section (its own paragraph)
+      if (segs.some((sg) => sg.sec === k)) continue;
+      const at = segs.findIndex((sg) => sg.sec > k);
+      segs.splice(at < 0 ? segs.length : at, 0, { cols: null, el: ed, nodes: [], sec: k });
+    }
+    segs.forEach((sg, i) => { sg.first = i === 0 || segs[i - 1].sec !== sg.sec; });
+    return segs;
   }
 
   function numberingXml(nums) {
@@ -902,15 +913,23 @@ namespace App {
 
   async function exportDocx(doc) {
     const ed = App.editor.el;
-    const sheet = document.querySelector('#sheets .sheet');
-    const hfEls = { header: sheet && doc.header ? sheet.querySelector('.hf-header') : null, footer: sheet && doc.footer ? sheet.querySelector('.hf-footer') : null };
-    // render header/footer in a hidden host when the sheets are not available (web layout)
-    let tmpHost = null;
-    if ((doc.header && !hfEls.header) || (doc.footer && !hfEls.footer)) {
-      tmpHost = U.el('div', { class: 'doc', style: { position: 'absolute', left: '-99999px', top: '0', width: '600px' }, dir: doc.settings.dir });
-      document.body.appendChild(tmpHost);
-      ['header', 'footer'].forEach((k) => { if (doc[k] && !hfEls[k]) { const d = U.el('div', { html: doc[k] }); tmpHost.appendChild(d); hfEls[k] = d; } });
-    }
+    // headers and footers (sections.ts): each section's own ones (the first page's and even pages' too), drawn in a hidden
+    // host to be written like the body; a later section's empty one is written too (it stops Link to Previous)
+    const SX = App.sections;
+    const secs: Section[] = SX ? SX.list() : [{ i: 0, el: null, props: { hf: { header: doc.header || '', footer: doc.footer || '' } }, start: 'next' }];
+    const g0 = App.layout.g, s0 = doc.settings;
+    const hfHost = U.el('div', { style: { position: 'absolute', left: '-99999px', top: '0' } });
+    document.body.appendChild(hfHost);
+    const hfDefs: { sec: number; kind: string; el: HTMLElement }[] = [];
+    secs.forEach((sec, k) => (SX ? SX.KINDS : ['header', 'footer']).forEach((kind) => {
+      const html = sec.props.hf[kind];
+      if (html == null) return;
+      const d = U.el('div', { class: 'doc', dir: s0.dir || 'rtl', html, style: { width: (g0 ? g0.CW : 600) + 'px', fontFamily: App.layout.fontStack(s0.font || 'Arial'), fontSize: (s0.fontSize || 14) + 'pt' } });
+      if (k === 0 && !d.textContent.trim() && !d.querySelector('img,table,.fld-page,.fld-pages,.shape')) return;
+      hfHost.appendChild(d);
+      if (App.tableStyles) App.tableStyles.decorateAll(d);
+      hfDefs.push({ sec: k, kind, el: d });
+    }));
     const shared: { media: any[]; images: Map<any, any>; nums: any[]; docPr: number; cmts?: Map<any, any>; tstyles: Set<string>; notes?: Map<Element, number>; tocNames?: Map<Element, string>; bm?: number; capParts?: Map<Element, { ln?: string; tx?: string }> } = { media: [], images: new Map(), nums: [], docPr: 0, tstyles: new Set(), bm: 900000 };
     // tables of contents: the headings they list get bookmarks (_Toc…) for their entries' links and page numbers
     const tocNames = new Map<Element, string>();
@@ -971,7 +990,7 @@ namespace App {
       });
       shared.notes = noteIds;
     }
-    await prepImages([ed, hfEls.header, hfEls.footer, noteHost], shared);
+    await prepImages([ed, hfHost, noteHost], shared);
     const dctx = makeCtx(shared);
     addRel(dctx, 'styles', 'styles.xml');
     addRel(dctx, 'settings', 'settings.xml');
@@ -981,18 +1000,20 @@ namespace App {
     let body = segs.map((sg, i) => blocksXml(sg.el, dctx, i < segs.length - 1 ? { sectPrLast: `{{SECT:${i}}}` } : {}, sg.nodes)).join('');
     if (App.columns && ed.querySelector('.cols')) App.layout.paginate(); // back to a box per page
     const parts = [];
-    const refs = [];
-    ['header', 'footer'].forEach((k) => {
-      if (!hfEls[k]) return;
+    const hfRefs: string[] = secs.map(() => ''); // each section's header and footer references
+    const hfCount = { header: 0, footer: 0 };
+    hfDefs.forEach((d) => {
+      const base = d.kind.startsWith('header') ? 'header' : 'footer', n = ++hfCount[base];
       const hctx = makeCtx(shared);
-      let inner = blocksXml(hfEls[k], hctx, {});
+      let inner = blocksXml(d.el, hctx, {});
       if (!inner) inner = '<w:p/>';
-      const tag = k === 'header' ? 'hdr' : 'ftr';
-      parts.push({ name: `word/${k}1.xml`, data: XML + `<w:${tag} ${NS}>${inner}</w:${tag}>` });
-      if (hctx.rels.length) parts.push({ name: `word/_rels/${k}1.xml.rels`, data: relsXml(hctx.rels) });
-      refs.push(`<w:${k}Reference w:type="default" r:id="${addRel(dctx, k, k + '1.xml')}"/>`);
+      const tag = base === 'header' ? 'hdr' : 'ftr';
+      parts.push({ name: `word/${base}${n}.xml`, data: XML + `<w:${tag} ${NS}>${inner}</w:${tag}>` });
+      if (hctx.rels.length) parts.push({ name: `word/_rels/${base}${n}.xml.rels`, data: relsXml(hctx.rels) });
+      const type = /First$/.test(d.kind) ? 'first' : /Even$/.test(d.kind) ? 'even' : 'default';
+      hfRefs[d.sec] += `<w:${base}Reference w:type="${type}" r:id="${addRel(dctx, base, base + n + '.xml')}"/>`;
     });
-    if (tmpHost) tmpHost.remove();
+    hfHost.remove();
     (['foot', 'end'] as NoteKind[]).forEach((k) => {
       if (!noteEls[k].length) return;
       const tag = k === 'foot' ? 'footnote' : 'endnote';
@@ -1025,14 +1046,20 @@ namespace App {
       notePr = (fp ? `<w:footnotePr>${fp}</w:footnotePr>` : '') + (ep ? `<w:endnotePr>${ep}</w:endnotePr>` : '');
     }
     const colsXml = (c) => (c && c.n > 1 ? `<w:cols w:num="${c.n}" w:space="${tw(c.gap)}"${c.rule ? ' w:sep="1"' : ''}/>` : '<w:cols w:space="720"/>');
-    const lastSeg = segs[segs.length - 1];
-    // the sections before the last end in a paragraph's sectPr: their columns, and continuous (no new page) after the first
-    body = body.replace(/\{\{SECT:(\d+)\}\}/g, (m0, k) => `<w:sectPr>${refs.join('')}${notePr}${+k > 0 ? '<w:type w:val="continuous"/>' : ''}<w:pgSz w:w="${pw}" w:h="${ph}"${s.orientation === 'landscape' ? ' w:orient="landscape"' : ''}/>` +
-      `<w:pgMar w:top="${tw(m.top)}" w:right="${tw(m.right)}" w:bottom="${tw(m.bottom)}" w:left="${tw(m.left)}" w:header="${tw(s.headerDist || 36)}" w:footer="${tw(s.footerDist || 36)}" w:gutter="0"/>` +
-      `${colsXml(segs[+k].cols)}${s.dir !== 'ltr' ? '<w:bidi/>' : ''}<w:docGrid w:linePitch="360"/></w:sectPr>`);
-    const sect = `<w:sectPr>${refs.join('')}${notePr}${segs.length > 1 ? '<w:type w:val="continuous"/>' : ''}<w:pgSz w:w="${pw}" w:h="${ph}"${s.orientation === 'landscape' ? ' w:orient="landscape"' : ''}/>` +
-      `<w:pgMar w:top="${tw(m.top)}" w:right="${tw(m.right)}" w:bottom="${tw(m.bottom)}" w:left="${tw(m.left)}" w:header="${tw(s.headerDist || 36)}" w:footer="${tw(s.footerDist || 36)}" w:gutter="0"/>` +
-      `${colsXml(lastSeg && lastSeg.cols)}${s.dir !== 'ltr' ? '<w:bidi/>' : ''}<w:docGrid w:linePitch="360"/></w:sectPr>`;
+    const START_X = { next: 'nextPage', cont: 'continuous', even: 'evenPage', odd: 'oddPage' };
+    // each Word section's sectPr (in its last paragraph; the body's own for the last): the first one of a Qalam section has
+    // its headers, footers, Different First Page and first page number, and starts as the section does; the others go on
+    // from it (continuous, Link to Previous); every one has its columns and its page number format
+    const sectXml = (k: number) => {
+      const sg = segs[k], sec = secs[Math.min(sg.sec, secs.length - 1)], sp = sec.props;
+      const type = k === 0 ? '' : `<w:type w:val="${sg.first ? START_X[sec.start] || 'nextPage' : 'continuous'}"/>`;
+      const pgNum = sp.pgFmt || (sg.first && sp.pgStart != null) ? `<w:pgNumType${sp.pgFmt ? ` w:fmt="${PG_FMT_OUT[sp.pgFmt] || 'decimal'}"` : ''}${sg.first && sp.pgStart != null ? ` w:start="${sp.pgStart}"` : ''}/>` : '';
+      return `<w:sectPr>${sg.first ? hfRefs[sg.sec] || '' : ''}${notePr}${type}<w:pgSz w:w="${pw}" w:h="${ph}"${s.orientation === 'landscape' ? ' w:orient="landscape"' : ''}/>` +
+        `<w:pgMar w:top="${tw(m.top)}" w:right="${tw(m.right)}" w:bottom="${tw(m.bottom)}" w:left="${tw(m.left)}" w:header="${tw(s.headerDist || 36)}" w:footer="${tw(s.footerDist || 36)}" w:gutter="0"/>` +
+        `${pgNum}${colsXml(sg.cols)}${sg.first && sp.titlePg ? '<w:titlePg/>' : ''}${s.dir !== 'ltr' ? '<w:bidi/>' : ''}<w:docGrid w:linePitch="360"/></w:sectPr>`;
+    };
+    body = body.replace(/\{\{SECT:(\d+)\}\}/g, (m0, k) => sectXml(+k));
+    const sect = sectXml(segs.length - 1);
     const now = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
     const created = doc.created ? new Date(doc.created).toISOString().replace(/\.\d+Z$/, 'Z') : now;
     const author = esc(App.prefs.get('author', '') || 'Qalam');
@@ -1044,8 +1071,7 @@ namespace App {
         '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>' +
         '<Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/>' +
         (shared.nums.length ? '<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>' : '') +
-        (hfEls.header ? '<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>' : '') +
-        (hfEls.footer ? '<Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>' : '') +
+        parts.filter((x) => /^word\/(header|footer)\d+\.xml$/.test(x.name)).map((x) => `<Override PartName="/${x.name}" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.${/header/.test(x.name) ? 'header' : 'footer'}+xml"/>`).join('') +
         (noteEls.foot.length ? '<Override PartName="/word/footnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml"/>' : '') +
         (noteEls.end.length ? '<Override PartName="/word/endnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.endnotes+xml"/>' : '') +
         (clist.length ? '<Override PartName="/word/comments.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml"/><Override PartName="/word/commentsExtended.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.commentsExtended+xml"/>' : '') +
@@ -1055,7 +1081,7 @@ namespace App {
       { name: 'docProps/app.xml', data: XML + `<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Qalam ${App.version}</Application></Properties>` },
       { name: 'word/document.xml', data: XML + `<w:document ${NS}><w:body>${body}${sect}</w:body></w:document>` },
       { name: 'word/styles.xml', data: stylesXml(s, shared.tstyles) },
-      { name: 'word/settings.xml', data: XML + `<w:settings ${NS}>${doc.track ? '<w:trackRevisions/>' : ''}<w:defaultTabStop w:val="${s.tabStop > 0 ? tw(s.tabStop) : 720}"/><w:characterSpacingControl w:val="doNotCompress"/>${noteEls.foot.length ? '<w:footnotePr><w:footnote w:id="-1"/><w:footnote w:id="0"/></w:footnotePr>' : ''}${noteEls.end.length ? '<w:endnotePr><w:endnote w:id="-1"/><w:endnote w:id="0"/></w:endnotePr>' : ''}<w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>` },
+      { name: 'word/settings.xml', data: XML + `<w:settings ${NS}>${doc.track ? '<w:trackRevisions/>' : ''}<w:defaultTabStop w:val="${s.tabStop > 0 ? tw(s.tabStop) : 720}"/>${s.evenOdd ? '<w:evenAndOddHeaders/>' : ''}<w:characterSpacingControl w:val="doNotCompress"/>${noteEls.foot.length ? '<w:footnotePr><w:footnote w:id="-1"/><w:footnote w:id="0"/></w:footnotePr>' : ''}${noteEls.end.length ? '<w:endnotePr><w:endnote w:id="-1"/><w:endnote w:id="0"/></w:endnotePr>' : ''}<w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>` },
       { name: 'word/_rels/document.xml.rels', data: relsXml(dctx.rels) },
     ].concat(parts);
     if (shared.nums.length) files.push({ name: 'word/numbering.xml', data: numberingXml(shared.nums) });
@@ -1547,6 +1573,42 @@ namespace App {
     const ctx = { z, rels, styles, numbering, base: 'word/', docDir, defFont, defSize, geo, theme, normalId, defPPr, defRPr, srun: {}, numDone: {}, notes: null as any, inNote: false, sects };
     ctx.notes = await loadNotes(z, rels, ctx); // footnotes and endnotes, by id: their text goes into their marks
     const cm = await loadComments(z, rels);
+    // sections (sections.ts): each one's headers and footers (one it has not got is Word's Link to Previous), Different
+    // First Page and page numbers, ready for the section breaks the body's conversion makes (endSection)
+    const hfCache = new Map<string, string>();
+    const hfHTML = async (ref: Element) => {
+      const rid = ref.getAttributeNS(R, 'id');
+      if (hfCache.has(rid)) return hfCache.get(rid);
+      let out = '';
+      const rel = rels[rid];
+      const path = rel ? resolvePath('word/', rel.target) : null;
+      const txt = path ? await z.text(path) : null;
+      if (txt) {
+        const hd = parseXML(txt).documentElement;
+        const hrels = await loadRels(z, path.replace(/([^/]+)$/, '_rels/$1.rels'));
+        out = normalizeZ(await convertBlocks(hd, Object.assign({}, ctx, { rels: hrels, base: path.replace(/[^/]+$/, ''), bmk: null, sectProps: null, numDone: {} }))).replace(MARK_RE, '');
+      }
+      hfCache.set(rid, out);
+      return out;
+    };
+    const sectProps = new Map<Element, SectProps>();
+    for (const sp of sects) {
+      const sp0: SectProps = { hf: {} };
+      for (const kind of ['header', 'footer']) for (const ref of kids(sp, kind + 'Reference')) {
+        const type = at(ref, 'type') || 'default';
+        sp0.hf[(kind + (type === 'first' ? 'First' : type === 'even' ? 'Even' : '')) as HFKind] = await hfHTML(ref);
+      }
+      if (on(kid(sp, 'titlePg'))) sp0.titlePg = true;
+      const pn = kid(sp, 'pgNumType');
+      if (pn) {
+        const f = PG_FMT_IN[at(pn, 'fmt')];
+        if (f && f !== 'decimal') sp0.pgFmt = f;
+        const st = at(pn, 'start');
+        if (st != null && st !== '' && +st >= 0) sp0.pgStart = Math.floor(+st);
+      }
+      sectProps.set(sp, sp0);
+    }
+    Object.assign(ctx, { sectProps, sectAcc: null, sectBreaks: 0 });
     (ctx as any).bmk = { names: refNames(doc), ids: new Map<string, string>() }; // bookmarks cross-references point to
     const anchored = anchorComments(normalizeZ(await convertBlocks(body, ctx)), cm);
     const html = anchored.html;
@@ -1589,24 +1651,22 @@ namespace App {
         s.headerDist = v('header', 36);
         s.footerDist = v('footer', 36);
       }
-      for (const kind of ['header', 'footer']) {
-        // a section without a header of its own carries on the one before it (Word's Link to Previous): the last section's
-        // header is the nearest one defined at or before it
-        let ref = null;
-        for (let k = sects.length - 1; k >= 0 && !ref; k--) ref = kids(sects[k], kind + 'Reference').find((r) => at(r, 'type') === 'default') || null;
-        for (let k = sects.length - 1; k >= 0 && !ref; k--) ref = kids(sects[k], kind + 'Reference')[0] || null;
-        if (!ref) continue;
-        const rel = rels[ref.getAttributeNS(R, 'id')];
-        if (!rel) continue;
-        const path = resolvePath('word/', rel.target);
-        const txt = await z.text(path);
-        if (!txt) continue;
-        const hd = parseXML(txt).documentElement;
-        const hrels = await loadRels(z, path.replace(/([^/]+)$/, '_rels/$1.rels'));
-        const out = normalizeZ(await convertBlocks(hd, Object.assign({}, ctx, { rels: hrels, base: path.replace(/[^/]+$/, ''), bmk: null }))).replace(MARK_RE, '');
-        if (kind === 'header') header = out; else footer = out;
-      }
     }
+    // the last section's headers, footers and page numbers are the document's (after a section break, one it has not got
+    // shows the section before's: Link to Previous)
+    const lastP: SectProps = (ctx as any).sectAcc || { hf: {} };
+    header = lastP.hf.header != null ? lastP.hf.header : '';
+    footer = lastP.hf.footer != null ? lastP.hf.footer : '';
+    const sx: any = {}, shf: any = {};
+    ['headerFirst', 'footerFirst', 'headerEven', 'footerEven'].forEach((k) => { if (lastP.hf[k] != null) shf[k] = lastP.hf[k]; });
+    if (Object.keys(shf).length) sx.hf = shf;
+    const link = (ctx as any).sectBreaks ? ['header', 'footer'].filter((k) => lastP.hf[k] == null) : [];
+    if (link.length) sx.link = link;
+    if (lastP.titlePg) sx.titlePg = true;
+    if (lastP.pgFmt) sx.pgFmt = lastP.pgFmt;
+    if (lastP.pgStart != null) sx.pgStart = lastP.pgStart;
+    if (Object.keys(sx).length) s.sect = sx;
+    if (setTxt && /<w:evenAndOddHeaders(?![^>]*w:val="(?:0|false|off)")[^>]*\/?>/.test(setTxt)) s.evenOdd = true; // Different Odd & Even Pages
     let title = '';
     const core = await z.text('docProps/core.xml');
     if (core) { const m = /<dc:title>([^<]*)<\/dc:title>/.exec(core); if (m) title = m[1]; }
@@ -1704,7 +1764,28 @@ namespace App {
         nodes.forEach((x) => sec.appendChild(x));
       }
       const next = ctx.sects[ctx.sects.indexOf(sp) + 1];
-      if (next && /^(nextPage|oddPage|evenPage)$/.test(at(kid(next, 'type'), 'val') || 'nextPage') && frag.childNodes.length && !(frag.lastElementChild && frag.lastElementChild.classList.contains('page-break'))) frag.appendChild(pageBreakEl());
+      if (ctx.sectProps && App.sections) {
+        // Word's sections as Qalam's: a section break where the next one starts on a new page (or an even or odd one), or
+        // has headers, page numbers or Different First Page of its own; else (only its columns differ) the two are one
+        const SX = App.sections, mine: SectProps = ctx.sectProps.get(sp) || { hf: {} };
+        ctx.sectAcc = ctx.sectAcc ? accMerge(ctx.sectAcc, mine) : SX.copy(mine);
+        if (next) {
+          const tp = at(kid(next, 'type'), 'val') || 'nextPage';
+          const start = { continuous: 'cont', evenPage: 'even', oddPage: 'odd', nextColumn: 'cont' }[tp] || 'next';
+          const theirs: SectProps = ctx.sectProps.get(next) || { hf: {} };
+          if (start !== 'cont' || sectDiffers(mine, theirs)) {
+            if (start !== 'cont' && frag.lastElementChild && frag.lastElementChild.classList.contains('page-break')) frag.lastElementChild.remove(); // the break is the new page
+            const b = document.createElement('div');
+            b.className = 'sect-break';
+            b.setAttribute('contenteditable', 'false');
+            b.setAttribute('data-type', start);
+            b.setAttribute('data-sect', SX.serialize(ctx.sectAcc));
+            frag.appendChild(b);
+            ctx.sectAcc = null;
+            ctx.sectBreaks++;
+          }
+        }
+      } else if (next && /^(nextPage|oddPage|evenPage)$/.test(at(kid(next, 'type'), 'val') || 'nextPage') && frag.childNodes.length && !(frag.lastElementChild && frag.lastElementChild.classList.contains('page-break'))) frag.appendChild(pageBreakEl());
       secStart = frag.childNodes.length;
     };
     const flushDrop = () => { if (!drop) return; const p0 = document.createElement('p'); p0.appendChild(drop); frag.appendChild(p0); drop = null; };
@@ -1728,7 +1809,7 @@ namespace App {
           }
           const info = paraInfo(node, ctx);
           if (info.pageBreakBefore && container.localName === 'body' && !frag.firstChild) info.pageBreakBefore = false; // no blank first page
-          if (info.pageBreakBefore && frag.lastElementChild && frag.lastElementChild.classList.contains('page-break')) info.pageBreakBefore = false; // already on a new page (a section break)
+          if (info.pageBreakBefore && frag.lastElementChild && (frag.lastElementChild.classList.contains('page-break') || (frag.lastElementChild.classList.contains('sect-break') && frag.lastElementChild.getAttribute('data-type') !== 'cont'))) info.pageBreakBefore = false; // already on a new page (a section break)
           const els = await convertParagraph(node, info, ctx);
           if (info.dropCap && els.length && /^(P|H[1-6])$/.test(els[els.length - 1].tagName)) {
             flushDrop();
@@ -1796,6 +1877,21 @@ namespace App {
     if (isBody) endSection(kid(container, 'sectPr') || ctx.sects[ctx.sects.length - 1]); // the last section
     if (isBody && ctx.bmk) resolveRefs(frag); // cross-references: to the elements their bookmarks are on
     return frag.innerHTML;
+  }
+
+  /* ---- sections (sections.ts) ---- */
+  const PG_FMT_IN = { decimal: 'decimal', numberInDash: 'dash', lowerLetter: 'lower-alpha', upperLetter: 'upper-alpha', lowerRoman: 'lower-roman', upperRoman: 'upper-roman', hindiNumbers: 'arabic-indic', arabicAlpha: 'arabic-alpha', arabicAbjad: 'arabic-abjad' };
+  const PG_FMT_OUT = { dash: 'numberInDash', 'lower-alpha': 'lowerLetter', 'upper-alpha': 'upperLetter', 'lower-roman': 'lowerRoman', 'upper-roman': 'upperRoman', 'arabic-indic': 'hindiNumbers', 'arabic-alpha': 'arabicAlpha', 'arabic-abjad': 'arabicAbjad' };
+  /** Whether a Word section needs a section break before it in Qalam, beyond its columns: headers or footers of its own,
+   *  another Different First Page or page number format, or its own first page number. */
+  function sectDiffers(a: SectProps, b: SectProps) {
+    return Object.keys(b.hf).length > 0 || !!a.titlePg !== !!b.titlePg || (a.pgFmt || '') !== (b.pgFmt || '') || b.pgStart != null;
+  }
+  /** Two Word sections that are one section in Qalam: the first one's settings, with headers the later one adds. */
+  function accMerge(acc: SectProps, p: SectProps): SectProps {
+    const out = App.sections.copy(acc);
+    Object.keys(p.hf).forEach((k) => { if (out.hf[k] == null) out.hf[k] = p.hf[k]; });
+    return out;
   }
 
   /** Fields opened minus fields closed in a paragraph. */

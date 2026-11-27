@@ -42,6 +42,9 @@ namespace App {
     /** Space kept free at the bottom of each page for its footnotes (px), from App.notes.plan. */
     noteRes: [] as number[],
     _tocAgain: false,
+    /** The sections (sections.ts) and, after the last layout, each page's sections and number. */
+    secs: [] as Section[],
+    pageInfo: [] as PageInfo[],
 
     init() {
       workspace = $('workspace'); zoomer = $('zoomer'); docroot = $('docroot'); sheets = $('sheets');
@@ -62,7 +65,7 @@ namespace App {
       docroot.addEventListener('mousedown', (e) => this.onMouseDown(e));
       App.on('selection', U.rafThrottle(() => this.drawRuler()));
       App.on('lang', () => {
-        docroot.style.setProperty('--pb-label', JSON.stringify(t('cmd.pageBreak'))); docroot.style.setProperty('--cb-label', JSON.stringify(t('cmd.colBreak')));
+        this.breakLabels();
         editor.setAttribute('lang', App.i18n.textLang(App.doc.settings.dir === 'ltr' ? 'ltr' : 'rtl'));   // left-to-right text follows the interface (German or English)
         this._hfVersion++;
         this.renderSheets();
@@ -70,6 +73,12 @@ namespace App {
       if (App.prefs.get('showMarks', false)) docroot.classList.add('show-marks');
     },
 
+    /** What Show/Hide ¶ writes on breaks, in the interface's language. */
+    breakLabels() {
+      const v = (name, key) => docroot.style.setProperty(name, JSON.stringify(t(key)));
+      v('--pb-label', 'cmd.pageBreak'); v('--cb-label', 'cmd.colBreak');
+      v('--sb-next', 'sect.markNext'); v('--sb-cont', 'sect.markCont'); v('--sb-even', 'sect.markEven'); v('--sb-odd', 'sect.markOdd');
+    },
     /** Paper size in points, orientation applied. */
     paperPt() {
       const s = App.doc.settings;
@@ -94,7 +103,7 @@ namespace App {
       editor.style.fontFamily = fontStack(s.font || 'Arial');
       editor.style.fontSize = (s.fontSize || 14) + 'pt';
       editor.style.tabSize = s.tabStop > 0 ? s.tabStop + 'pt' : ''; // a Word file's default tab stops (else every 0.5 inch)
-      docroot.style.setProperty('--pb-label', JSON.stringify(t('cmd.pageBreak'))); docroot.style.setProperty('--cb-label', JSON.stringify(t('cmd.colBreak')));
+      this.breakLabels();
       const g = (this.g = this.geom());
       if (this.view === 'web') {
         const mw = this.markupWidth(), left = mw && App.comments.side() === 'left';
@@ -135,10 +144,12 @@ namespace App {
         docroot.style.height = h + 'px';
         this.applyZoom();
         if (N) N.placeFoot();
+        if (App.sections) { this.secs = App.sections.list(); this.pageInfo = [{ hs: 0, fs: 0, first: true, firstF: true, num: 1 }]; }
         App.emit('layout');
         return;
       }
       const g = this.g;
+      const secs = App.sections ? App.sections.list() : null; // section breaks: a new page, a blank one for an even or odd page
       this.clearArtifacts();
       let count = Math.max(this.floatCount, Math.ceil(editor.offsetHeight / g.CH) + 3, 4);
       let excl = this._excl || [], pages = this.pages;
@@ -153,9 +164,11 @@ namespace App {
           this._excl = excl;
           this.buildFloats(count, suppressed);
           const kids = editor.children;
+          const sst = secs && App.sections.state(secs);
           for (let i = 0; i < kids.length; i++) {
             const el = kids[i];
-            if (el.classList.contains('page-break') || el.classList.contains('col-break')) this.layoutBreak(el, g); // a column break outside columns: the next page
+            if (sst && el.classList.contains('sect-break')) App.sections.layoutBreak(el, g, sst);
+            else if (el.classList.contains('page-break') || el.classList.contains('col-break')) this.layoutBreak(el, g); // a column break outside columns: the next page
             else if (el.tagName === 'TABLE') this.layoutTable(el, g, suppressed);
             else if (App.columns && el.classList.contains('cols') && !el.classList.contains('q-colfrag')) App.columns.layout(el, g, (k) => (this.noteRes && this.noteRes[k]) || 0); // columns: a box per page
           }
@@ -175,6 +188,7 @@ namespace App {
         this.clearArtifacts();
       }
       this.pages = pages;
+      if (secs) { this.secs = secs; this.pageInfo = App.sections.pages(pages, g, secs); } // each page's header, footer and number
       this.renderSheets();
       if (N) N.placeFoot();
       // a table of contents' page numbers and cross-references to pages, now that the pages are known; once more if that
@@ -293,7 +307,7 @@ namespace App {
     stripArtifacts(c) {
       c.querySelectorAll('tr.pg-spacer').forEach((n) => n.remove());
       c.querySelectorAll('[data-pg]').forEach((n) => { n.style.removeProperty('margin-top'); n.removeAttribute('data-pg'); if (!n.getAttribute('style')) n.removeAttribute('style'); });
-      c.querySelectorAll('.page-break, .col-break').forEach((n) => { n.style.removeProperty('height'); if (!n.getAttribute('style')) n.removeAttribute('style'); });
+      c.querySelectorAll('.page-break, .col-break, .sect-break').forEach((n) => { n.style.removeProperty('height'); if (!n.getAttribute('style')) n.removeAttribute('style'); });
       c.querySelectorAll('.q-mark').forEach((n) => n.remove());
       c.querySelectorAll('.q-selected').forEach((n) => { n.classList.remove('q-selected'); if (!n.className) n.removeAttribute('class'); });
       c.querySelectorAll('.cmt-on').forEach((n) => n.classList.remove('cmt-on'));
@@ -319,6 +333,7 @@ namespace App {
       const g = this.g;
       if (this.view === 'web' || !g) return;
       const n = this.pages;
+      if (App.sections) this.secs = App.sections.list(); // the headers' contents as they are now
       while (sheets.children.length < n) sheets.appendChild(this.makeSheet());
       while (sheets.children.length > n) {
         const s = sheets.lastChild;
@@ -345,10 +360,26 @@ namespace App {
       return sh;
     },
 
+    /** Which header or footer a page shows (sections.ts): its section, which of the section's headers, the section that
+     *  has it (Link to Previous), and its HTML. */
+    hfOf(i, kind) {
+      const info = this.pageInfo[i], secs = this.secs;
+      if (!App.sections || !info || !secs.length) return { sec: 0, v: kind, src: 0, html: App.doc[kind] || '' };
+      const v = App.sections.variant(secs, info, kind), sec = Math.min(kind === 'header' ? info.hs : info.fs, secs.length - 1);
+      const r = App.sections.resolve(secs, sec, v);
+      return { sec, v, src: r.src, html: r.html };
+    },
+    /** A page's number as its header shows it (tables of contents, cross-references to pages). */
+    pageLabel(i) {
+      const info = this.pageInfo[i];
+      return info && App.sections && this.secs.length ? App.sections.label(this.secs, info) : String(i + 1);
+    },
     renderHF(sh, i, n) {
       const g = this.g, s = App.doc.settings;
+      const multi = this.secs.length > 1;
       for (const el of sh.querySelectorAll('.hf')) {
         const kind = el.dataset.kind;
+        const hf = this.hfOf(i, kind);
         el.style.left = g.ML + 'px';
         el.style.width = g.CW + 'px';
         if (kind === 'header') { el.style.top = g.HD + 'px'; el.style.bottom = ''; el.style.maxHeight = Math.max(20, g.MT - g.HD) + 'px'; }
@@ -357,11 +388,21 @@ namespace App {
         el.style.fontFamily = fontStack(s.font || 'Arial');
         el.style.fontSize = (s.fontSize || 14) + 'pt';
         el.style.tabSize = s.tabStop > 0 ? s.tabStop + 'pt' : '';
-        el.dataset.label = t('hf.' + kind);
-        if (el !== App.editor.hfActive && el.dataset.v !== String(this._hfVersion)) {
-          el.innerHTML = App.doc[kind] || '';
-          el.dataset.v = String(this._hfVersion);
-          if (App.tableStyles) App.tableStyles.decorateAll(el);
+        // Word's tab on the header being edited: First Page Header, Even Page Header, Odd Page Header, -Section 2-, and
+        // Same as Previous when the section shows the one before's
+        const vk = hf.v.replace(/^(header|footer)/, '') || (s.evenOdd ? 'Odd' : '');
+        el.dataset.label = t('hf.' + kind + vk) + (multi ? ' ' + t('hf.section', { n: hf.sec + 1 }) : '');
+        const linked = multi && hf.sec > 0 && this.secs[hf.sec].props.hf[hf.v] == null;
+        if (linked) el.dataset.same = t('hf.same'); else delete el.dataset.same;
+        const key = this._hfVersion + ':' + hf.src + ':' + hf.v;
+        if (el !== App.editor.hfActive) {
+          Object.assign(el.dataset, { sec: String(hf.sec), var: hf.v, src: String(hf.src) });
+          if (el.dataset.v !== key || el._hfHtml !== hf.html) { // drawn again when what it shows changed
+            el.innerHTML = hf.html;
+            el.dataset.v = key;
+            el._hfHtml = hf.html;
+            if (App.tableStyles) App.tableStyles.decorateAll(el);
+          }
         }
         this.fillFields(el, i, n);
         if (App.tabStops) App.tabStops.layout(el); // a header's tab stops (Word's Header style: centre and right)
@@ -369,7 +410,9 @@ namespace App {
     },
 
     fillFields(el, i, n) {
-      el.querySelectorAll('.fld-page').forEach((f) => { if (f.textContent !== String(i + 1)) f.textContent = String(i + 1); });
+      const info = this.pageInfo[i];
+      const pg = info && App.sections && this.secs.length ? App.sections.label(this.secs, info, el.dataset && el.dataset.kind === 'footer' ? 'footer' : 'header') : String(i + 1);
+      el.querySelectorAll('.fld-page').forEach((f) => { if (f.textContent !== pg) f.textContent = pg; });
       el.querySelectorAll('.fld-pages').forEach((f) => { if (f.textContent !== String(n)) f.textContent = String(n); });
     },
 
@@ -399,11 +442,10 @@ namespace App {
       el.removeAttribute('contenteditable');
       ed.hfActive = null;
       docroot.classList.remove('hf-editing');
-      ['header', 'footer'].forEach((k) => {
-        const d = document.createElement('div');
-        d.innerHTML = App.doc[k] || '';
-        if (!d.textContent.trim() && !d.querySelector('img,.fld-page,.fld-pages,table')) App.doc[k] = '';
-      });
+      if (!el.textContent.trim() && !el.querySelector('img,.fld-page,.fld-pages,table,.shape')) { // nothing in it: empty, not an empty paragraph
+        if (App.sections && el.dataset.var) App.sections.setHF(+el.dataset.src || 0, el.dataset.var, '');
+        else App.doc[el.dataset.kind] = '';
+      }
       this._hfVersion++;
       this.renderSheets();
       if (!silent) { App.history.commit(); ed.focus(); }
@@ -420,12 +462,20 @@ namespace App {
       c.querySelectorAll('.fld-page,.fld-pages').forEach((f) => { f.textContent = '1'; });
       if (App.tableStyles) App.tableStyles.strip(c);
       if (App.tabStops) App.tabStops.unwrap(c);
-      App.doc[kind] = c.innerHTML;
+      const html = c.innerHTML;
+      if (App.sections && el.dataset.var) App.sections.setHF(+el.dataset.src || 0, el.dataset.var, html); // the section that has it
+      else App.doc[kind] = html;
+      if (App.sections) this.secs = App.sections.list();
       this._hfVersion++;
       const n = sheets.children.length;
       Array.from(sheets.children).forEach((sh, i) => {
         const o = sh.querySelector('.hf-' + kind);
-        if (o !== el) { o.innerHTML = App.doc[kind]; o.dataset.v = String(this._hfVersion); if (App.tableStyles) App.tableStyles.decorateAll(o); }
+        if (o !== el && o.dataset.src === el.dataset.src && o.dataset.var === el.dataset.var) { // the pages that show the same one
+          o.innerHTML = html;
+          o.dataset.v = this._hfVersion + ':' + o.dataset.src + ':' + o.dataset.var;
+          o._hfHtml = html;
+          if (App.tableStyles) App.tableStyles.decorateAll(o);
+        }
         this.fillFields(o, i, n);
       });
     },
@@ -434,7 +484,10 @@ namespace App {
     setHF(kind, html) {
       if (App.editor.hfActive) this.exitHF(true);
       App.history.before();
-      App.doc[kind] = html;
+      if (App.sections && this.pageInfo.length) { // the one the current page shows (Link to Previous: the section that has it)
+        const hf = this.hfOf(Math.max(0, this.currentPage() - 1), kind);
+        App.sections.setHF(hf.src, hf.v, html);
+      } else App.doc[kind] = html;
       this._hfVersion++;
       this.renderSheets();
       App.history.commit();
@@ -443,14 +496,25 @@ namespace App {
     pageNumber(pos) {
       const ar = App.doc.settings.dir === 'rtl';
       const fld = '<span class="fld-page" contenteditable="false">1</span>';
-      if (pos === 'remove') {
-        ['header', 'footer'].forEach((k) => {
+      if (pos === 'remove') { // from every header and footer of every section
+        if (App.editor.hfActive) this.exitHF(true);
+        const strip = (html) => {
           const d = document.createElement('div');
-          d.innerHTML = App.doc[k] || '';
+          d.innerHTML = html || '';
           d.querySelectorAll('.fld-page,.fld-pages').forEach((f) => f.remove());
           d.querySelectorAll('p').forEach((p) => { if (!p.textContent.trim().replace(/^(الصفحة|من|Page|of|Seite|von|\s)+$/g, '') && !p.querySelector('img')) p.remove(); });
-          this.setHF(k, d.innerHTML.trim());
+          return d.innerHTML.trim();
+        };
+        App.history.before();
+        if (App.sections) App.sections.list().forEach((sec) => {
+          const p = App.sections.copy(sec.props);
+          App.sections.KINDS.forEach((k) => { if (p.hf[k] != null) p.hf[k] = strip(p.hf[k]); });
+          App.sections.write(sec, p);
         });
+        else ['header', 'footer'].forEach((k) => { App.doc[k] = strip(App.doc[k]); });
+        this._hfVersion++;
+        this.paginate();
+        App.history.commit();
         return;
       }
       const [where, align] = pos.split('-');
@@ -706,6 +770,8 @@ namespace App {
     setPageSettings: { label: 'cmd.pageSetup', icon: 'margins', run: (obj) => setPage((s) => Object.assign(s, obj)) },
     editHeader: { label: 'cmd.editHeader', icon: 'header', run: () => L.enterHF('header', L.currentPage() - 1) },
     editFooter: { label: 'cmd.editFooter', icon: 'footer', run: () => L.enterHF('footer', L.currentPage() - 1) },
+    headerDist: { label: 'hf.headerDist', run: (v) => setPage((s) => { s.headerDist = Math.max(0, +v || 0); }), value: () => (App.doc.settings.headerDist != null ? App.doc.settings.headerDist : 36) },
+    footerDist: { label: 'hf.footerDist', run: (v) => setPage((s) => { s.footerDist = Math.max(0, +v || 0); }), value: () => (App.doc.settings.footerDist != null ? App.doc.settings.footerDist : 36) },
     removeHeader: { label: 'cmd.removeHeader', icon: 'trash', run: () => L.setHF('header', '') },
     removeFooter: { label: 'cmd.removeFooter', icon: 'trash', run: () => L.setHF('footer', '') },
     pageNumber: { label: 'cmd.pageNumber', tip: 'tip.pageNumber', icon: 'pageNumber', run: (pos) => L.pageNumber(pos || 'bottom-center') },

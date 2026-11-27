@@ -382,7 +382,7 @@ namespace App {
     const b = st.block;
     if (!b || /^(TD|TH)$/.test(b.tagName)) return;
     const TS = App.tabStops;
-    const blocks = (Sel.blocks() || []).filter((x) => /^(P|H[1-6]|LI|PRE|BLOCKQUOTE|DIV)$/.test(x.tagName) && !x.classList.contains('page-break'));
+    const blocks = (Sel.blocks() || []).filter((x) => /^(P|H[1-6]|LI|PRE|BLOCKQUOTE|DIV)$/.test(x.tagName) && !x.matches('.page-break, .sect-break'));
     if (!blocks.includes(b)) blocks.unshift(b);
     let stops: TabStop[] = TS.of(b);
     const fmtPos = (pt) => `${U.round(cmUnits() ? U.ptToCm(pt) : pt / 72, 2)} ${unitLabel()}`;

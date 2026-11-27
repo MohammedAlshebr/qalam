@@ -212,6 +212,19 @@ namespace App {
         dst.appendChild(sec);
         continue;
       }
+      if (tag === 'DIV' && /(^|\s)sect-break(\s|$)/.test(klass) && App.sections) { // a section break: how the next section starts, this one's settings
+        if (ctx.inNote) continue;
+        const S = App.sections, sb = document.createElement('div');
+        sb.className = 'sect-break';
+        sb.setAttribute('contenteditable', 'false');
+        const tp = n.getAttribute('data-type');
+        sb.setAttribute('data-type', S.STARTS.includes(tp) ? tp : 'next');
+        const sp = ctx.own ? S.parse(n.getAttribute('data-sect')) : { hf: {} }; // its headers and footers cleaned like the rest
+        S.KINDS.forEach((k) => { if (sp.hf[k] != null) sp.hf[k] = sanitize.fragmentToHTML(sanitize.html(sp.hf[k], { own: true })).trim(); });
+        sb.setAttribute('data-sect', S.serialize(sp));
+        dst.appendChild(sb);
+        continue;
+      }
       if (tag === 'DIV' && /(^|\s)col-break(\s|$)/.test(klass)) {
         const cb = document.createElement('div');
         cb.className = 'col-break';

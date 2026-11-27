@@ -113,7 +113,7 @@ namespace App {
           const r = document.createRange();
           r.selectNodeContents(h);
           const first = Array.from(r.getClientRects()).find((x) => x.height > 0) || h.getBoundingClientRect(); // its first line
-          const n = String(U.clamp(Math.floor((first.top + first.height / 2 - fr.top) / z / L.g.STEP) + 1, 1, L.pages));
+          const n = L.pageLabel(U.clamp(Math.floor((first.top + first.height / 2 - fr.top) / z / L.g.STEP), 0, L.pages - 1)); // as the page shows its number (sections.ts)
           if (pg.textContent !== n) { pg.textContent = n; changed = true; }
         });
         if (changed && App.tabStops) App.tabStops.layout(toc);

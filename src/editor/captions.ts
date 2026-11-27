@@ -225,7 +225,7 @@ namespace App {
       C.refs().forEach((ref) => {
         if (ref.getAttribute('data-show') !== 'page') return;
         const tg = C.target(ref);
-        const txt = tg ? String(C.pageOf(tg)) : words().missing;
+        const txt = tg ? App.layout.pageLabel(C.pageOf(tg) - 1) : words().missing; // as the page shows its number
         if (ref.textContent !== txt) { ref.textContent = txt; changed = true; }
       });
       return changed;
@@ -494,7 +494,7 @@ namespace App {
         const mk = (s: string) => {
           const r = U.el('span', { class: 'fld-ref', contenteditable: 'false', 'data-ref': tg.id, 'data-show': s });
           if (link) r.setAttribute('data-link', '1');
-          r.textContent = (s === 'page' ? String(C.pageOf(tg)) : C.refText(r)) || '?';
+          r.textContent = (s === 'page' ? App.layout.pageLabel(C.pageOf(tg) - 1) : C.refText(r)) || '?';
           return r;
         };
         const frag = document.createDocumentFragment();

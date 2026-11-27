@@ -36,7 +36,7 @@ namespace App {
   /** The paragraphs a ruler change applies to: the selected ones (Word), else the one with the caret. */
   function targets(primary: HTMLElement | null): HTMLElement[] {
     let bs: HTMLElement[] = [];
-    try { bs = (Sel.blocks() || []).filter((b) => /^(P|H[1-6]|LI|PRE|BLOCKQUOTE|DIV)$/.test(b.tagName) && !b.classList.contains('page-break')); } catch (e) { bs = []; }
+    try { bs = (Sel.blocks() || []).filter((b) => /^(P|H[1-6]|LI|PRE|BLOCKQUOTE|DIV)$/.test(b.tagName) && !b.matches('.page-break, .sect-break')); } catch (e) { bs = []; }
     if (primary && !bs.includes(primary)) bs = [primary];
     return bs.filter((b) => b.isConnected);
   }

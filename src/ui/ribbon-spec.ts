@@ -73,7 +73,7 @@ namespace App {
       { label: t('pn.top'), icon: 'header', submenu: side('top') },
       { label: t('pn.bottom'), icon: 'footer', submenu: side('bottom') },
       { label: t('pn.withTotal'), icon: 'pageNumber', action: () => App.commands.exec('pageNumber', 'bottom-total') },
-      { type: 'sep' },
+      { type: 'sep' }, it('pageNumFormat'),
       { label: t('pn.remove'), icon: 'trash', action: () => App.commands.exec('pageNumber', 'remove') },
     ];
   };
@@ -226,7 +226,7 @@ namespace App {
       { id: 'pageSetup', label: 'grp.pageSetup', launcher: 'pageSetup', items: [
         { cmd: 'margins', size: 'big', menu: marginsMenu }, { cmd: 'orientation', size: 'big', menu: orientMenu },
         { cmd: 'pageSize', size: 'big', menu: sizeMenu }, { cmd: 'columns', size: 'big', menu: columnsMenu },
-        { cmd: 'breaks', size: 'big', menu: () => [it('pageBreak'), it('colBreak'), it('blankPage')] },
+        { cmd: 'breaks', size: 'big', menu: () => [{ type: 'head', label: t('brk.page') }, it('pageBreak'), it('colBreak'), it('blankPage'), { type: 'head', label: t('brk.section') }, it('sectNext'), it('sectCont'), it('sectEven'), it('sectOdd')] },
       ] },
       { id: 'indent', label: 'grp.indent', items: [{ type: 'col', items: [{ type: 'spin', cmd: 'indentStart', step: 'len' }, { type: 'spin', cmd: 'indentEnd', step: 'len' }] }] },
       { id: 'spacing', label: 'grp.spacing', items: [{ type: 'col', items: [{ type: 'spin', cmd: 'spaceBeforeValue', step: 6, unit: 'pt' }, { type: 'spin', cmd: 'spaceAfterValue', step: 6, unit: 'pt' }] }] },
@@ -286,6 +286,11 @@ namespace App {
     { id: 'hfTab', label: 'tab.headerFooter', contextual: (s) => !!s.hf, autoSelect: true, groups: [
       { id: 'hf', label: 'grp.headerFooter', items: [{ cmd: 'header', size: 'big', menu: headerMenu('header') }, { cmd: 'footer', size: 'big', menu: headerMenu('footer') }, { cmd: 'pageNumber', size: 'big', menu: pageNumberMenu }] },
       { id: 'insert', label: 'grp.insert', items: [{ cmd: 'dateTime', size: 'big' }, { cmd: 'picture', size: 'big' }] },
+      // as in Word: to the header or footer, to the section before or after, Link to Previous; Different First Page, Different
+      // Odd & Even Pages; the header's and footer's distance from the page's edge
+      { id: 'nav', label: 'grp.navigation', items: [{ cmd: 'hfGoHeader', size: 'big' }, { cmd: 'hfGoFooter', size: 'big' }, { type: 'col', items: [{ cmd: 'hfPrev', label: true }, { cmd: 'hfNext', label: true }, { cmd: 'hfLink', label: true }] }] },
+      { id: 'options', label: 'grp.options', items: [{ type: 'col', items: [{ type: 'check', cmd: 'hfFirst' }, { type: 'check', cmd: 'hfOddEven' }] }] },
+      { id: 'position', label: 'grp.position', items: [{ type: 'col', items: [{ type: 'spin', cmd: 'headerDist', step: 'len' }, { type: 'spin', cmd: 'footerDist', step: 'len' }] }] },
       { id: 'close', label: 'grp.close', items: [{ cmd: 'closeHF', size: 'big' }] },
     ] },
     // Word's two table tabs: Table Design (styles, shading, borders) and Table Layout (rows, columns, cells)

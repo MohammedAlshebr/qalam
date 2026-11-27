@@ -245,6 +245,16 @@ reference points to (the caption, its label and number or its text, a heading, a
 fields with their switches, and a TOC \c field; a Word file's captions, cross-references and tables of figures open as
 live ones (a reference to anything else keeps its text).
 
+**Sections, headers and footers:** Layout › Breaks › Section Breaks inserts Next Page, Continuous, Even Page and Odd Page
+breaks, as in Word (an even or odd page break adds a blank page when the next page's number needs it). Each section has
+its own headers and footers, a first-page one (Different First Page) and, with Different Odd & Even Pages, even-page ones;
+a new section shows the one before's (Link to Previous, "Same as Previous" on the header's tab) until it is unlinked, and
+deleting a break keeps the headers. The Header & Footer tab has Go to Header/Footer, Previous, Next, Link to Previous,
+the two options and the header's and footer's distance from the edge. Page Number › Format Page Numbers sets a section's
+number format (1, - 1 -, a, A, i, I, ١، أ، أبجد) and Start at; tables of contents and cross-references show those numbers.
+Word files keep it all (section breaks and their types, header/footer references by type, titlePg, pgNumType,
+evenAndOddHeaders); a Word file's sections open as Qalam's. Not yet: a section's own orientation, margins or paper size.
+
 **Tables:** Insert › Table (grid picker or dialog). As in Word, two tabs show while the caret is in a table. Table Layout
 inserts and deletes rows and columns and merges and splits cells (Merge Cells joins the selected block of cells, Split
 Cells divides cells into columns and rows). Table Design has the table styles, cell shading and borders. Merged cells are
@@ -351,6 +361,7 @@ src/                      TypeScript sources (compiled to app/js/ — that folde
                           notes.ts (footnotes and endnotes: marks, numbering, the room on each page, editing, the dialog)
                           toc.ts (tables of contents and of figures: entries from the headings or captions, page numbers, dialogs)
                           captions.ts (captions: numbering, chapter numbers, labels, the dialogs; cross-references)
+                          sections.ts (section breaks, each section's headers and footers, Link to Previous, page numbers)
                           columns.ts (column sections: a multi-column box per page, split paragraphs, the dialog)
                           table-styles.ts (★ the table style library, Table Style Options, gallery thumbnails and preview)
                           track.ts (Track Changes, accept/reject, current user) · comments.ts (comments + side column)

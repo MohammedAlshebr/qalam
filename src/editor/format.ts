@@ -114,7 +114,7 @@ namespace App {
             F.setHeadNum(b, num, ch);
           }
           let target = b;
-          const convertible = /^(P|H[1-6]|DIV|PRE|BLOCKQUOTE)$/.test(b.tagName) && !(b.tagName === 'DIV' && b.classList.contains('page-break'));
+          const convertible = /^(P|H[1-6]|DIV|PRE|BLOCKQUOTE)$/.test(b.tagName) && !(b.tagName === 'DIV' && b.matches('.page-break, .sect-break'));
           if (convertible && b.tagName !== st.tag) {
             target = document.createElement(st.tag);
             for (const a of Array.from(b.attributes)) if (a.name !== 'class') target.setAttribute(a.name, a.value);

@@ -44,6 +44,7 @@ namespace App {
 .doc sub, .doc sup { font-size: 0.65em; line-height: 0; }
 .doc .page-break { height: 0; margin: 0; padding: 0; position: relative; user-select: none; -webkit-user-select: none; }
 .doc .col-break { height: 0; margin: 0; padding: 0; position: relative; user-select: none; -webkit-user-select: none; break-after: column; -webkit-column-break-after: always; }
+.doc .sect-break { height: 0; margin: 0; padding: 0; position: relative; user-select: none; -webkit-user-select: none; } /* a section break (sections.ts) */
 .doc .cols { margin: 0; } /* columns (columns.ts): a section, laid out one box per page; a paragraph split at a page edge goes on without its first-line indent */
 .doc .cols [data-cont] { margin-top: 0 !important; text-indent: 0 !important; }
 .doc .cols li[data-cont] { list-style: none; }
@@ -146,6 +147,12 @@ namespace App {
 .show-marks .doc [data-hidden] { display: inline; text-decoration: underline dotted #4a7fcb; }
 .show-marks .doc .col-break::before { content: var(--cb-label, "Column Break"); position: absolute; inset-inline: 0; top: 2px;
   border-top: 1px dotted #4a7fcb; color: #4a7fcb; font: 9pt -apple-system, sans-serif; text-align: center; line-height: 1; padding-top: 2px; }
+.show-marks .doc .sect-break::before { content: var(--sb-next, "Section Break (Next Page)"); position: absolute; inset-inline: 0; top: 2px;
+  border-top: 3px double #4a7fcb; color: #4a7fcb; font: 9pt -apple-system, sans-serif; text-align: center; line-height: 1; padding-top: 2px; }
+.show-marks .doc .sect-break[data-type="cont"] { min-height: 15px; }
+.show-marks .doc .sect-break[data-type="cont"]::before { content: var(--sb-cont, "Section Break (Continuous)"); }
+.show-marks .doc .sect-break[data-type="even"]::before { content: var(--sb-even, "Section Break (Even Page)"); }
+.show-marks .doc .sect-break[data-type="odd"]::before { content: var(--sb-odd, "Section Break (Odd Page)"); }
 .show-marks .doc .page-break::before { content: var(--pb-label, "Page Break"); position: absolute; inset-inline: 0; top: 2px;
   border-top: 1px dotted #4a7fcb; color: #4a7fcb; font: 9pt -apple-system, sans-serif; text-align: center; line-height: 1; padding-top: 2px; }
 .doc .fld-page, .doc .fld-pages { background: rgba(0,0,0,.06); border-radius: 2px; }
