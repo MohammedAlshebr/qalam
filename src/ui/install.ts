@@ -25,10 +25,10 @@ namespace App {
   const installed = () => (navigator as any).standalone === true
     || ['standalone', 'fullscreen', 'minimal-ui', 'window-controls-overlay'].some((m) => matchMedia('(display-mode: ' + m + ')').matches);
 
-  /* the buttons the steps name (Share, Safari's ⋯, Add to Home Screen, Android's ⋮ menu) and File › Install on a phone */
+  /* the buttons the steps name (Share, Safari's page menu, Add to Home Screen, Android's ⋮ menu) and File › Install on a phone */
   Object.assign(App.icons, {
     instShare: '<path d="M7.5 7.5H6.2A1.2 1.2 0 0 0 5 8.7v7.6a1.2 1.2 0 0 0 1.2 1.2h7.6a1.2 1.2 0 0 0 1.2-1.2V8.7a1.2 1.2 0 0 0-1.2-1.2h-1.3"/><path d="M10 2.5v9M7.3 5.2L10 2.5l2.7 2.7"/>',
-    instMore: '<circle class="f" cx="4.5" cy="10" r="1.5"/><circle class="f" cx="10" cy="10" r="1.5"/><circle class="f" cx="15.5" cy="10" r="1.5"/>',
+    instMore: '<path d="M4 6h12M4 10h12M4 14h8"/>', // Safari's page menu, in its address bar
     instAdd: '<rect x="3" y="3" width="14" height="14" rx="3.5"/><path d="M10 6.5v7M6.5 10h7"/>',
     instMenu: '<circle class="f" cx="10" cy="4.5" r="1.5"/><circle class="f" cx="10" cy="10" r="1.5"/><circle class="f" cx="10" cy="15.5" r="1.5"/>',
     installPhone: '<rect x="5.5" y="2" width="9" height="16" rx="2"/><path d="M8.8 15.5h2.4"/><path class="a" d="M10 5v6M7.8 8.8L10 11l2.2-2.2"/>',

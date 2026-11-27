@@ -57,35 +57,33 @@ namespace App {
     if (App.editor.el && !list.includes(App.editor.el)) list.push(App.editor.el);
     return list;
   };
-  /** Is the keyboard allowed to come up for the text? (inputmode="none" keeps it down, cursor and selection staying.) */
+  /** Is the keyboard up for the text (it was tapped)? While it is down the text has inputmode="none", for Android,
+   *  which would show it for a focus made by script. */
   function typing(on: boolean) {
     M.typing = on;
     hosts().forEach((h) => (on ? h.removeAttribute('inputmode') : h.setAttribute('inputmode', 'none')));
     document.body.classList.toggle('m-typing', on && !!document.activeElement && (document.activeElement as HTMLElement).isContentEditable);
+    paintSelection();
   }
-  /** Put the keyboard away, keeping the cursor and the selection in the text (blurring alone could drop them). */
-  function hideKeyboard() {
+  /** While the keyboard is down the text isn't focused (see the keyboard notes below), so the browser shows no selection:
+   *  the selection the commands work on is painted instead (CSS Custom Highlight API, ::highlight(m-sel) in ui.css). */
+  function paintSelection() {
+    const reg = (CSS as any).highlights, HL = (window as any).Highlight;
+    if (!reg || !HL) return;
+    const r = M.on && !M.typing ? App.sel.range() : null;
+    if (r && !r.collapsed) reg.set('m-sel', new HL(r.cloneRange())); else reg.delete('m-sel');
+  }
+  /** Let go of the text's focus, which puts the keyboard away; the selection is kept for the commands (Sel.saved). */
+  function release() {
     const a = document.activeElement as HTMLElement;
-    const r = App.sel.get();
-    const keep = r ? r.cloneRange() : null;
+    if (a && a.isContentEditable && document.getElementById('docroot').contains(a)) a.blur();
+  }
+  /** Put the keyboard away (Hide Keyboard, the ribbon sheet, a menu or a dialog opening). */
+  function hideKeyboard() {
     typing(false);
-    if (a && a.isContentEditable) {
-      a.blur();
-      a.focus({ preventScroll: true });
-      if (keep) App.sel.select(keep);
-    }
+    release();
+    paintSelection();
   }
-  /** A tap in the text: the keyboard comes up there (the tap is a user gesture, which phones need to show it). */
-  function showKeyboard(host: HTMLElement) {
-    const r = App.sel.get();
-    const keep = r ? r.cloneRange() : null;
-    if (document.activeElement === host) host.blur();
-    typing(true);
-    host.focus({ preventScroll: true });
-    if (keep) App.sel.select(keep);
-    document.body.classList.add('m-typing');
-  }
-
   /** Print Layout on a phone: the page as wide as the screen, as in Word. The zoom isn't kept as the computer's (prefs
    *  zoom), which it gets back when the phone layout ends. */
   function fitPage() {
@@ -103,6 +101,7 @@ namespace App {
     if (Math.abs(vv.scale - 1) > 0.01) return; // zoomed in with two fingers: leave the page as it is
     app.style.height = vv.height + 'px';
     app.style.transform = vv.offsetTop ? `translateY(${vv.offsetTop}px)` : '';
+    document.body.classList.toggle('m-kb-up', vv.height < window.innerHeight - 120); // the bar needs no room for the home bar then
   }
 
   const M = {
@@ -349,30 +348,57 @@ namespace App {
     });
   }
 
-  /* the keyboard: up for a tap in the text, away when it loses the focus (a dialog's field, the File tab…) */
-  document.addEventListener('click', (e) => {
-    if (!M.on) return;
-    const tgt = e.target as Element;
-    const host = tgt && tgt.closest ? tgt.closest('[contenteditable="true"]') as HTMLElement : null;
+  /* the keyboard. An iPhone shows it only when a tap itself focuses the text: never for a focus made by script, and a
+     tap in text that already has the focus just shows its Paste menu. So while the keyboard is down the text is not
+     focused: a command run from the bar, the ribbon or a menu focuses it for a moment (the editor does that), and it lets
+     go again straight after, while paintSelection keeps the selection in sight. The next tap then focuses the text the
+     way iOS expects, and the keyboard comes up; Android works the same way. A scroll instead of a tap changes nothing. */
+  /** The text a touch or click landed in (the document, or a header, footer or shape being edited), if any. */
+  function textHost(target: EventTarget): HTMLElement | null {
+    const node = target as Node, elt = node && node.nodeType === 1 ? node as Element : node && node.parentElement;
+    const host = elt && elt.closest ? elt.closest('[contenteditable="true"]') as HTMLElement : null;
     const page = document.getElementById('docroot');
-    if (!host || !page || !page.contains(host) || document.body.classList.contains('ink-mode')) return;
-    if (M.sheetOpen) M.sheet(false); // like Word: tapping the text puts the ribbon away and brings the keyboard
-    if (!M.typing || document.activeElement !== host) showKeyboard(host);
+    return host && page && page.contains(host) && !document.body.classList.contains('ink-mode') ? host : null;
+  }
+  let downAt = 0; // when a finger (or a mouse or pen) last went down on the text while the keyboard was down
+  document.addEventListener('pointerdown', (e) => {
+    if (!M.on || M.typing || !e.isPrimary || !textHost(e.target)) return;
+    downAt = Date.now();
+    hosts().forEach((h) => h.removeAttribute('inputmode')); // the focus this tap brings may show the keyboard
+  }, true);
+  document.addEventListener('pointercancel', () => { // the finger scrolled instead of tapping
+    if (!downAt) return;
+    downAt = 0;
+    if (M.on && !M.typing) typing(false);
+  }, true);
+  // like Word, tapping the text puts the ribbon sheet away: once the tap has focused the text (below), because an iPhone
+  // drops a tap's click when the page changes under the finger; later if the tap focused nothing
+  document.addEventListener('pointerup', (e) => {
+    if (downAt && M.sheetOpen && textHost(e.target)) setTimeout(() => { if (M.sheetOpen && !M.typing) M.sheet(false); }, 450);
+  }, true);
+  document.addEventListener('focusin', (e) => {
+    const host = e.target as HTMLElement;
+    if (!M.on || !host.isContentEditable || !textHost(host)) return;
+    if (downAt && Date.now() - downAt < 3000) { // a tap: the keyboard comes up
+      downAt = 0;
+      typing(true);
+      if (M.sheetOpen) M.sheet(false);
+      return;
+    }
+    if (!M.typing) setTimeout(() => { if (M.on && !M.typing && document.activeElement === host) { release(); paintSelection(); } }, 0); // a script: let go again
+  }, true);
+  document.addEventListener('focusout', (e) => {
+    if (M.on && (e.target as HTMLElement).isContentEditable) { typing(false); document.body.classList.remove('m-typing'); }
   }, true);
   // the Navigation pane covers the screen on a phone: a heading picked there closes it, so you land on the heading
   document.addEventListener('click', (e) => {
     if (M.on && (e.target as Element).closest && (e.target as Element).closest('#navpane .np-item')) setTimeout(() => App.navpane.toggle(false), 0);
   });
-  document.addEventListener('focusout', (e) => {
-    if (M.on && (e.target as HTMLElement).isContentEditable) { typing(false); document.body.classList.remove('m-typing'); }
-  }, true);
-  document.addEventListener('focusin', (e) => {
-    if (M.on && (e.target as HTMLElement).isContentEditable) document.body.classList.toggle('m-typing', M.typing);
-  }, true);
 
   /* the bar and the sheet show the selection's formatting; the view picked on the phone is kept for it */
   App.on('selection', U.rafThrottle(() => {
     if (!M.on) return;
+    paintSelection();
     App.ribbon.sync(barControls);
     if (M.sheetOpen) { M.tabs(); App.ribbon.sync(sheetControls); }
   }));

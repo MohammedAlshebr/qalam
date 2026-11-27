@@ -36,7 +36,9 @@ body { font: 13px/1.35 var(--font-ui); color: var(--fg); background: var(--chrom
 html[lang="ar"] body { font-size: 13.5px; }
 button { font-family: inherit; }
 button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-#app { display: flex; flex-direction: column; height: 100vh; position: relative; }
+#app { display: flex; flex-direction: column; height: 100vh; position: relative;
+  /* an iPad's Home Screen app (viewport-fit=cover in index.html): clear of the status bar, the home bar and the notch */
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
 .ic { width: 18px; height: 18px; flex: none; display: block; direction: ltr; }
 .ic .f { fill: currentColor; stroke: none; }
 .ic .a { stroke: var(--ic-accent); }
@@ -679,12 +681,14 @@ body.phone #titlebar, body.phone #tabbar, body.phone #ribbon, body.phone #ruler,
 html:has(body.phone), body.phone { overscroll-behavior: none; } /* no pull-to-refresh reloading the page */
 /* the app fills the screen (on an iPhone, mobile.ts sizes it to what the keyboard leaves visible); it holds its fixed
    children, such as the comments panel, so they stay above the keyboard too */
-body.phone #app { position: fixed; top: 0; left: 0; right: 0; height: 100dvh; contain: layout; }
+body.phone #app { position: fixed; top: 0; left: 0; right: 0; height: 100dvh; contain: layout; padding-top: 0; padding-bottom: 0; } /* the bars keep clear of the status bar and home bar themselves */
 body.phone #workspace { overscroll-behavior: contain; }
 body.phone.view-web #zoomer { margin: 0 auto 24px; } /* Mobile View: the text starts right under the top bar */
 body.phone .tooltip { display: none !important; } /* hover tips: a finger has no hover */
+/* the selection while the keyboard is down (the text isn't focused then, so the browser draws none: ui/mobile.ts) */
+::highlight(m-sel) { background-color: rgba(0, 120, 215, .3); }
 /* top bar: File, the name, Undo, Redo, Find, More */
-body.phone #m-top { display: flex; align-items: center; gap: 0; height: 50px; flex: none; padding: 0 4px; background: var(--titlebar-bg); color: var(--titlebar-fg); user-select: none; -webkit-user-select: none; }
+body.phone #m-top { display: flex; align-items: center; gap: 0; height: calc(50px + env(safe-area-inset-top, 0px)); flex: none; padding: env(safe-area-inset-top, 0px) 4px 0; background: var(--titlebar-bg); color: var(--titlebar-fg); user-select: none; -webkit-user-select: none; }
 .m-ic { width: 44px; height: 44px; flex: none; display: flex; align-items: center; justify-content: center; padding: 0; border: none; border-radius: 12px; background: none; color: inherit; }
 .m-ic .ic { width: 22px; height: 22px; }
 .m-ic:active { background: rgba(127,127,127,.22); }
@@ -694,6 +698,7 @@ body.phone #m-top { display: flex; align-items: center; gap: 0; height: 50px; fl
 /* formatting bar at the bottom (above the keyboard while typing) */
 body.phone #m-bar { display: flex; align-items: center; gap: 2px; height: calc(54px + env(safe-area-inset-bottom, 0px)); flex: none; padding: 0 4px env(safe-area-inset-bottom, 0px); background: var(--ribbon-bg); border-top: 1px solid var(--sep); }
 body.phone #m-bar[hidden] { display: none; }
+body.phone.m-kb-up #m-bar { height: 54px; padding-bottom: 0; } /* on the keyboard: no room for the home bar under it */
 .m-bar-scroll { flex: 1; min-width: 0; display: flex; align-items: center; gap: 2px; overflow-x: auto; scrollbar-width: none; }
 .m-bar-scroll::-webkit-scrollbar { display: none; }
 #m-bar .rbtn { height: 44px; min-width: 44px; padding: 0 8px; border-radius: 12px; flex: none; }
@@ -787,21 +792,21 @@ body.phone .list-lib .lib-item, body.phone .sym-grid .sym { min-width: 44px; min
 body.phone .dlg-back { align-items: flex-end; }
 body.phone .dlg { width: 100% !important; max-width: 100%; max-height: 90dvh; border-width: 1px 0 0; border-radius: 18px 18px 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
 body.phone .dlg-back.modeless { align-items: flex-start; padding-top: 0; }
-body.phone .dlg-back.modeless .dlg { border-width: 0 0 1px; border-radius: 0 0 18px 18px; }
+body.phone .dlg-back.modeless .dlg { border-width: 0 0 1px; border-radius: 0 0 18px 18px; padding-top: env(safe-area-inset-top, 0px); }
 body.phone .dlg-title { cursor: default; padding-top: 14px; font-size: 16px; }
 body.phone .dlg-x { width: 40px; height: 40px; }
 body.phone .dlg-foot .btn { height: 42px; padding: 0 20px; font-size: 15px; border-radius: 10px; }
 body.phone .dlg input, body.phone .dlg select, body.phone .dlg textarea { font-size: 16px; } /* iOS zooms into smaller fields */
 /* File: the pages as a row of tabs at the top, each page across the screen */
 body.phone #backstage { flex-direction: column; }
-body.phone .bs-nav { width: auto; height: 54px; flex-direction: row; align-items: center; padding: 0 4px; overflow-x: auto; scrollbar-width: none; }
+body.phone .bs-nav { width: auto; height: calc(54px + env(safe-area-inset-top, 0px)); flex-direction: row; align-items: center; padding: env(safe-area-inset-top, 0px) calc(4px + env(safe-area-inset-right, 0px)) 0 calc(4px + env(safe-area-inset-left, 0px)); overflow-x: auto; scrollbar-width: none; }
 body.phone .bs-nav::-webkit-scrollbar { display: none; }
 body.phone .bs-back { width: 44px; height: 44px; margin: 0 2px; flex: none; }
 body.phone .bs-back .ic { width: 26px; height: 26px; }
 body.phone .bs-item { height: 44px; flex: none; gap: 8px; padding: 0 12px; border-radius: 10px; font-size: 15px; }
 body.phone .bs-item .ic { display: none; }
 body.phone .bs-spacer { display: none; }
-body.phone .bs-main { padding: 18px 16px 24px; }
+body.phone .bs-main { padding: 18px calc(16px + env(safe-area-inset-right, 0px)) calc(24px + env(safe-area-inset-bottom, 0px)) calc(16px + env(safe-area-inset-left, 0px)); }
 body.phone .bs-h1 { margin-bottom: 14px; font-size: 26px; }
 body.phone .tpl-bar { top: -18px; margin: -8px -16px 4px; padding: 8px 16px 10px; }
 body.phone .tpl-search { width: 100%; height: 42px; font-size: 16px; }
@@ -816,7 +821,7 @@ body.phone .fmt-grid { grid-template-columns: 1fr; }
 body.phone .props th { width: 40%; }
 body.phone .opt-row { flex-wrap: wrap; gap: 8px; }
 /* panes: the Navigation pane covers the screen; comments show in a panel above the formatting bar, not beside the text */
-body.phone #navpane { position: fixed; inset: 0; z-index: 30; width: auto; border: none; }
+body.phone #navpane { position: fixed; inset: 0; z-index: 30; width: auto; border: none; padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px); }
 body.phone .np-head { font-size: 17px; padding: 8px 6px 6px 16px; padding-inline: 16px 6px; }
 body.phone .np-x { width: 44px; height: 44px; }
 body.phone .np-x .ic { width: 18px; height: 18px; }
