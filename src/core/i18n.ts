@@ -18,6 +18,7 @@ namespace App {
       'notes.insert': 'إدراج', 'notes.apply': 'تطبيق', 'notes.convert': 'تحويل…', 'notes.convertTitle': 'تحويل الملاحظات', 'notes.toEnd': 'تحويل كل الحواشي السفلية إلى تعليقات ختامية', 'notes.toFoot': 'تحويل كل التعليقات الختامية إلى حواشٍ سفلية', 'notes.swap': 'تبديل الحواشي السفلية والتعليقات الختامية', 'notes.none': 'لا توجد حواشٍ سفلية أو تعليقات ختامية في المستند.',
       'ctx.goToFootnote': 'الانتقال إلى الحاشية السفلية', 'ctx.goToEndnote': 'الانتقال إلى التعليق الختامي', 'ctx.toEndnote': 'تحويل إلى تعليق ختامي', 'ctx.toFootnote': 'تحويل إلى حاشية سفلية', 'ctx.noteOptions': 'خيارات الملاحظات…',
       'tab.picture': 'تنسيق الصورة', 'tab.headerFooter': 'الرأس والتذييل',
+      'cmd.toggleRibbon': 'إظهار الشريط أو إخفاؤه', 'ribbon.collapse': 'طي الشريط', 'ribbon.expand': 'توسيع الشريط', 'ribbon.pin': 'تثبيت الشريط',
 
       'grp.clipboard': 'الحافظة', 'grp.font': 'خط', 'grp.paragraph': 'فقرة', 'grp.styles': 'أنماط',
       'grp.editing': 'تحرير', 'grp.pages': 'صفحات', 'grp.tables': 'جداول', 'grp.illustrations': 'رسومات توضيحية',
@@ -309,6 +310,7 @@ namespace App {
       'ctx.goToFootnote': 'Go to Footnote', 'ctx.goToEndnote': 'Go to Endnote', 'ctx.toEndnote': 'Convert to Endnote', 'ctx.toFootnote': 'Convert to Footnote', 'ctx.noteOptions': 'Note Options…',
       'tab.view': 'View', 'tab.help': 'Help', 'tab.picture': 'Picture Format',
       'tab.headerFooter': 'Header & Footer',
+      'cmd.toggleRibbon': 'Show or Hide the Ribbon', 'ribbon.collapse': 'Collapse the Ribbon', 'ribbon.expand': 'Expand the Ribbon', 'ribbon.pin': 'Pin the Ribbon',
 
       'grp.clipboard': 'Clipboard', 'grp.font': 'Font', 'grp.paragraph': 'Paragraph', 'grp.styles': 'Styles',
       'grp.editing': 'Editing', 'grp.pages': 'Pages', 'grp.tables': 'Tables', 'grp.illustrations': 'Illustrations',
@@ -593,6 +595,7 @@ namespace App {
       'ctx.goToFootnote': 'Zur Fußnote wechseln', 'ctx.goToEndnote': 'Zur Endnote wechseln', 'ctx.toEndnote': 'In Endnote umwandeln', 'ctx.toFootnote': 'In Fußnote umwandeln', 'ctx.noteOptions': 'Notizoptionen…',
       'tab.view': 'Ansicht', 'tab.help': 'Hilfe', 'tab.picture': 'Bildformat',
       'tab.headerFooter': 'Kopf- und Fußzeile',
+      'cmd.toggleRibbon': 'Menüband ein- oder ausblenden', 'ribbon.collapse': 'Menüband reduzieren', 'ribbon.expand': 'Menüband erweitern', 'ribbon.pin': 'Menüband anheften',
 
       'grp.clipboard': 'Zwischenablage', 'grp.font': 'Schriftart', 'grp.paragraph': 'Absatz', 'grp.styles': 'Formatvorlagen',
       'grp.editing': 'Bearbeiten', 'grp.pages': 'Seiten', 'grp.tables': 'Tabellen', 'grp.illustrations': 'Illustrationen',
