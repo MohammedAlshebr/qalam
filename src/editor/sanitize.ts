@@ -64,6 +64,7 @@ namespace App {
       }
     }
     if (/^(P|H[1-6]|LI)$/.test(out.tagName) && /^(low|medium|high)$/.test(src.getAttribute('data-kashida') || '')) out.setAttribute('data-kashida', src.getAttribute('data-kashida'));
+    if (/^(P|H[1-6]|LI)$/.test(out.tagName) && App.tabStops && App.tabStops.valid(src.getAttribute('data-tabs'))) out.setAttribute('data-tabs', src.getAttribute('data-tabs')); // tab stops
   }
 
   /** Word's HTML (its clipboard, Save as Web Page) has no real lists: each item is a paragraph with an mso-list style (list

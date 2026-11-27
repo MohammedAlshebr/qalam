@@ -74,6 +74,20 @@ namespace App {
 /* …in a paragraph laid out on its own (flow-root): the page-break floats of the pagination (layout.ts) come earlier in the
    document, and a float may not sit higher than earlier ones, which would push the letter pages down */
 .doc :is(p,h1,h2,h3,h4,h5,h6):has(> span[data-dropcap]) { display: flow-root; }
+/* tabs laid out to a paragraph's tab stops (tabstops.ts): a box as wide as the way to the stop, its leader drawn
+   from the stop back (so the dots of all lines end alike) */
+.doc [style*="--q-bars"] { background-image: var(--q-bars); background-repeat: no-repeat; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.doc .q-tab { white-space: pre; }
+.doc .q-tab[style*="width"] { display: inline-block; position: relative; text-indent: 0; tab-size: 0; -moz-tab-size: 0; }
+.doc .q-tab[data-leader]::after { position: absolute; left: 0; right: 0; top: 0; bottom: 0; overflow: hidden; white-space: nowrap;
+  pointer-events: none; text-decoration: none; font-weight: normal; font-style: normal; }
+.doc .q-tab[data-ldir="ltr"]::after { direction: rtl; }
+.doc .q-tab[data-ldir="rtl"]::after { direction: ltr; }
+.doc .q-tab[data-leader="dot"]::after { content: "${'.'.repeat(240)}"; letter-spacing: .12em; }
+.doc .q-tab[data-leader="hyphen"]::after { content: "${'-'.repeat(200)}"; letter-spacing: .05em; }
+.doc .q-tab[data-leader="middleDot"]::after { content: "${'·'.repeat(240)}"; letter-spacing: .12em; }
+.doc .q-tab[data-leader="underscore"]::after, .doc .q-tab[data-leader="heavy"]::after { content: ""; top: auto; bottom: .2em; border-bottom: 1px solid currentColor; }
+.doc .q-tab[data-leader="heavy"]::after { border-bottom-width: 2px; }
 ` + headingNumberCSS();
 
   /** Numbered headings (data-hnum, see format.ts): counters number them 1., 1.1., 1.1.1. … through the document in the

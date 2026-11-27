@@ -286,6 +286,7 @@ namespace App {
       const div = document.createElement('div');
       div.appendChild(frag);
       App.layout.stripArtifacts(div);
+      if (App.tabStops) App.tabStops.unwrap(div); // laid-out tabs are copied as plain tabs
       const review = !!div.querySelector('ins, del, span.cmt, [data-tc]');
       if (review) App.review.cleanCopy(div); // copy the text as it reads with all changes accepted
       e.preventDefault();

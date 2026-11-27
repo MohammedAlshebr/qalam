@@ -49,13 +49,16 @@
   <div id="main">
     <aside id="navpane" hidden></aside>
     <div id="docarea">
-      <div id="ruler"><canvas id="ruler-canvas"></canvas></div>
-      <div id="workspace">
-        <div id="zoomer">
-          <div id="docroot">
-            <div id="sheets"></div>
-            <div id="flow"><div id="pg-floats"></div><div id="editor"></div></div>
-            <div id="overlay"></div>
+      <div id="ruler"><button id="tab-sel" type="button"></button><canvas id="ruler-canvas"></canvas></div>
+      <div id="docrow">
+        <div id="vruler"><canvas id="vruler-canvas"></canvas></div>
+        <div id="workspace">
+          <div id="zoomer">
+            <div id="docroot">
+              <div id="sheets"></div>
+              <div id="flow"><div id="pg-floats"></div><div id="editor"></div></div>
+              <div id="overlay"></div>
+            </div>
           </div>
         </div>
       </div>
@@ -80,6 +83,8 @@
 <script src="js/editor/editor.js"></script>
 <script src="js/editor/format.js"></script>
 <script src="js/editor/layout.js"></script>
+<script src="js/editor/tabstops.js"></script>
+<script src="js/editor/ruler.js"></script>
 <script src="js/editor/tables.js"></script>
 <script src="js/editor/table-select.js"></script>
 <script src="js/editor/table-styles.js"></script>

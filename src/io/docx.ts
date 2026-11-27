@@ -415,6 +415,8 @@ namespace App {
       const bg = hex(s.backgroundColor);
       if (bg) x += `<w:shd w:val="clear" w:color="auto" w:fill="${bg}"/>`;
     }
+    const stops = block && App.tabStops ? App.tabStops.of(block) : []; // the paragraph's tab stops (the ruler, Format › Tabs)
+    if (stops.length) x += '<w:tabs>' + stops.map((st) => `<w:tab w:val="${st.type}"${st.leader ? ` w:leader="${st.leader}"` : ''} w:pos="${tw(st.pos)}"/>`).join('') + '</w:tabs>';
     const cs = getComputedStyle(src);
     const rtl = cs.direction === 'rtl';
     if (rtl) x += '<w:bidi/>';
@@ -1377,6 +1379,27 @@ namespace App {
     const d = kid(ctx.defPPr, name);
     return has(d) ? d : null;
   }
+  /** A paragraph's tab stops: the document defaults', its style's (basedOn styles first), then its own; a "clear" stop
+   *  takes away an inherited one at its position. Start/end are left/right (logical, as Qalam keeps them). */
+  function tabsOf(ctx, sid, pPr): TabStop[] {
+    const stops = new Map<number, TabStop>();
+    const apply = (tabsEl) => kids(tabsEl, 'tab').forEach((tb) => {
+      const pos = +at(tb, 'pos');
+      if (isNaN(pos)) return;
+      const v = at(tb, 'val');
+      if (v === 'clear') { stops.delete(pos); return; }
+      const type = v === 'start' ? 'left' : v === 'end' ? 'right' : v;
+      if (!App.tabStops.TYPES.includes(type)) return; // "num" (a list's tab) and unknown kinds
+      const ld = at(tb, 'leader');
+      stops.set(pos, { type, pos: U.round(pos / 20, 2), leader: App.tabStops.LEADERS.includes(ld) ? ld : '' });
+    });
+    apply(kid(ctx.defPPr, 'tabs'));
+    const chain = [];
+    for (let id = sid, i = 0; id && i < 12 && ctx.styles[id]; i++) { chain.unshift(ctx.styles[id]); id = ctx.styles[id].basedOn; }
+    chain.forEach((st) => apply(kid(st.pPr, 'tabs')));
+    apply(kid(pPr, 'tabs'));
+    return Array.from(stops.values()).sort((a, b) => a.pos - b.pos);
+  }
   /** The character properties a style gives (its basedOn styles' first, a paragraph style on the document defaults). */
   function styleRun(ctx, sid, withDefaults) {
     const key = (withDefaults ? 'p:' : 'c:') + sid;
@@ -1456,7 +1479,7 @@ namespace App {
             while (p.firstChild) li.appendChild(p.firstChild);
             if (!li.firstChild) li.appendChild(document.createElement('br'));
             if (p.style.textAlign) li.style.textAlign = p.style.textAlign;
-            ['data-tc', 'data-tca', 'data-tcd', 'data-kashida'].forEach((a) => { if (p.getAttribute(a)) li.setAttribute(a, p.getAttribute(a)); });
+            ['data-tc', 'data-tca', 'data-tcd', 'data-kashida', 'data-tabs'].forEach((a) => { if (p.getAttribute(a)) li.setAttribute(a, p.getAttribute(a)); });
             lists[lvl].el.appendChild(li);
             if (lvl === 0 && info.num.tag === 'OL') ctx.numDone[info.num.numId] = (ctx.numDone[info.num.numId] || 0) + 1;
             els.slice(1).forEach((e) => { close(); frag.appendChild(e); });
@@ -1518,7 +1541,7 @@ namespace App {
 
   interface ParaInfo {
     tag: string; cls: string | null; css: Record<string, string>; dir: string | null; num: any; pageBreakBefore: boolean; tc?: { type: string; a: any; d: any };
-    sid?: string | null; hnum?: string; hchar?: string; kashida?: string; dropCap?: { kind: string; lines: number; lineH: number | null }; look?: Record<string, string>;
+    sid?: string | null; hnum?: string; hchar?: string; kashida?: string; dropCap?: { kind: string; lines: number; lineH: number | null }; look?: Record<string, string>; tabs?: string;
   }
   /** Blocks Qalam's own styles give a look of their own (heading colours, sizes, centring): a Word file's style replaces it. */
   const ownLook = (info) => /^H[1-6]$/.test(info.tag) || /\bst-(title|subtitle|quote|intense)\b/.test(info.cls || '');
@@ -1592,6 +1615,8 @@ namespace App {
       const sp = +at(b, 'space');
       if (sp > 1 && (k === 'top' || k === 'bottom')) info.css['padding' + K] = sp + 'pt';
     });
+    const tabs = tabsOf(ctx, sid, pPr);
+    if (tabs.length) info.tabs = App.tabStops.serialize(tabs);
     info.pageBreakBefore = on(pv('pageBreakBefore'));
     const fp = kid(pPr, 'framePr'), dc = at(fp, 'dropCap'); // Insert › Drop Cap: the letter's paragraph, merged into the next one
     if (dc === 'drop' || dc === 'margin') info.dropCap = { kind: dc, lines: Math.max(1, Math.min(10, +at(fp, 'lines') || 3)), lineH: rule === 'exact' && line ? line / 20 : null };
@@ -1607,6 +1632,7 @@ namespace App {
     if (info.dir) b.setAttribute('dir', info.dir);
     if (info.hnum) { b.setAttribute('data-hnum', info.hnum); if (info.hchar) b.setAttribute('data-hchar', info.hchar); }
     if (info.kashida) b.setAttribute('data-kashida', info.kashida);
+    if (info.tabs) b.setAttribute('data-tabs', info.tabs);
     Object.assign(b.style, info.css);
     if (info.look) Object.keys(info.look).forEach((k) => { if (info.look[k]) b.style[k] = info.look[k]; });
     return b;

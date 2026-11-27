@@ -198,10 +198,22 @@ html[lang="ar"] .rbtn { font-size: 12.5px; }
 #navpane { width: 260px; flex: none; display: flex; flex-direction: column; background: var(--ribbon-bg); border-inline-end: 1px solid var(--sep); }
 #navpane[hidden] { display: none; }
 #docarea { flex: 1; display: flex; flex-direction: column; min-width: 0; position: relative; }
-#ruler { height: 22px; flex: none; background: var(--chrome-bg); border-bottom: 1px solid var(--sep); overflow: hidden; }
+#ruler { height: 22px; flex: none; display: flex; background: var(--chrome-bg); border-bottom: 1px solid var(--sep); overflow: hidden; }
 #ruler[hidden] { display: none; }
-#ruler canvas { display: block; }
-#workspace { flex: 1; overflow: auto; background: var(--canvas-bg); position: relative; direction: ltr; }
+#ruler canvas { display: block; flex: 1 1 0; min-width: 0; touch-action: none; }
+/* the tab selector, in the corner above the vertical ruler (editor/ruler.ts) */
+#tab-sel { width: 22px; flex: none; display: flex; align-items: center; justify-content: center; padding: 0; margin: 0;
+  border: none; border-inline-end: 1px solid var(--sep); background: transparent; color: var(--fg); cursor: pointer; }
+#tab-sel:hover { background: var(--hover); }
+#tab-sel.rtl svg { transform: scaleX(-1); }
+#docrow { flex: 1; display: flex; min-height: 0; }
+#vruler { width: 22px; flex: none; background: var(--chrome-bg); border-inline-end: 1px solid var(--sep); overflow: hidden; }
+#vruler[hidden] { display: none; }
+#vruler canvas { display: block; touch-action: none; }
+@media (max-width: 700px) { #vruler { display: none !important; } } /* a phone's width is for the page */
+.ruler-guide { position: absolute; z-index: 40; pointer-events: none; border: 0 dashed var(--fg); border-left-width: 1px; border-top-width: 1px; opacity: .7; }
+.ruler-tip { position: fixed; z-index: 1000; pointer-events: none; }
+#workspace { flex: 1; overflow: auto; background: var(--canvas-bg); position: relative; direction: ltr; min-width: 0; }
 #zoomer { position: relative; margin: 20px auto 44px; }
 #docroot { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 #sheets .sheet { position: absolute; left: 0; background: var(--page-color); box-shadow: 0 0 0 1px rgba(0,0,0,.05), 0 2px 7px rgba(0,0,0,.18); }
@@ -244,7 +256,7 @@ body.resizing, body.resizing * { cursor: nwse-resize !important; user-select: no
 body.painting #editor { cursor: copy; }
 ::highlight(qalam-find) { background-color: #fff19a; }
 ::highlight(qalam-find-current) { background-color: #ffb900; color: #000; }
-body.focus-mode #titlebar, body.focus-mode #tabbar, body.focus-mode #ribbon, body.focus-mode #statusbar, body.focus-mode #ruler, body.focus-mode #navpane { display: none !important; }
+body.focus-mode #titlebar, body.focus-mode #tabbar, body.focus-mode #ribbon, body.focus-mode #statusbar, body.focus-mode #ruler, body.focus-mode #vruler, body.focus-mode #navpane { display: none !important; }
 body.focus-mode #workspace { background: var(--focus-bg); }
 
 /* ---------------- status bar ---------------- */

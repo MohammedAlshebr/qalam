@@ -15,7 +15,7 @@ namespace App {
   const PAPERS = { A4: [595.28, 841.89], A3: [841.89, 1190.55], A5: [419.53, 595.28], B5: [498.9, 708.66], Letter: [612, 792], Legal: [612, 1008], Executive: [522, 756], Tabloid: [792, 1224] };
   const MARGINS = { normal: [72, 72, 72, 72], narrow: [36, 36, 36, 36], moderate: [72, 72, 54, 54], wide: [72, 72, 144, 144] }; // top, bottom, left, right (pt)
   const $ = (id) => document.getElementById(id);
-  let workspace, zoomer, docroot, sheets, flow, floats, editor, rulerEl, rulerCanvas;
+  let workspace, zoomer, docroot, sheets, flow, floats, editor;
 
   /** A font with fallbacks of the same kind, for fonts this computer may lack (Office fonts in Word files): serif fonts
    *  (Cambria, Times…) fall back to a serif, code fonts to a monospace, the rest to Arial. */
@@ -39,7 +39,7 @@ namespace App {
 
     init() {
       workspace = $('workspace'); zoomer = $('zoomer'); docroot = $('docroot'); sheets = $('sheets');
-      flow = $('flow'); floats = $('pg-floats'); editor = $('editor'); rulerEl = $('ruler'); rulerCanvas = $('ruler-canvas');
+      flow = $('flow'); floats = $('pg-floats'); editor = $('editor');
       this.zoom = App.prefs.get('zoom', 1);
       this.rulerVisible = App.prefs.get('ruler', true);
       this.schedule = U.rafThrottle(() => this.paginate());
@@ -106,6 +106,7 @@ namespace App {
       editor.style.setProperty('--content-h', g.CH + 'px');
       this._floatKey = '';
       this._hfVersion++;
+      if (App.tabStops) App.tabStops.invalidate(); // the margins may have moved: tabs are measured again
       this.paginate();
     },
 
@@ -113,6 +114,7 @@ namespace App {
     paginate() {
       if (!this.g) return;
       if (App.tableStyles) App.tableStyles.decorateAll(editor); // table styles mark their cells before the layout is measured
+      if (App.tabStops) App.tabStops.layout(editor); // tabs to their tab stops before the lines are measured
       if (this.view === 'web') {
         this.clearArtifacts();
         floats.innerHTML = ''; this._floatKey = '';
@@ -272,6 +274,7 @@ namespace App {
     cleanHTML(el) {
       const c = el.cloneNode(true);
       this.stripArtifacts(c);
+      if (App.tabStops) App.tabStops.unwrap(c); // laid-out tabs are saved as plain tabs
       if (App.tableStyles) App.tableStyles.strip(c); // the marks of table styles are worked out again, not saved
       return c.innerHTML;
     },
@@ -323,6 +326,7 @@ namespace App {
           if (App.tableStyles) App.tableStyles.decorateAll(el);
         }
         this.fillFields(el, i, n);
+        if (App.tabStops) App.tabStops.layout(el); // a header's tab stops (Word's Header style: centre and right)
       }
     },
 
@@ -377,6 +381,7 @@ namespace App {
       const c = el.cloneNode(true);
       c.querySelectorAll('.fld-page,.fld-pages').forEach((f) => { f.textContent = '1'; });
       if (App.tableStyles) App.tableStyles.strip(c);
+      if (App.tabStops) App.tabStops.unwrap(c);
       App.doc[kind] = c.innerHTML;
       this._hfVersion++;
       const n = sheets.children.length;
@@ -551,72 +556,8 @@ namespace App {
     },
 
     /* ---------------- ruler ---------------- */
-    drawRuler() {
-      const show = this.rulerVisible && this.view === 'print' && !document.body.classList.contains('focus-mode');
-      rulerEl.hidden = !show;
-      if (!show || !this.g || !sheets.firstChild) return;
-      const dpr = window.devicePixelRatio || 1;
-      const W = rulerEl.clientWidth, H = rulerEl.clientHeight || 22;
-      if (!W) return;
-      if (rulerCanvas.width !== Math.round(W * dpr) || rulerCanvas.height !== Math.round(H * dpr)) {
-        rulerCanvas.width = Math.round(W * dpr); rulerCanvas.height = Math.round(H * dpr);
-        rulerCanvas.style.width = W + 'px'; rulerCanvas.style.height = H + 'px';
-      }
-      const ctx = rulerCanvas.getContext('2d');
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const cs = getComputedStyle(document.body);
-      ctx.clearRect(0, 0, W, H);
-      const g = this.g, z = this.zoom;
-      const x0 = sheets.firstChild.getBoundingClientRect().left - rulerEl.getBoundingClientRect().left;
-      const top = 3, h = H - 6;
-      ctx.fillStyle = cs.getPropertyValue('--ruler-margin') || '#d6d6d6';
-      ctx.fillRect(x0, top, g.PW * z, h);
-      ctx.fillStyle = cs.getPropertyValue('--ruler-page') || '#fff';
-      ctx.fillRect(x0 + g.ML * z, top, g.CW * z, h);
-      const rtl = App.doc.settings.dir === 'rtl';
-      const cm = App.prefs.get('units', 'cm') === 'cm';
-      const unit = (cm ? 96 / 2.54 : 96) * z;
-      const sub = cm ? 4 : 8;
-      const origin = rtl ? x0 + (g.PW - g.MR) * z : x0 + g.ML * z;
-      const sign = rtl ? -1 : 1;
-      ctx.strokeStyle = ctx.fillStyle = cs.getPropertyValue('--ruler-ink') || '#555';
-      ctx.font = '9px -apple-system, "Segoe UI", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.lineWidth = 1;
-      const minI = Math.floor(((x0 - origin) / unit) * sub * sign) - sub;
-      const maxI = Math.ceil(((x0 + g.PW * z - origin) / unit) * sub * sign) + sub;
-      ctx.beginPath();
-      for (let i = Math.min(minI, maxI); i <= Math.max(minI, maxI); i++) {
-        const x = Math.round(origin + (sign * i * unit) / sub) + 0.5;
-        if (x < x0 || x > x0 + g.PW * z) continue;
-        if (i % sub === 0) {
-          if (i !== 0 && unit > 18) ctx.fillText(String(Math.abs(i / sub)), x, H / 2);
-        } else {
-          const len = i % (sub / 2) === 0 ? 5 : 2.5;
-          if (unit / sub < 3 && i % (sub / 2)) continue;
-          ctx.moveTo(x, H / 2 - len / 2);
-          ctx.lineTo(x, H / 2 + len / 2);
-        }
-      }
-      ctx.stroke();
-      // indent markers of the current paragraph
-      const st = App.state;
-      if (st && st.block && editor.contains(st.block)) {
-        const bcs = getComputedStyle(st.block);
-        const ms = parseFloat(rtl ? bcs.marginRight : bcs.marginLeft) || 0;
-        const me = parseFloat(rtl ? bcs.marginLeft : bcs.marginRight) || 0;
-        const ti = parseFloat(bcs.textIndent) || 0;
-        let liPad = 0;
-        if (st.block.tagName === 'LI') { const l = st.block.parentElement; liPad = parseFloat(rtl ? getComputedStyle(l).paddingRight : getComputedStyle(l).paddingLeft) || 0; }
-        const startX = (off) => origin + sign * off * z;
-        ctx.fillStyle = cs.getPropertyValue('--ruler-marker') || '#666';
-        const tri = (x, up) => { ctx.beginPath(); if (up) { ctx.moveTo(x - 4, H - 1); ctx.lineTo(x + 4, H - 1); ctx.lineTo(x, H - 6); } else { ctx.moveTo(x - 4, 1); ctx.lineTo(x + 4, 1); ctx.lineTo(x, 6); } ctx.closePath(); ctx.fill(); };
-        tri(startX(ms + liPad + ti), false);
-        tri(startX(ms + liPad), true);
-        tri(rtl ? x0 + g.ML * z + me * z : x0 + (g.PW - g.MR) * z - me * z, true);
-      }
-    },
+    /** The rulers (editor/ruler.ts). */
+    drawRuler() { if (App.ruler) App.ruler.draw(); },
 
     /* ---------------- printing ---------------- */
     buildPrintDOM() {

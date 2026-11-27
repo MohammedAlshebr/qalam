@@ -41,6 +41,7 @@ namespace App {
 
     App.doc.settings = App.files.defaultSettings();
     App.layout.init();
+    App.ruler.init();
     App.editor.init();
     App.track.init();
     App.comments.init();
@@ -59,7 +60,7 @@ namespace App {
     else { App.install.listen(); App.files.recover(); }
 
     // fonts may finish loading after first layout
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { App.layout.paginate(); App.ribbon.fit(); });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { App.tabStops.invalidate(); App.layout.paginate(); App.ribbon.fit(); });
     document.documentElement.classList.add('ready');
   }
 

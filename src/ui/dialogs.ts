@@ -1,4 +1,4 @@
-/* Qalam — dialogs: Find & Replace, Insert Table, Hyperlink, Page Setup, Paragraph, Font, Word Count,
+/* Qalam — dialogs: Find & Replace, Insert Table, Hyperlink, Page Setup, Paragraph, Tabs, Font, Word Count,
  * Symbol, Date & Time, About, Keyboard Shortcuts. Also simple toggles (spelling, dark mode, language, read aloud). */
 namespace App {
   const U = App.util, t = App.t, el = U.el, Sel = App.sel;
@@ -346,7 +346,7 @@ namespace App {
       el('div', { class: 'grid2' }, UI().field(t('para.spBefore'), spB), UI().field(t('para.spAfter'), spA), UI().field(t('para.lineSpacing'), lsKind), UI().field(t('para.at'), lsAt)));
     UI().dialog({
       title: t('para.title'), width: 470, body,
-      buttons: [{
+      buttons: [{ label: t('para.tabs'), action: () => { setTimeout(() => tabsDialog(), 0); } }, {
         label: t('dlg.ok'), primary: true, action: () => {
           setTimeout(() => E().change(() => App.tables.eachCell(() => Sel.blocks().forEach((blk) => { // a block of cells: each cell
               const s = blk.style;
@@ -373,6 +373,78 @@ namespace App {
             }))), 0);
         },
       }, { label: t('dlg.cancel'), cancel: true }],
+    });
+  }
+
+  /* ---------------- Tabs (Word's Format › Tabs; also from Paragraph and a double-click on the ruler) ---------------- */
+  function tabsDialog() {
+    const st = App.state || ({} as EditorState);
+    const b = st.block;
+    if (!b || /^(TD|TH)$/.test(b.tagName)) return;
+    const TS = App.tabStops;
+    const blocks = (Sel.blocks() || []).filter((x) => /^(P|H[1-6]|LI|PRE|BLOCKQUOTE|DIV)$/.test(x.tagName) && !x.classList.contains('page-break'));
+    if (!blocks.includes(b)) blocks.unshift(b);
+    let stops: TabStop[] = TS.of(b);
+    const fmtPos = (pt) => `${U.round(cmUnits() ? U.ptToCm(pt) : pt / 72, 2)} ${unitLabel()}`;
+    const parsePos = (v: string) => {
+      const m = /^\s*(-?\d+(?:[.,]\d+)?)\s*(cm|mm|in|"|pt|سم|بوصة)?\s*$/i.exec(v || '');
+      if (!m) return null;
+      const n = parseFloat(m[1].replace(',', '.')), u = (m[2] || '').toLowerCase();
+      return u === 'cm' || u === 'سم' ? U.cmToPt(n) : u === 'mm' ? U.cmToPt(n / 10) : u === 'in' || u === '"' || u === 'بوصة' ? n * 72 : u === 'pt' ? n : uiToLen(n);
+    };
+    const pos = el('input', { class: 'inp wide', type: 'text' });
+    const list = el('select', { class: 'inp list tabs-list', size: '5' });
+    const def = UI().num(lenToUI(TS.step()), { min: 0.1, step: 0.1 });
+    const radios = (name: string, values: string[], labels: string[]) => {
+      const box = el('div', { class: 'opts' });
+      const rs = values.map((v, i) => { const r = el('input', { type: 'radio', name, value: v }); r.checked = !i; box.appendChild(el('label', { class: 'chk' }, r, el('span', { text: labels[i] }))); return r; });
+      return { box, get: () => (rs.find((r) => r.checked) || rs[0]).value, set: (v: string) => rs.forEach((r) => { r.checked = r.value === v; }) };
+    };
+    const rtl = getComputedStyle(b).direction === 'rtl'; // left and right as they are on the page
+    const align = radios('q-tab-align', ['left', 'center', 'right', 'decimal', 'bar'], [t(rtl ? 'tabs.aRight' : 'tabs.aLeft'), t('tabs.aCenter'), t(rtl ? 'tabs.aLeft' : 'tabs.aRight'), t('tabs.aDecimal'), t('tabs.aBar')]);
+    const leader = radios('q-tab-leader', ['', 'dot', 'hyphen', 'underscore'], ['1 ' + t('tabs.none'), '2 ........', '3 --------', '4 ______']);
+    const refresh = (keep?: number) => {
+      list.innerHTML = '';
+      stops.forEach((s, i) => list.appendChild(el('option', { value: String(i), text: fmtPos(s.pos) })));
+      if (keep != null && keep >= 0) list.value = String(keep);
+    };
+    list.addEventListener('change', () => { const s = stops[+list.value]; if (!s) return; pos.value = fmtPos(s.pos); align.set(s.type); leader.set(s.leader || ''); });
+    const setStop = () => {
+      const p = parsePos(pos.value);
+      if (p == null) return;
+      stops = stops.filter((s) => Math.abs(s.pos - p) > 0.5).concat([{ type: align.get() as TabType, pos: U.round(p, 2), leader: leader.get() as TabLeader }]).sort((a, c) => a.pos - c.pos);
+      refresh(stops.findIndex((s) => Math.abs(s.pos - p) <= 0.5));
+    };
+    const clearStop = () => {
+      const p = parsePos(pos.value);
+      const i = list.value !== '' ? +list.value : stops.findIndex((s) => p != null && Math.abs(s.pos - p) <= 0.5);
+      if (i >= 0) stops.splice(i, 1);
+      pos.value = '';
+      refresh();
+    };
+    const btn = (label: string, fn: () => void) => el('button', { class: 'btn', type: 'button', text: label, onclick: fn });
+    refresh();
+    if (stops.length) { list.value = '0'; list.dispatchEvent(new Event('change')); }
+    const body = el('div', { class: 'form tabs-dlg' },
+      el('div', { class: 'grid2' }, UI().field(t('tabs.position'), pos), UI().field(t('tabs.default') + ' (' + unitLabel() + ')', def)),
+      list,
+      el('div', { class: 'fs-title', text: t('tabs.alignment') }), align.box,
+      el('div', { class: 'fs-title', text: t('tabs.leader') }), leader.box,
+      el('div', { class: 'opts' }, btn(t('tabs.set'), setStop), btn(t('tabs.clear'), clearStop), btn(t('tabs.clearAll'), () => { stops = []; pos.value = ''; refresh(); })));
+    UI().dialog({
+      title: t('tabs.title'), width: 440, body,
+      buttons: [{
+        label: t('dlg.ok'), primary: true, action: () => {
+          const p = parsePos(pos.value);
+          if (p != null && !stops.some((s) => Math.abs(s.pos - p) <= 0.5)) setStop(); // a typed position is set on OK, as in Word
+          const dpt = uiToLen(def.value);
+          setTimeout(() => {
+            E().change(() => blocks.forEach((x) => x.isConnected && TS.write(x, stops)));
+            if (dpt > 0 && Math.abs(dpt - TS.step()) > 0.05) App.commands.exec('setPageSettings', { tabStop: U.round(dpt, 2) });
+          }, 0);
+        },
+      }, { label: t('dlg.cancel'), cancel: true }],
+      onOpen: () => setTimeout(() => pos.focus(), 0),
     });
   }
 
@@ -566,7 +638,7 @@ namespace App {
   App.on('pref:theme', applyTheme);
   App.on('pref:look', () => { applyTheme(); App.layout.drawRuler(); });
 
-  export const dialogs = { find: findDialog, insertTable, splitCells, deleteCells, link: linkDialog, pageSetup, paragraph: paragraphDialog, font: fontDialog, wordCount, symbol: symbolDialog, date: dateDialog, about, shortcuts };
+  export const dialogs = { find: findDialog, insertTable, splitCells, deleteCells, link: linkDialog, pageSetup, paragraph: paragraphDialog, tabs: tabsDialog, font: fontDialog, wordCount, symbol: symbolDialog, date: dateDialog, about, shortcuts };
 
   App.commands.registerAll({
     find: { label: 'cmd.find', tip: 'tip.find', icon: 'find', shortcut: 'Mod+F', run: () => findDialog('find') },
@@ -586,6 +658,7 @@ namespace App {
     pageSetup: { label: 'cmd.pageSetup', icon: 'margins', run: () => pageSetup() },
     breaks: { label: 'cmd.breaks', icon: 'pageBreak', run: () => App.commands.exec('pageBreak') },
     paragraphDialog: { label: 'para.title', icon: 'lineSpacing', run: () => paragraphDialog() },
+    tabsDialog: { label: 'cmd.tabs', icon: 'ruler', run: () => tabsDialog() },
     fontDialog: { label: 'font.title', icon: 'fontColor', shortcut: 'Mod+D', run: () => fontDialog() },
     wordCount: { label: 'cmd.wordCount', tip: 'tip.wordCount', icon: 'wordCount', shortcut: 'Mod+Shift+G', run: () => wordCount() },
     symbol: { label: 'cmd.symbol', icon: 'symbol', run: () => symbolDialog() },

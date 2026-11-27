@@ -169,6 +169,22 @@ Selecting text with the mouse shows it faded above the pointer, like Word for Wi
 nears it and goes away when the pointer moves off (File › Options › Show Mini Toolbar on selection turns that off).
 It closes when you click elsewhere, type, press Escape or pick a command from the menu.
 
+**Ruler and tab stops:** the rulers work as in Word (View › Ruler shows them). On the horizontal ruler you drag the
+first-line indent (top triangle), the hanging indent (bottom triangle), the left indent (the box under them, which moves
+both) and the right indent of the selected paragraphs, and the page's left and right margins (the edge between gray and
+white); the vertical ruler drags the top and bottom margins. A tooltip names each marker and shows the value while you
+drag (snapped to 0.25 cm or 1/8 inch; hold Alt to place it freely). The button at the ruler's corner picks what a click
+on the ruler sets: a left, center, right, decimal or bar tab stop, or a first-line or hanging indent. Tab stops can be
+dragged along the ruler and dragged off it to remove them; small marks show the default stops. In a table the ruler's
+column markers resize the columns. Double-clicking the ruler opens Page Setup (on the gray margins), Paragraph (on an
+indent) or Tabs (on a tab stop or the white area). The Tabs dialog (the Tabs… button in Paragraph, Format › Tabs in the
+Mac app, or search for Tabs) sets stops by position with alignment and a leader (dots, hyphens or a line) and changes
+the default tab stops. Tabs are laid out as Word does: text after a right tab ends at it, after a center tab is centred
+on it and after a decimal tab lines up on its decimal point; after a paragraph's own stops come the default stops every
+0.5 inch from the margin, a hanging indent is a stop ("1.<Tab>text"), and a bar tab draws a vertical line. In a
+right-to-left paragraph all of this is mirrored, measured from the right margin. Tab stops are saved to and read from
+Word files (those of the paragraph styles too, as in a table of contents or Word's Header and Footer styles).
+
 **Tables:** Insert › Table (grid picker or dialog). As in Word, two tabs show while the caret is in a table. Table Layout
 inserts and deletes rows and columns and merges and splits cells (Merge Cells joins the selected block of cells, Split
 Cells divides cells into columns and rows). Table Design has the table styles, cell shading and borders. Merged cells are
@@ -251,8 +267,8 @@ and then Space starts a list. Numbered headings, 1.1. lists, a list's first numb
 look-alike fallbacks for fonts this computer lacks), the look and spacing of its headings, title, quotes and its own
 styles, and the right-to-left direction its Normal style sets. A section without its own header or footer carries on
 the previous section's (Word's Link to Previous); hidden text is kept (Show/Hide ¶ shows it); drop caps, Arabic
-kashida justification, Exactly and At least line spacing (both in Paragraph › Line spacing) and the document's default
-tab stop are kept, and Symbol, Wingdings and Wingdings 2 characters (bullets, arrows, check marks, form boxes) become
+kashida justification, Exactly and At least line spacing (both in Paragraph › Line spacing), tab stops with their leaders
+and the document's default tab stop are kept, and Symbol, Wingdings and Wingdings 2 characters (bullets, arrows, check marks, form boxes) become
 their Unicode symbols. A TOC Heading stays out of the Navigation pane. Default tab stops are every 0.5 inch, as in Word.
 Pasting from Word turns its lists (paragraphs with a typed bullet or number) into real lists.
 
@@ -270,7 +286,8 @@ src/                      TypeScript sources (compiled to app/js/ — that folde
   core/                   app.ts (namespace, events, prefs, native bridge) · i18n.ts (Arabic/English strings)
                           icons.ts (SVG icons) · commands.ts (command registry + shortcuts) · history.ts (undo/redo)
   editor/                 editor.ts (editing surface) · format.ts (formatting, styles, lists, fonts)
-                          layout.ts (pages, pagination, zoom, header/footer, ruler, print) · tables.ts · table-select.ts · images.ts
+                          layout.ts (pages, pagination, zoom, header/footer, print) · tables.ts · table-select.ts · images.ts
+                          ruler.ts (the rulers: indents, margins, tab stops, table columns) · tabstops.ts (tab stops: layout, leaders)
                           table-styles.ts (★ the table style library, Table Style Options, gallery thumbnails and preview)
                           track.ts (Track Changes, accept/reject, current user) · comments.ts (comments + side column)
                           tashkeel.ts (harakat palette, remove diacritics)
@@ -414,7 +431,7 @@ Tight and Through wrap around the object's box (no Edit Wrap Points) · objects 
 pictures in headers/footers are in line only · Remove Background, Artistic Effects, Compress Pictures and Crop to Shape ·
 grouping shapes · Ink to Math, Drawing Canvas, pen pressure, and Word's own ink (InkML), which opens as a picture · gradient fills and 3-D effects · LibreOffice draws an oval or rounded picture that is
 also cropped or recolored as a plain shape (Word shows it correctly) ·
-Footnotes · columns · draggable ruler indents · table of contents ·
+Footnotes · columns · table of contents · tab stops in a table cell's own text (cells hold no paragraphs) ·
 equations · Track Changes for formatting (bold, styles…) and table rows/columns (whole inserted tables are tracked) ·
 moves are tracked as a deletion plus an insertion · comments are not printed and cannot be added in headers/footers ·
 Word-level `.docx` fidelity for every feature (current export/import covers paragraph styles, character formatting, lists,

@@ -159,6 +159,8 @@ body.native #tabbar > #cmd-search { display: none; }
 
 /* ---------------- the document area ---------------- */
 :root[data-look="glass"] #ruler { background: transparent; border-bottom: none; margin: 0 8px; }
+:root[data-look="glass"] #vruler { background: transparent; border-inline-end: none; }
+:root[data-look="glass"] #tab-sel { border-inline-end: none; }
 :root[data-look="glass"] #sheets .sheet { box-shadow: 0 0 0 .5px rgba(0, 0, 0, .06), 0 2px 6px rgba(0, 0, 0, .07), 0 14px 40px rgba(0, 0, 0, .12); }
 :root[data-look="glass"][data-theme="dark"] #sheets .sheet { box-shadow: 0 0 0 .5px rgba(255, 255, 255, .08), 0 14px 40px rgba(0, 0, 0, .45); }
 
