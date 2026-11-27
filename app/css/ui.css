@@ -673,6 +673,168 @@ body.ink-mode #editor { caret-color: transparent; }
 .lo-sub { font-size: 11.5px; color: var(--fg-muted); padding: 6px 8px 2px; }
 .lo-row { display: flex; gap: 4px; padding: 2px 6px 4px; direction: ltr; }
 
+/* ---------------- phones (ui/mobile.ts): the layout of Word for iPhone and Android ---------------- */
+#m-top, #m-bar, #m-sheet { display: none; }
+body.phone #titlebar, body.phone #tabbar, body.phone #ribbon, body.phone #ruler, body.phone #vruler, body.phone #statusbar { display: none !important; }
+html:has(body.phone), body.phone { overscroll-behavior: none; } /* no pull-to-refresh reloading the page */
+/* the app fills the screen (on an iPhone, mobile.ts sizes it to what the keyboard leaves visible); it holds its fixed
+   children, such as the comments panel, so they stay above the keyboard too */
+body.phone #app { position: fixed; top: 0; left: 0; right: 0; height: 100dvh; contain: layout; }
+body.phone #workspace { overscroll-behavior: contain; }
+body.phone.view-web #zoomer { margin: 0 auto 24px; } /* Mobile View: the text starts right under the top bar */
+body.phone .tooltip { display: none !important; } /* hover tips: a finger has no hover */
+/* top bar: File, the name, Undo, Redo, Find, More */
+body.phone #m-top { display: flex; align-items: center; gap: 0; height: 50px; flex: none; padding: 0 4px; background: var(--titlebar-bg); color: var(--titlebar-fg); user-select: none; -webkit-user-select: none; }
+.m-ic { width: 44px; height: 44px; flex: none; display: flex; align-items: center; justify-content: center; padding: 0; border: none; border-radius: 12px; background: none; color: inherit; }
+.m-ic .ic { width: 22px; height: 22px; }
+.m-ic:active { background: rgba(127,127,127,.22); }
+.m-ic:disabled { opacity: .4; }
+.m-title { flex: 1; min-width: 0; height: 44px; padding: 0 6px; border: none; background: none; color: inherit; font: 600 16px var(--font-ui); text-align: start; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m-title.dirty::after { content: " •"; opacity: .8; }
+/* formatting bar at the bottom (above the keyboard while typing) */
+body.phone #m-bar { display: flex; align-items: center; gap: 2px; height: calc(54px + env(safe-area-inset-bottom, 0px)); flex: none; padding: 0 4px env(safe-area-inset-bottom, 0px); background: var(--ribbon-bg); border-top: 1px solid var(--sep); }
+body.phone #m-bar[hidden] { display: none; }
+.m-bar-scroll { flex: 1; min-width: 0; display: flex; align-items: center; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+.m-bar-scroll::-webkit-scrollbar { display: none; }
+#m-bar .rbtn { height: 44px; min-width: 44px; padding: 0 8px; border-radius: 12px; flex: none; }
+#m-bar .rbtn .ic { width: 23px; height: 23px; }
+#m-bar .rsplit { flex: none; }
+#m-bar .rsplit .rarrow { min-width: 22px; width: 22px; padding: 0; }
+#m-bar .rsplit .rarrow .ic, .m-sheet-body .rsplit .rarrow .ic { width: 12px; height: 12px; stroke-width: 2; color: var(--fg-muted); }
+#m-bar .cbar { width: 20px; height: 4px; }
+#m-bar .m-ribbon-btn { color: var(--accent-text); }
+#m-bar .m-kb { display: none; color: var(--fg-muted); }
+body.m-typing #m-bar .m-kb { display: inline-flex; }
+/* the ribbon as a sheet over the lower part of the screen: tabs, then the active tab's groups */
+body.phone #m-sheet { display: flex; flex-direction: column; flex: none; height: min(52dvh, 440px); padding-bottom: env(safe-area-inset-bottom, 0px); background: var(--ribbon-bg); border-top: 1px solid var(--sep); border-radius: 16px 16px 0 0; box-shadow: 0 -6px 20px rgba(0,0,0,.14); user-select: none; -webkit-user-select: none; }
+body.phone #m-sheet[hidden] { display: none; }
+.m-sheet-head { display: flex; align-items: center; height: 48px; flex: none; padding-inline: 6px 2px; border-bottom: 1px solid var(--sep); }
+.m-tabs { flex: 1; min-width: 0; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+.m-tabs::-webkit-scrollbar { display: none; }
+.m-tab { position: relative; flex: none; height: 40px; padding: 0 12px; border: none; border-radius: 10px; background: none; color: var(--fg); font: 15px var(--font-ui); white-space: nowrap; }
+.m-tab.active { color: var(--accent-text); font-weight: 600; }
+.m-tab.active::after { content: ""; position: absolute; inset-inline: 12px; bottom: 3px; height: 3px; border-radius: 2px; background: var(--accent); }
+.m-tab.ctx { background: var(--ctx-bg); color: var(--accent-text); }
+.m-sheet-x { color: var(--fg-muted); }
+.m-sheet-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 12px 16px; display: flex; flex-wrap: wrap; align-content: flex-start; column-gap: 16px; }
+/* groups of a few buttons sit side by side, as on the ribbon; those with rows of buttons take the whole width */
+.m-group { flex: 1 1 auto; max-width: 100%; padding: 10px 0 12px; border-bottom: 1px solid var(--sep); }
+.m-group-label { margin: 0 2px 8px; font-size: 13px; font-weight: 600; color: var(--fg-muted); }
+.m-group-body { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+/* the ribbon's own controls, sized for a finger */
+.m-sheet-body .rbtn { height: 44px; min-width: 44px; padding: 0 8px; border-radius: 12px; font-size: 14px; }
+.m-sheet-body .rbtn .ic { width: 23px; height: 23px; }
+.m-sheet-body .rbtn .caret .ic { width: 11px; height: 11px; }
+.m-sheet-body .rsep { display: none; }
+.m-sheet-body .rrows { width: 100%; gap: 6px; padding: 0; }
+.m-sheet-body .rrow { flex-wrap: wrap; gap: 4px; }
+.m-sheet-body .rsplit { border-radius: 12px; }
+.m-sheet-body .rsplit > .rbtn:first-child { border-start-start-radius: 12px; border-end-start-radius: 12px; }
+.m-sheet-body .rsplit > .rbtn:last-child { border-start-end-radius: 12px; border-end-end-radius: 12px; }
+.m-sheet-body .rsplit .rarrow { min-width: 24px; width: 24px; }
+.m-sheet-body .cbar { width: 20px; height: 4px; }
+/* big buttons as tiles, four to a row; labelled ones in two columns */
+.m-sheet-body .rbtn.big, .m-sheet-body .rsplit.big { width: 78px; min-width: 0; }
+.m-sheet-body .rbtn.big { height: 78px; padding: 8px 2px 6px; gap: 6px; justify-content: center; background: var(--chrome-bg); }
+.m-sheet-body .rbtn.big .ic { width: 27px; height: 27px; stroke-width: 1.3; }
+.m-sheet-body .rbtn.big .rbtn-label { max-width: 100%; font-size: 12px; line-height: 1.2; white-space: normal; text-align: center; overflow-wrap: anywhere; }
+.m-sheet-body .rbtn.big.on { background: var(--checked); }
+.m-sheet-body .rsplit.big > .rbtn.big { width: 100%; height: 58px; border-radius: 12px 12px 0 0; }
+.m-sheet-body .rsplit.big > .rbtn.big .rbtn-label { display: none; }
+.m-sheet-body .rsplit.big > .rarrow { width: 100%; height: 22px; background: var(--chrome-bg); border-radius: 0 0 12px 12px; }
+.m-sheet-body .rcol { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; }
+.m-sheet-body .rcol > .rbtn, .m-sheet-body .rcol > .rsplit { width: 100%; height: 44px; }
+.m-sheet-body .rbtn.labeled { justify-content: flex-start; gap: 10px; padding-inline: 10px 12px; background: var(--chrome-bg); overflow: hidden; }
+.m-sheet-body .rbtn.labeled .rbtn-label { overflow: hidden; text-overflow: ellipsis; }
+.m-sheet-body .rcol > .rsplit > .rbtn.labeled { flex: 1; min-width: 0; }
+.m-sheet-body .m-launch { width: 100%; color: var(--accent-text); }
+.m-sheet-body .rbtn:disabled, .m-sheet-body .rbtn.disabled { opacity: .35; }
+.m-sheet-body .rcombo { height: 44px; min-width: 0; border-radius: 12px; margin: 0; }
+.m-sheet-body .rcombo[data-cmd="fontName"] { flex: 1 1 210px; }
+.m-sheet-body .rcombo[data-cmd="fontSize"] { flex: 0 0 92px; }
+.m-sheet-body .rcombo-input { flex: 1; min-width: 0; width: 0 !important; font-size: 15px; padding: 0 12px; }
+.m-sheet-body .rcombo-arrow { width: 34px; }
+.m-sheet-body .rcombo-arrow .ic { width: 12px; height: 12px; }
+.m-sheet-body .rgallery { width: 100%; height: auto; border: none; }
+.m-sheet-body .gal-list { flex: 1; width: auto; height: auto; flex-wrap: nowrap; overflow-x: auto; gap: 6px; scrollbar-width: none; }
+.m-sheet-body .gal-list::-webkit-scrollbar { display: none; }
+.m-sheet-body .gal-item { width: 96px; height: 76px; border: 1px solid var(--sep); border-radius: 12px; }
+.m-sheet-body .tgal .gal-item { width: 72px; height: 60px; }
+.m-sheet-body .gal-nav { border: none; }
+.m-sheet-body .gal-nav .gal-scroll:not(.gal-more) { display: none; }
+.m-sheet-body .gal-more { width: 44px; border-radius: 12px; background: var(--chrome-bg); }
+.m-sheet-body .gal-more .ic { width: 18px; height: 18px; }
+.m-sheet-body .rspin { width: 100%; height: 48px; gap: 10px; font-size: 14px; }
+.m-sheet-body .rspin-label { flex: 1; }
+.m-sheet-body .rspin-input { width: 96px; height: 40px; border-radius: 10px; font-size: 16px; padding: 0 10px; }
+.m-sheet-body .rcheck { width: 100%; height: 46px; gap: 12px; font-size: 15px; }
+.m-sheet-body .rcheck input { width: 22px; height: 22px; }
+/* menus open as sheets from the bottom, with rows a finger can hit; the dimmed page behind closes them when tapped */
+body.phone #layer:has(.menu) { background: rgba(0,0,0,.28); pointer-events: auto; }
+body.phone #layer .menu { left: 0 !important; right: 0 !important; top: auto !important; bottom: 0 !important; width: auto !important; min-width: 0; max-width: none; max-height: 72dvh;
+  padding: 8px 8px calc(10px + env(safe-area-inset-bottom, 0px)); border-width: 1px 0 0; border-radius: 18px 18px 0 0; box-shadow: 0 -10px 34px rgba(0,0,0,.28); }
+body.phone .mi { min-height: 46px; padding: 0 12px; font-size: 15px; border-radius: 10px; }
+body.phone .mi-icon, body.phone .mi-icon .ic { width: 20px; height: 20px; }
+body.phone .mi-sc { display: none; }
+body.phone .mhead { padding: 10px 12px 4px; font-size: 13px; }
+body.phone .size-menu .mi { min-height: 44px; }
+body.phone .cp-grid { grid-template-columns: repeat(10, minmax(0, 1fr)); padding: 2px 6px; }
+body.phone .cp-grid.cols5 { grid-template-columns: repeat(5, 44px); }
+body.phone .cp-sw { width: auto; height: 36px; }
+body.phone .cp-dot { width: 26px; height: 26px; }
+body.phone .list-lib .lib-item, body.phone .sym-grid .sym { min-width: 44px; min-height: 44px; }
+/* dialogs: a sheet from the bottom across the screen (Find, which stays open while you work, from the top) */
+body.phone .dlg-back { align-items: flex-end; }
+body.phone .dlg { width: 100% !important; max-width: 100%; max-height: 90dvh; border-width: 1px 0 0; border-radius: 18px 18px 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
+body.phone .dlg-back.modeless { align-items: flex-start; padding-top: 0; }
+body.phone .dlg-back.modeless .dlg { border-width: 0 0 1px; border-radius: 0 0 18px 18px; }
+body.phone .dlg-title { cursor: default; padding-top: 14px; font-size: 16px; }
+body.phone .dlg-x { width: 40px; height: 40px; }
+body.phone .dlg-foot .btn { height: 42px; padding: 0 20px; font-size: 15px; border-radius: 10px; }
+body.phone .dlg input, body.phone .dlg select, body.phone .dlg textarea { font-size: 16px; } /* iOS zooms into smaller fields */
+/* File: the pages as a row of tabs at the top, each page across the screen */
+body.phone #backstage { flex-direction: column; }
+body.phone .bs-nav { width: auto; height: 54px; flex-direction: row; align-items: center; padding: 0 4px; overflow-x: auto; scrollbar-width: none; }
+body.phone .bs-nav::-webkit-scrollbar { display: none; }
+body.phone .bs-back { width: 44px; height: 44px; margin: 0 2px; flex: none; }
+body.phone .bs-back .ic { width: 26px; height: 26px; }
+body.phone .bs-item { height: 44px; flex: none; gap: 8px; padding: 0 12px; border-radius: 10px; font-size: 15px; }
+body.phone .bs-item .ic { display: none; }
+body.phone .bs-spacer { display: none; }
+body.phone .bs-main { padding: 18px 16px 24px; }
+body.phone .bs-h1 { margin-bottom: 14px; font-size: 26px; }
+body.phone .tpl-bar { top: -18px; margin: -8px -16px 4px; padding: 8px 16px 10px; }
+body.phone .tpl-search { width: 100%; height: 42px; font-size: 16px; }
+body.phone .tpl-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+body.phone .tpl-chip { height: 34px; padding: 0 14px; border-radius: 17px; font-size: 14px; }
+body.phone .tpl-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 12px; align-items: end; }
+body.phone .tpl-thumb { zoom: .56; }
+body.phone .tpl-name { font-size: 13px; }
+body.phone .bs-row { gap: 12px; }
+body.phone .bs-big { width: calc(50% - 6px); }
+body.phone .fmt-grid { grid-template-columns: 1fr; }
+body.phone .props th { width: 40%; }
+body.phone .opt-row { flex-wrap: wrap; gap: 8px; }
+/* panes: the Navigation pane covers the screen; comments show in a panel above the formatting bar, not beside the text */
+body.phone #navpane { position: fixed; inset: 0; z-index: 30; width: auto; border: none; }
+body.phone .np-head { font-size: 17px; padding: 8px 6px 6px 16px; padding-inline: 16px 6px; }
+body.phone .np-x { width: 44px; height: 44px; }
+body.phone .np-x .ic { width: 18px; height: 18px; }
+body.phone .np-item { min-height: 44px; font-size: 15px; }
+body.phone #markup { position: fixed !important; left: 0 !important; right: 0 !important; width: auto !important; top: auto !important; bottom: calc(54px + env(safe-area-inset-bottom, 0px)); z-index: 20;
+  max-height: 40%; overflow-y: auto; overscroll-behavior: contain; transform: none !important; padding: 8px 10px; background: var(--chrome-bg); border-top: 1px solid var(--sep); box-shadow: 0 -6px 18px rgba(0,0,0,.12); }
+body.phone.m-sheet-open #markup { display: none; }
+body.phone .cmt-card { position: relative !important; top: auto !important; inset-inline: auto; margin-bottom: 8px; transform: none !important; }
+/* sheets slide up from the bottom (Find drops from the top), unless the phone asks for less motion */
+@keyframes m-up { from { transform: translateY(28px); } }
+@keyframes m-down { from { transform: translateY(-28px); } }
+body.phone #m-sheet, body.phone #layer .menu, body.phone .dlg { animation: m-up .22s cubic-bezier(.1, .9, .2, 1); }
+body.phone .dlg-back.modeless .dlg { animation-name: m-down; }
+@media (prefers-reduced-motion: reduce) { body.phone #m-sheet, body.phone #layer .menu, body.phone .dlg { animation: none; } }
+/* the install bar (ui/install.ts) above the formatting bar, and away while the ribbon sheet is open */
+body.phone .inst-bar { bottom: calc(62px + env(safe-area-inset-bottom, 0px)); }
+body.m-sheet-open .inst-bar { display: none; }
+
 /* ---------------- printing ---------------- */
 #print-root { display: none; }
 @media print {

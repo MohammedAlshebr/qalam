@@ -114,7 +114,7 @@ namespace App {
   document.addEventListener('mouseup', (e) => {
     if (!downInDoc || e.button !== 0) return;
     downInDoc = false;
-    if (painting || !App.prefs.get('miniToolbar', true)) return;
+    if (painting || !App.prefs.get('miniToolbar', true) || (App.mobile && App.mobile.on)) return; // a phone has its formatting bar
     setTimeout(() => {
       const r = App.sel.get();
       if (!r || r.collapsed || bar || App.ui.isOpen() || (App.images && App.images.selected) || !r.toString().trim() && !App.tables.block()) return;

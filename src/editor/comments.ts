@@ -48,8 +48,11 @@ namespace App {
     },
     shown() { return C.visible && (App.track.mode === 'all' || App.track.mode === 'simple'); },
     side() { return App.doc.settings && App.doc.settings.dir === 'ltr' ? 'right' : 'left'; },
-    /** Extra width the comment column needs beside the page (0 when hidden or empty). */
-    marginWidth() { return C.shown() && (C.count() || C.draft) ? MW + GAP : 0; },
+    /** Are there comment cards to show (comments shown, and some there or one being written)? */
+    hasCards() { return C.shown() && !!(C.count() || C.draft); },
+    /** Extra width the comment column needs beside the page (0 when hidden or empty, and on a phone, where the cards
+     *  show in a panel instead: ui/mobile.ts, ui.css). */
+    marginWidth() { return C.hasCards() && !(App.mobile && App.mobile.on) ? MW + GAP : 0; },
     bottom() { return C.marginWidth() ? C._bottom + 24 : 0; },
 
     init() {
@@ -269,7 +272,7 @@ namespace App {
       if (!col || !E().el) return;
       const mw = C.marginWidth();
       if (mw !== C._mw) { C._mw = mw; App.layout.applySettings(); }
-      const show = !!mw;
+      const show = C.hasCards();
       col.hidden = !show;
       col.setAttribute('dir', App.i18n.dir());
       E().el.classList.toggle('no-cmts', !C.shown());

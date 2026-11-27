@@ -107,10 +107,11 @@ namespace App {
       const g = (this.g = this.geom());
       if (this.view === 'web') {
         const mw = this.markupWidth(), left = mw && App.comments.side() === 'left';
-        const w = Math.max(320, workspace.clientWidth - 64 - mw);
+        const phone = App.mobile && App.mobile.on, pad = phone ? 14 : 32; // a phone's Mobile View: a narrow margin (ui/mobile.ts)
+        const w = Math.max(phone ? 200 : 320, workspace.clientWidth - 2 * pad - mw);
         docroot.classList.add('web');
-        Object.assign(flow.style, { left: (left ? 32 + mw : 32) + 'px', top: '24px', width: w + 'px' });
-        docroot.style.width = w + 64 + mw + 'px';
+        Object.assign(flow.style, { left: (left ? pad + mw : pad) + 'px', top: (phone ? 14 : 24) + 'px', width: w + 'px' });
+        docroot.style.width = w + 2 * pad + mw + 'px';
         editor.style.minHeight = Math.max(200, workspace.clientHeight - 72) + 'px';
       } else {
         docroot.classList.remove('web');

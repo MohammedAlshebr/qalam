@@ -464,5 +464,6 @@ namespace App {
     if (e.key === 'Escape' && open.length) { e.preventDefault(); e.stopPropagation(); UI.closeAll(); }
   }, true);
   window.addEventListener('blur', () => UI.closeAll());
-  window.addEventListener('resize', () => UI.closeAll());
+  // on a phone the keyboard going away resizes the window (Android), and opening a menu puts it away (ui/mobile.ts)
+  window.addEventListener('resize', () => { if (!(App.mobile && App.mobile.on)) UI.closeAll(); });
 }

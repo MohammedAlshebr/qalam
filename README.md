@@ -112,6 +112,21 @@ doesn't answer within 3 seconds Qalam opens from that copy instead of waiting on
 never change, so they come from the copy at once). `index.html` has `translate="no"`, so Chrome's automatic translation
 never rewrites the interface or the document.
 
+**Phone layout (like Word for iPhone and Android):** on a phone (a touch screen up to 640 px wide, or up to 520 px high
+when turned) `src/ui/mobile.ts` replaces the title bar, tabs, ribbon, rulers and status bar with a top bar (File, the
+name, Undo, Redo, Find, More), Word's *Mobile View* (Web Layout with a narrow margin, so the text fills the screen; More
+switches to Print Layout, fitted to the screen's width, and the phone remembers the choice) and a formatting bar at the
+bottom. Its first button opens the ribbon as a sheet over the lower half of the screen: a row of tabs, contextual ones
+such as Table Design included, and each tab's groups, built from `ribbonSpec` with `App.ribbon.build`. So every desktop
+command is there, except cut, copy and paste (the system's own text menu has them) and the ruler, Focus mode and
+shortcuts. Menus, colour pickers and dialogs open as sheets from the bottom, the File tab and its template gallery fit
+the screen, comments show in a panel above the bar, and the Navigation pane covers the screen. The on-screen keyboard
+comes up when you tap the text and goes away for the ribbon sheet, menus and dialogs, or with the bar's last button: the
+text then gets `inputmode="none"`, which keeps the cursor and selection. On iPhones the page is sized to the part the
+keyboard leaves visible, and `interactive-widget=resizes-content` in index.html does the same on Android. Tablets keep
+the desktop ribbon, as Word for iPad does. To try it on a computer, use the browser's device mode (Chrome DevTools ⇧⌘M),
+which reports a touch screen.
+
 **On a phone or tablet:** a bar at the bottom offers to install Qalam, and File › Install Qalam does the same. On Android
 (Chrome, Edge, Samsung Internet) its Install button opens the browser's own install dialog once the browser offers it
 (Chrome waits until the page has been used for a moment); browsers that don't offer it get the steps for their menu in
@@ -386,6 +401,7 @@ src/                      TypeScript sources (compiled to app/js/ — that folde
                           components.ts (menus, dialogs…)
                           dialogs.ts · panes.ts (status bar, navigation pane) · backstage.ts (File tab, templates)
                           install.ts (installing the website as an app, on computers, phones and tablets)
+                          mobile.ts (the phone layout: top bar, Mobile View, formatting bar, the ribbon as a sheet)
                           glass.ts (tells the Mac app where to draw real Liquid Glass)
   templates/              kit.ts (★ the registry, categories and the helpers templates are written with) · art.ts (artwork
                           drawn as SVG) · text.ts (shared sample text in ar/en/de) · the templates by category:

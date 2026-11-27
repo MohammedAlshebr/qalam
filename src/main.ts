@@ -14,6 +14,7 @@ namespace App {
     App.shapes.init();
     App.ink.init();
     App.tableSelect.init();
+    App.mobile.init(); // a phone: Word-style phone layout and Mobile View (ui/mobile.ts), before the first layout
     App.layout.applySettings();
     App.images.init();
     App.ui.initTooltips();

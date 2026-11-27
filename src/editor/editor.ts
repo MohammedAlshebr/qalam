@@ -376,6 +376,7 @@ namespace App {
 
     onContextMenu(e) {
       if (e.shiftKey) return; // native menu (spelling suggestions)
+      if (App.mobile && App.mobile.on) return; // a phone: the system's own text menu (holding a finger on the text)
       const root = this.activeRoot();
       if (!root.contains(e.target)) return;
       e.preventDefault();
