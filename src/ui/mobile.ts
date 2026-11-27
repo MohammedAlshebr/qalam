@@ -46,6 +46,7 @@ namespace App {
 
   let mq: MediaQueryList = null;
   let top: HTMLElement = null, bar: HTMLElement = null, sheet: HTMLElement = null, tabsEl: HTMLElement = null, body: HTMLElement = null;
+  let objMenu: HTMLElement = null; // the little menu over a tapped shape, picture or drawing
   let barControls = [], sheetControls = [];
   let tab = 'home', tabsKey = '', shownTabs = new Set<string>();
   let titleObs: MutationObserver = null, openObs: MutationObserver = null;
@@ -156,7 +157,8 @@ namespace App {
       bar = M.formatBar();
       sheet = M.sheetEl();
       app.insertBefore(top, app.firstChild);
-      app.append(sheet, bar);
+      objMenu = M.objectMenu();
+      app.append(sheet, bar, objMenu);
       // the document's name, as the title bar shows it
       const src = document.getElementById('doc-title'), title = top.querySelector('.m-title');
       const sync = () => { title.textContent = src.textContent; title.classList.toggle('dirty', src.classList.contains('dirty')); };
@@ -177,8 +179,8 @@ namespace App {
     },
 
     teardown() {
-      [top, bar, sheet].forEach((x) => x && x.remove());
-      top = bar = sheet = tabsEl = body = null;
+      [top, bar, sheet, objMenu].forEach((x) => x && x.remove());
+      top = bar = sheet = tabsEl = body = objMenu = null;
       barControls = []; sheetControls = [];
       M.sheetOpen = false;
       tabsKey = '';
@@ -194,6 +196,20 @@ namespace App {
       M.teardown();
       M.build();
       if (open) M.sheet(true);
+    },
+
+    /** Word's little menu over a tapped object, since a phone has no Delete key: Cut, Copy, Delete and, for a shape
+     *  that holds text, Edit Text. Copy and Cut write the object itself (App.shapes.copyOut); Paste is then in the
+     *  system's own menu when you hold your finger on the text. */
+    objectMenu() {
+      const S = App.shapes;
+      const item = (label: string, run: () => void, cls?: string) => el('button', { class: cls || '', text: label, onmousedown: prevent, onclick: run });
+      return el('div', { id: 'm-objmenu', role: 'toolbar', hidden: true },
+        item(t('cmd.cut'), () => S.copyOut(true)),
+        item(t('cmd.copy'), () => { S.copyOut(false); menuOff = S.selected; placeObjMenu(); }), // closes, as the system's menus do
+        item(t('ctx.delete'), () => S.remove()),
+        // the focus comes from this tap, so the keyboard comes up for the text (focusin below)
+        item(t('cmd.shapeText'), () => { const sh = S.current(); if (!sh) return; shapeAt = Date.now(); S.enterText(sh, null); }, 'm-om-text'));
     },
 
     topBar() {
@@ -407,10 +423,50 @@ namespace App {
     if (M.on && (e.target as Element).closest && (e.target as Element).closest('#navpane .np-item')) setTimeout(() => App.navpane.toggle(false), 0);
   });
 
+  /* the object menu sits above the selected object (below it when there's no room), and hides while a finger is on the
+     object or the object is being typed in */
+  let menuOff: HTMLElement = null; // the object whose menu was closed (Copy) until it is touched again
+  function placeObjMenu() {
+    if (!objMenu) return;
+    const S = App.shapes, sh = S ? S.selected : null, ws = document.getElementById('workspace');
+    if (menuOff && menuOff !== sh) menuOff = null;
+    const r = sh && sh.isConnected ? sh.getBoundingClientRect() : null, area = ws.getBoundingClientRect();
+    if (!r || S.editing === sh || sh === menuOff || document.body.classList.contains('m-obj-touch') || r.bottom < area.top || r.top > area.bottom) { objMenu.hidden = true; return; }
+    (objMenu.querySelector('.m-om-text') as HTMLElement).hidden = S.noText(sh);
+    objMenu.hidden = false;
+    const app = document.getElementById('app').getBoundingClientRect(), w = objMenu.offsetWidth, h = objMenu.offsetHeight;
+    const above = r.top - 44 - h; // room for the rotation handle
+    const y = above >= area.top + 6 ? above : r.bottom + 16 + h <= area.bottom - 6 ? r.bottom + 16 : Math.max(area.top + 6, Math.min(r.top + 6, area.bottom - h - 6));
+    const x = Math.max(area.left + 8, Math.min(r.left + r.width / 2 - w / 2, area.right - w - 8));
+    objMenu.style.transform = `translate(${Math.round(x - app.left)}px, ${Math.round(y - app.top)}px)`;
+  }
+  const placeObjMenuSoon = U.rafThrottle(placeObjMenu);
+  ['layout', 'change', 'zoom'].forEach((ev) => App.on(ev, () => { if (M.on) placeObjMenuSoon(); }));
+  document.addEventListener('scroll', () => { if (M.on && objMenu && !objMenu.hidden) placeObjMenuSoon(); }, true);
+  window.addEventListener('resize', () => { if (M.on) placeObjMenuSoon(); });
+  // while a finger is on an object the menu is hidden, and it comes back a moment after the finger lifts: content that
+  // appears during a tap makes iOS take the tap for a hover and drop its click (a tap on another object would fail)
+  let untouchTimer: any = 0;
+  document.addEventListener('touchstart', (e) => {
+    const n = e.target as Element;
+    if (!M.on || !n || !n.closest || !n.closest('#docroot') || !n.closest('.shape, .shape-ui')) return;
+    clearTimeout(untouchTimer);
+    menuOff = null;
+    document.body.classList.add('m-obj-touch');
+  }, { capture: true, passive: true });
+  const untouch = () => {
+    if (!document.body.classList.contains('m-obj-touch')) return;
+    clearTimeout(untouchTimer);
+    untouchTimer = setTimeout(() => { document.body.classList.remove('m-obj-touch'); placeObjMenu(); }, 400);
+  };
+  document.addEventListener('touchend', untouch, true);
+  document.addEventListener('touchcancel', untouch, true);
+
   /* the bar and the sheet show the selection's formatting; the view picked on the phone is kept for it */
   App.on('selection', U.rafThrottle(() => {
     if (!M.on) return;
     if (M.typing && App.shapes && App.shapes.selected && !App.shapes.editing) hideKeyboard(); // a shape was tapped: nothing to type
+    placeObjMenu();
     paintSelection();
     App.ribbon.sync(barControls);
     if (M.sheetOpen) { M.tabs(); App.ribbon.sync(sheetControls); }

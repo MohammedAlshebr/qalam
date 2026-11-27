@@ -128,7 +128,12 @@ the objects as in Word for iPhone: Insert › Table's grid lights up under a sli
 lifts; a picked shape goes in at once at its usual size on the cursor's line (there is no mouse to draw it); a tap selects
 a shape or picture, a finger on the selected one or on its handles (each takes a finger from a ring around it) moves,
 sizes or turns it, and a second tap types in it (`App.shapes.onTouch` hands the touch to the mouse drags; a finger on a
-shape that isn't selected still scrolls the page). Tablets keep the desktop ribbon, as Word for iPad does. To try it on a computer, use the browser's device mode (Chrome DevTools ⇧⌘M),
+shape that isn't selected still scrolls the page). A selected object gets Word's little menu above it, since a phone
+has no Delete key: Cut, Copy, Delete and, for a shape that holds text, Edit Text. Cut and Copy write the object to the
+clipboard themselves (`App.shapes.copyOut`), because WebKit collapses the range around a floating object and the
+browser's own copy finds nothing selected; Paste is in the system's menu when you hold a finger on the text. The menu
+hides while a finger is on the object and comes back 0.4 s after it lifts: content appearing during a tap makes iOS take
+the tap for a hover and drop its click. Tablets keep the desktop ribbon, as Word for iPad does. To try it on a computer, use the browser's device mode (Chrome DevTools ⇧⌘M),
 which reports a touch screen.
 
 **On a phone or tablet:** a bar at the bottom offers to install Qalam, and File › Install Qalam does the same. On Android

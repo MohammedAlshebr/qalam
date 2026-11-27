@@ -772,6 +772,32 @@ namespace App {
       S.hideUI();
       E().updateState();
     },
+    /** Copy the selected object to the clipboard, and with cut remove it, for a button such as the phone's object menu.
+     *  It writes what a copy event writes (pasteHTML reads it back). The browser's own copy can't be used: WebKit
+     *  collapses the range around a floating object, so to Safari nothing is selected. */
+    copyOut(cut?) {
+      const sh = S.current();
+      if (!sh) return;
+      if (S.editing === sh) S.exitText(true);
+      const c = sh.cloneNode(true) as HTMLElement;
+      c.classList.remove('sel', 'editing');
+      c.querySelectorAll('[contenteditable="true"]').forEach((n) => n.removeAttribute('contenteditable'));
+      const html = '<meta charset="utf-8">' + c.outerHTML, text = (S.textOf(sh) || { textContent: '' }).textContent;
+      const CI = (window as any).ClipboardItem;
+      let sent = false;
+      if (CI && navigator.clipboard && navigator.clipboard.write) { // in the tap itself, as Safari wants
+        try {
+          navigator.clipboard.write([new CI({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([text], { type: 'text/plain' }) })]).catch(() => {});
+          sent = true;
+        } catch (e) { /* no HTML for the async clipboard here: the copy event below */ }
+      }
+      if (!sent) {
+        const put = (e: ClipboardEvent) => { e.preventDefault(); e.stopPropagation(); e.clipboardData.setData('text/html', html); e.clipboardData.setData('text/plain', text); };
+        document.addEventListener('copy', put, true);
+        try { document.execCommand('copy'); } finally { document.removeEventListener('copy', put, true); }
+      }
+      if (cut) S.remove(sh);
+    },
     setWrap(w) {
       const sh = S.current();
       if (!sh || S.wrap(sh) === w) return;
