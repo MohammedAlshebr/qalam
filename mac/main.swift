@@ -915,6 +915,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 }
 
 if isTestRun { UserDefaults.standard.register(defaults: ["ApplePersistenceIgnoreState": true]) }   // test runs: no window restoration, no "reopen windows?" prompt
+// Holding a key down types it again and again. macOS's press and hold (the accent menu) swallows the repeats of every
+// letter key, even keys without accents, so a held key typed its letter only once. Registered before the app starts
+// (only Qalam's own default: a choice the user makes still wins, e.g.
+// `defaults write app.qalam.writer ApplePressAndHoldEnabled -bool true` brings the accent menu back).
+UserDefaults.standard.register(defaults: ["ApplePressAndHoldEnabled": false])
 let application = NSApplication.shared
 let delegate = AppDelegate()
 application.delegate = delegate
