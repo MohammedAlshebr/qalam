@@ -13,6 +13,7 @@ namespace App {
       'tab.file': 'ملف', 'tab.home': 'الصفحة الرئيسية', 'tab.insert': 'إدراج', 'tab.draw': 'رسم', 'tab.layout': 'تخطيط',
       'tab.review': 'مراجعة', 'tab.view': 'عرض', 'tab.help': 'تعليمات',
       'tab.picture': 'تنسيق الصورة', 'tab.headerFooter': 'الرأس والتذييل',
+      'cmd.toggleRibbon': 'إظهار الشريط أو إخفاؤه', 'ribbon.collapse': 'طي الشريط', 'ribbon.expand': 'توسيع الشريط', 'ribbon.pin': 'تثبيت الشريط',
 
       'grp.clipboard': 'الحافظة', 'grp.font': 'خط', 'grp.paragraph': 'فقرة', 'grp.styles': 'أنماط',
       'grp.editing': 'تحرير', 'grp.pages': 'صفحات', 'grp.tables': 'جداول', 'grp.illustrations': 'رسومات توضيحية',
@@ -299,6 +300,7 @@ namespace App {
       'tab.file': 'File', 'tab.home': 'Home', 'tab.insert': 'Insert', 'tab.draw': 'Draw', 'tab.layout': 'Layout', 'tab.review': 'Review',
       'tab.view': 'View', 'tab.help': 'Help', 'tab.picture': 'Picture Format',
       'tab.headerFooter': 'Header & Footer',
+      'cmd.toggleRibbon': 'Show or Hide the Ribbon', 'ribbon.collapse': 'Collapse the Ribbon', 'ribbon.expand': 'Expand the Ribbon', 'ribbon.pin': 'Pin the Ribbon',
 
       'grp.clipboard': 'Clipboard', 'grp.font': 'Font', 'grp.paragraph': 'Paragraph', 'grp.styles': 'Styles',
       'grp.editing': 'Editing', 'grp.pages': 'Pages', 'grp.tables': 'Tables', 'grp.illustrations': 'Illustrations',
@@ -578,6 +580,7 @@ namespace App {
       'tab.file': 'Datei', 'tab.home': 'Start', 'tab.insert': 'Einfügen', 'tab.draw': 'Zeichnen', 'tab.layout': 'Layout', 'tab.review': 'Überprüfen',
       'tab.view': 'Ansicht', 'tab.help': 'Hilfe', 'tab.picture': 'Bildformat',
       'tab.headerFooter': 'Kopf- und Fußzeile',
+      'cmd.toggleRibbon': 'Menüband ein- oder ausblenden', 'ribbon.collapse': 'Menüband reduzieren', 'ribbon.expand': 'Menüband erweitern', 'ribbon.pin': 'Menüband anheften',
 
       'grp.clipboard': 'Zwischenablage', 'grp.font': 'Schriftart', 'grp.paragraph': 'Absatz', 'grp.styles': 'Formatvorlagen',
       'grp.editing': 'Bearbeiten', 'grp.pages': 'Seiten', 'grp.tables': 'Tabellen', 'grp.illustrations': 'Illustrationen',

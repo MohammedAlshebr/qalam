@@ -14,6 +14,10 @@ namespace App {
   /** Nothing moves in the Liquid Glass look (its pill and glass have their own motion) or when the Mac asks for less motion. */
   const still = () => document.documentElement.dataset.look === 'glass' || matchMedia('(prefers-reduced-motion: reduce)').matches;
   const ribbonShown = () => !document.body.classList.contains('ribbon-collapsed') || document.body.classList.contains('ribbon-peek');
+  /** Word's shortcut for collapsing and pinning the ribbon: ⌥⌘R on the Mac, Ctrl+F1 elsewhere. */
+  const RIBBON_KEY = App.isMac ? 'Mod+Alt+R' : 'Mod+F1';
+  /** What a click on the arrow at the end of the tab row does now, in Word's words (its tooltip). */
+  const collapseTip = () => (!document.body.classList.contains('ribbon-collapsed') ? 'ribbon.collapse' : document.body.classList.contains('ribbon-peek') ? 'ribbon.pin' : 'ribbon.expand');
   /** Where a tab's underline is drawn right now, in page pixels (part-way through a slide, too). */
   function underline(tab: HTMLElement) {
     const r = tab.getBoundingClientRect(), cs = getComputedStyle(tab, '::after');
@@ -52,10 +56,19 @@ namespace App {
         tab.groups.forEach((g) => panel.appendChild(this.group(g)));
         ribbon.appendChild(panel);
       });
+      // Word's pin in the corner of a collapsed ribbon that a tab opened: it keeps the ribbon open (shown only then, ui.css)
+      const pin = el('button', { class: 'ribbon-pin', html: App.icon('pin'), 'aria-label': t('ribbon.pin'), onmousedown: prevent, onclick: () => this.toggleCollapse() });
+      pin.dataset.tip = t('ribbon.pin');
+      pin.dataset.sc = App.commands.shortcutLabel(RIBBON_KEY);
+      ribbon.appendChild(pin);
       tabbar.appendChild(el('div', { class: 'tab-spacer' }));
       // the Mac app has no title bar of its own: its command search sits at the end of the tab row (shown in the Liquid Glass look)
       if (App.native.available && search) tabbar.appendChild(search);
       const col = el('button', { class: 'tab-collapse', html: App.icon('chevUp'), onmousedown: prevent, onclick: () => this.toggleCollapse() });
+      const colTip = () => { col.dataset.tip = t(collapseTip()); col.setAttribute('aria-label', col.dataset.tip); };
+      col.dataset.sc = App.commands.shortcutLabel(RIBBON_KEY);
+      col.addEventListener('mouseenter', colTip);   // before its tooltip shows, which reads the text later
+      colTip();
       tabbar.appendChild(col);
       if (!App.native.available) {
         const qat = document.getElementById('qat');
@@ -370,10 +383,12 @@ namespace App {
       }
     },
 
+    /** Collapse the ribbon to its tabs, or keep it open (also when a tab opened it for a moment: Pin the Ribbon). */
     toggleCollapse() {
       document.body.classList.toggle('ribbon-collapsed');
       document.body.classList.remove('ribbon-peek');
       App.prefs.set('ribbonCollapsed', document.body.classList.contains('ribbon-collapsed'));
+      this.fit();   // the pin's room is the commands' again
       App.layout.drawRuler();
     },
 
@@ -474,4 +489,5 @@ namespace App {
     if (e.key === 'Escape' && document.body.classList.contains('ribbon-peek') && !document.querySelector('#layer .menu, .dlg-back')) document.body.classList.remove('ribbon-peek');
   });
   App.commands.register('commandSearch', { label: 'cmd.find', shortcut: ['Alt+Q'], run: () => { if (R.searchInput) R.searchInput.focus(); } });
+  App.commands.register('toggleRibbon', { label: 'cmd.toggleRibbon', shortcut: RIBBON_KEY, run: () => R.toggleCollapse() });
 }

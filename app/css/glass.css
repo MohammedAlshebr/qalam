@@ -137,6 +137,7 @@ body.native #tabbar > #cmd-search { display: none; }
 :root[data-look="glass"] .rgroup > * { position: relative; z-index: 1; }
 :root[data-look="glass"] .rgroup-label { height: 17px; line-height: 15px; font-size: 11px; color: var(--fg-muted); }
 :root[data-look="glass"] .rlauncher { border-radius: 999px; bottom: 3px; inset-inline-end: 6px; }
+:root[data-look="glass"] .ribbon-pin { width: 28px; height: 28px; margin: 0 2px 10px; border-radius: 999px; }
 :root[data-look="glass"] .rbtn { border-radius: 8px; border: none; transition: background-color .15s; }
 :root[data-look="glass"] .rbtn.on { color: var(--accent-text); --ic-accent: var(--accent-text); }
 :root[data-look="glass"] .rbtn.big { border-radius: 12px; }
@@ -312,10 +313,10 @@ body.native #tabbar > #cmd-search { display: none; }
 :root[data-look="glass"] .bs-main > * { animation: glass-fade .4s ease-out 80ms backwards; }
 
 /* glass buttons give a little when pressed and spring back */
-:root[data-look="glass"] :is(.rbtn, .tab, .qbtn, .btn, .sb-icon, .sb-item, .tab-collapse, .bs-item, .cc-send, .gal-item, .np-item) {
+:root[data-look="glass"] :is(.rbtn, .tab, .qbtn, .btn, .sb-icon, .sb-item, .tab-collapse, .ribbon-pin, .bs-item, .cc-send, .gal-item, .np-item) {
   transition: background-color .15s, color .15s, box-shadow .18s, transform .34s cubic-bezier(.3, 1.6, .5, 1);
 }
-:root[data-look="glass"] :is(.rbtn, .tab, .qbtn, .btn, .sb-icon, .sb-item, .tab-collapse, .bs-item, .cc-send, .gal-item, .np-item):active:not(:disabled) {
+:root[data-look="glass"] :is(.rbtn, .tab, .qbtn, .btn, .sb-icon, .sb-item, .tab-collapse, .ribbon-pin, .bs-item, .cc-send, .gal-item, .np-item):active:not(:disabled) {
   transform: scale(.93); transition-duration: .15s, .15s, .18s, .08s;
 }
 

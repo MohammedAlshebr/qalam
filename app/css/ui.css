@@ -95,6 +95,11 @@ body.ribbon-collapsed #ribbon { display: none; }
 /* a collapsed ribbon opened by a tab takes its place above the page (pushing it down, never covering it) until you click
    in the document (ribbon.ts) */
 body.ribbon-collapsed.ribbon-peek #ribbon { display: flex; }
+/* …and shows Word's pin in its end corner, which keeps it open (Pin the Ribbon) */
+.ribbon-pin { display: none; flex: none; align-self: flex-end; width: 24px; height: 22px; margin: 0 4px 3px; padding: 0; border: none; border-radius: 4px; background: none; color: var(--fg-muted); align-items: center; justify-content: center; }
+body.ribbon-collapsed.ribbon-peek .ribbon-pin { display: flex; }
+.ribbon-pin:hover { background: var(--hover); color: var(--fg); }
+.ribbon-pin .ic { width: 15px; height: 15px; }
 .rpanel { display: none; flex: 1; align-items: stretch; padding: 4px 2px 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
 .rpanel::-webkit-scrollbar { display: none; }
 .rpanel.active { display: flex; }

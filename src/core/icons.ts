@@ -102,6 +102,7 @@ namespace App {
     chevRight: '<path d="M8 6l4 4-4 4"/>',
     chevLeft: '<path d="M12 6l-4 4 4 4"/>',
     launcher: '<path d="M3 3h5M3 3v5M5.5 5.5L12 12M12 7.5V12H7.5"/>',
+    pin: '<g transform="rotate(45 10 10)"><path d="M7 2.5h6M8 2.5v5.5l-2.5 3h9L12 8V2.5M10 11v6.5"/></g>',   // Word's pushpin (Pin the Ribbon)
     rowAbove: '<rect x="3" y="9.5" width="14" height="8" rx="1"/><path d="M3 13.5h14M10 9.5v8"/><path class="a" d="M10 2.5v5M7.5 5h5"/>',
     rowBelow: '<rect x="3" y="2.5" width="14" height="8" rx="1"/><path d="M3 6.5h14M10 2.5v8"/><path class="a" d="M10 12.5v5M7.5 15h5"/>',
     colLeft: '<rect x="9.5" y="3" width="8" height="14" rx="1"/><path d="M13.5 3v14M9.5 10h8"/><path class="a" d="M2.5 10h5M5 7.5v5"/>',
