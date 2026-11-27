@@ -68,6 +68,11 @@ namespace App {
     printLayout: '<rect x="4.5" y="2.5" width="11" height="15" rx="1"/><path d="M7 6h6M7 8.5h6M7 11h6M7 13.5h4"/>',
     webLayout: '<circle cx="10" cy="10" r="7"/><ellipse cx="10" cy="10" rx="3" ry="7"/><path d="M3 10h14"/>',
     focus: '<path d="M3 7.5V3h4.5M12.5 3H17v4.5M17 12.5V17h-4.5M7.5 17H3v-4.5"/>',
+    // footnotes and endnotes (References tab)
+    footnote: T(2, 9.5, 9, 'ab', sans) + T(12.4, 6.5, 6.5, '1', 'class="at" ' + sans) + '<path d="M3 13h5"/><path class="a" d="M3 15.8h14M3 18.3h9"/>',
+    endnote: T(2, 9.5, 9, 'ab', sans) + T(13, 6.5, 6.5, 'i', 'class="at" ' + sans) + '<path d="M3 12.8h14"/><path class="a" d="M3 15.6h5"/><path d="M3 18.3h11"/>',
+    nextFootnote: T(1.5, 9, 8.5, 'ab', sans) + T(11.2, 6, 6, '1', 'class="at" ' + sans) + '<path class="a" stroke-width="1.6" d="M15.5 9v7.5M12.6 13.8l2.9 2.9 2.9-2.9"/><path d="M2.5 13.5h6.5M2.5 16.5h6.5"/>',
+    showNotes: '<path d="M3 4h14M3 7h14M3 10h9"/><path class="a" d="M3 13.6h5"/>' + T(3, 18.8, 6.5, '1', 'class="at" ' + sans) + '<path d="M7.5 17h9.5"/>',
     ruler: '<rect x="1.5" y="6.5" width="17" height="7" rx="1"/><path d="M4.5 6.5V9M7.5 6.5V10M10.5 6.5V9M13.5 6.5V10M16.5 6.5V9"/>',
     navPane: '<rect x="2.5" y="3.5" width="15" height="13" rx="1"/><path d="M8 3.5v13"/><path class="a" d="M4.5 6.5H6M4.5 9H6M4.5 11.5H6"/>',
     zoom: '<circle cx="8.5" cy="8.5" r="5"/><path d="M12.3 12.3L17 17M6.5 8.5h4M8.5 6.5v4"/>',

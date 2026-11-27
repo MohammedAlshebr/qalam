@@ -12,6 +12,11 @@ namespace App {
 
       'tab.file': 'ملف', 'tab.home': 'الصفحة الرئيسية', 'tab.insert': 'إدراج', 'tab.draw': 'رسم', 'tab.layout': 'تخطيط',
       'tab.review': 'مراجعة', 'tab.view': 'عرض', 'tab.help': 'تعليمات',
+      'tab.references': 'مراجع', 'grp.footnotes': 'حواشٍ سفلية', 'cmd.insertFootnote': 'إدراج حاشية سفلية', 'cmd.insertEndnote': 'إدراج تعليق ختامي', 'cmd.nextFootnote': 'الحاشية السفلية التالية', 'cmd.prevFootnote': 'الحاشية السفلية السابقة', 'cmd.nextEndnote': 'التعليق الختامي التالي', 'cmd.prevEndnote': 'التعليق الختامي السابق', 'cmd.showNotes': 'إظهار الملاحظات', 'cmd.goToNote': 'الانتقال إلى الملاحظة', 'cmd.convertNote': 'تحويل الملاحظة',
+      'tip.insertFootnote': 'أضف ملاحظة عن هذا الموضع من النص أسفل الصفحة.', 'tip.insertEndnote': 'أضف ملاحظة في نهاية المستند.', 'tip.nextFootnote': 'انتقل إلى الحاشية السفلية التالية.', 'tip.showNotes': 'انتقل بين علامة الملاحظة في النص والملاحظة نفسها.',
+      'notes.title': 'حاشية سفلية وتعليق ختامي', 'notes.location': 'الموقع', 'notes.footnotes': 'حواشٍ سفلية', 'notes.endnotes': 'تعليقات ختامية', 'notes.bottom': 'أسفل الصفحة', 'notes.docEnd': 'نهاية المستند', 'notes.format': 'التنسيق', 'notes.numFmt': 'تنسيق الأرقام:', 'notes.custom': 'علامة مخصصة:', 'notes.start': 'البدء عند:', 'notes.numbering': 'الترقيم:', 'notes.continuous': 'مستمر', 'notes.restartPage': 'إعادة البدء عند كل صفحة',
+      'notes.insert': 'إدراج', 'notes.apply': 'تطبيق', 'notes.convert': 'تحويل…', 'notes.convertTitle': 'تحويل الملاحظات', 'notes.toEnd': 'تحويل كل الحواشي السفلية إلى تعليقات ختامية', 'notes.toFoot': 'تحويل كل التعليقات الختامية إلى حواشٍ سفلية', 'notes.swap': 'تبديل الحواشي السفلية والتعليقات الختامية', 'notes.none': 'لا توجد حواشٍ سفلية أو تعليقات ختامية في المستند.',
+      'ctx.goToFootnote': 'الانتقال إلى الحاشية السفلية', 'ctx.goToEndnote': 'الانتقال إلى التعليق الختامي', 'ctx.toEndnote': 'تحويل إلى تعليق ختامي', 'ctx.toFootnote': 'تحويل إلى حاشية سفلية', 'ctx.noteOptions': 'خيارات الملاحظات…',
       'tab.picture': 'تنسيق الصورة', 'tab.headerFooter': 'الرأس والتذييل',
 
       'grp.clipboard': 'الحافظة', 'grp.font': 'خط', 'grp.paragraph': 'فقرة', 'grp.styles': 'أنماط',
@@ -297,6 +302,11 @@ namespace App {
       'app.tagline': 'Arabic-first word processor',
 
       'tab.file': 'File', 'tab.home': 'Home', 'tab.insert': 'Insert', 'tab.draw': 'Draw', 'tab.layout': 'Layout', 'tab.review': 'Review',
+      'tab.references': 'References', 'grp.footnotes': 'Footnotes', 'cmd.insertFootnote': 'Insert Footnote', 'cmd.insertEndnote': 'Insert Endnote', 'cmd.nextFootnote': 'Next Footnote', 'cmd.prevFootnote': 'Previous Footnote', 'cmd.nextEndnote': 'Next Endnote', 'cmd.prevEndnote': 'Previous Endnote', 'cmd.showNotes': 'Show Notes', 'cmd.goToNote': 'Go to Note', 'cmd.convertNote': 'Convert Note',
+      'tip.insertFootnote': 'Add a note about this place in the text at the bottom of the page.', 'tip.insertEndnote': 'Add a note at the end of the document.', 'tip.nextFootnote': 'Go to the next footnote.', 'tip.showNotes': "Move between a note's mark in the text and the note.",
+      'notes.title': 'Footnote and Endnote', 'notes.location': 'Location', 'notes.footnotes': 'Footnotes', 'notes.endnotes': 'Endnotes', 'notes.bottom': 'Bottom of page', 'notes.docEnd': 'End of document', 'notes.format': 'Format', 'notes.numFmt': 'Number format:', 'notes.custom': 'Custom mark:', 'notes.start': 'Start at:', 'notes.numbering': 'Numbering:', 'notes.continuous': 'Continuous', 'notes.restartPage': 'Restart each page',
+      'notes.insert': 'Insert', 'notes.apply': 'Apply', 'notes.convert': 'Convert…', 'notes.convertTitle': 'Convert Notes', 'notes.toEnd': 'Convert all footnotes to endnotes', 'notes.toFoot': 'Convert all endnotes to footnotes', 'notes.swap': 'Swap footnotes and endnotes', 'notes.none': 'There are no footnotes or endnotes in this document.',
+      'ctx.goToFootnote': 'Go to Footnote', 'ctx.goToEndnote': 'Go to Endnote', 'ctx.toEndnote': 'Convert to Endnote', 'ctx.toFootnote': 'Convert to Footnote', 'ctx.noteOptions': 'Note Options…',
       'tab.view': 'View', 'tab.help': 'Help', 'tab.picture': 'Picture Format',
       'tab.headerFooter': 'Header & Footer',
 
@@ -576,6 +586,11 @@ namespace App {
       'app.tagline': 'Textverarbeitung mit Fokus auf Arabisch',
 
       'tab.file': 'Datei', 'tab.home': 'Start', 'tab.insert': 'Einfügen', 'tab.draw': 'Zeichnen', 'tab.layout': 'Layout', 'tab.review': 'Überprüfen',
+      'tab.references': 'Referenzen', 'grp.footnotes': 'Fußnoten', 'cmd.insertFootnote': 'Fußnote einfügen', 'cmd.insertEndnote': 'Endnote einfügen', 'cmd.nextFootnote': 'Nächste Fußnote', 'cmd.prevFootnote': 'Vorherige Fußnote', 'cmd.nextEndnote': 'Nächste Endnote', 'cmd.prevEndnote': 'Vorherige Endnote', 'cmd.showNotes': 'Notizen anzeigen', 'cmd.goToNote': 'Zur Notiz wechseln', 'cmd.convertNote': 'Notiz umwandeln',
+      'tip.insertFootnote': 'Fügen Sie unten auf der Seite eine Anmerkung zu dieser Textstelle hinzu.', 'tip.insertEndnote': 'Fügen Sie am Ende des Dokuments eine Anmerkung hinzu.', 'tip.nextFootnote': 'Zur nächsten Fußnote wechseln.', 'tip.showNotes': 'Zwischen dem Verweis im Text und der Anmerkung wechseln.',
+      'notes.title': 'Fuß- und Endnote', 'notes.location': 'Position', 'notes.footnotes': 'Fußnoten', 'notes.endnotes': 'Endnoten', 'notes.bottom': 'Seitenende', 'notes.docEnd': 'Dokumentende', 'notes.format': 'Format', 'notes.numFmt': 'Zahlenformat:', 'notes.custom': 'Benutzerdefiniert:', 'notes.start': 'Beginnen mit:', 'notes.numbering': 'Nummerierung:', 'notes.continuous': 'Fortlaufend', 'notes.restartPage': 'Jede Seite neu beginnen',
+      'notes.insert': 'Einfügen', 'notes.apply': 'Übernehmen', 'notes.convert': 'Konvertieren…', 'notes.convertTitle': 'Notizen konvertieren', 'notes.toEnd': 'Alle Fußnoten in Endnoten umwandeln', 'notes.toFoot': 'Alle Endnoten in Fußnoten umwandeln', 'notes.swap': 'Fuß- und Endnoten vertauschen', 'notes.none': 'Dieses Dokument enthält keine Fuß- oder Endnoten.',
+      'ctx.goToFootnote': 'Zur Fußnote wechseln', 'ctx.goToEndnote': 'Zur Endnote wechseln', 'ctx.toEndnote': 'In Endnote umwandeln', 'ctx.toFootnote': 'In Fußnote umwandeln', 'ctx.noteOptions': 'Notizoptionen…',
       'tab.view': 'Ansicht', 'tab.help': 'Hilfe', 'tab.picture': 'Bildformat',
       'tab.headerFooter': 'Kopf- und Fußzeile',
 

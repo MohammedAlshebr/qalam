@@ -221,6 +221,17 @@ namespace App {
       { id: 'direction', label: 'para.direction', items: [{ cmd: 'rtl', size: 'big' }, { cmd: 'ltr', size: 'big' }] },
     ] },
 
+    { id: 'references', label: 'tab.references', groups: [
+      { id: 'footnotes', label: 'grp.footnotes', launcher: 'notesDialog', items: [
+        { cmd: 'insertFootnote', size: 'big' },
+        { type: 'col', items: [
+          { cmd: 'insertEndnote', label: true },
+          { cmd: 'nextFootnote', label: true, split: true, menu: () => [it('nextFootnote'), it('prevFootnote'), { type: 'sep' }, it('nextEndnote'), it('prevEndnote')] },
+          { cmd: 'showNotes', label: true },
+        ] },
+      ] },
+    ] },
+
     { id: 'review', label: 'tab.review', groups: [
       { id: 'proofing', label: 'grp.proofing', items: [{ cmd: 'spellcheck', size: 'big' }, { cmd: 'wordCount', size: 'big' }] },
       { id: 'speech', label: 'grp.speech', items: [{ cmd: 'readAloud', size: 'big' }] },

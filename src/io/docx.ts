@@ -217,6 +217,18 @@ namespace App {
       }
       if (n.nodeType !== 1 || n.classList.contains('q-mark')) return '';
       const tag = n.tagName;
+      if (tag === 'SUP' && n.classList.contains('note-ref')) { // a footnote or endnote mark (its note goes to footnotes.xml)
+        const id = ctx.shared.notes && ctx.shared.notes.get(n);
+        if (!id) return '';
+        const k = n.getAttribute('data-kind') === 'end' ? 'endnote' : 'footnote', mk = n.getAttribute('data-mark');
+        const run = `<w:r><w:rPr><w:rStyle w:val="${k === 'footnote' ? 'Footnote' : 'Endnote'}Reference"/></w:rPr>` +
+          (mk ? `<w:${k}Reference w:customMarkFollows="1" w:id="${id}"/><w:t>${esc(mk)}</w:t>` : `<w:${k}Reference w:id="${id}"/>`) + '</w:r>';
+        return withRev(run, revOf(n, block, o));
+      }
+      if (tag === 'SUP' && n.classList.contains('note-num')) { // a note's own number at its start, and the space after it
+        const k = ctx.noteKind === 'end' ? 'endnote' : 'footnote';
+        return `<w:r><w:rPr><w:rStyle w:val="${k === 'footnote' ? 'Footnote' : 'Endnote'}Reference"/></w:rPr>${n.getAttribute('data-custom') ? `<w:t>${esc(n.textContent)}</w:t>` : `<w:${k}Ref/>`}</w:r><w:r><w:t xml:space="preserve"> </w:t></w:r>`;
+      }
       if (tag === 'BR') return isTrailingBr(n, block) ? '' : withRev('<w:r><w:br/></w:r>', revOf(n, block, o));
       if (tag === 'IMG') return withRev(imageXml(n, ctx), revOf(n, block, o));
       if (n.classList.contains('fld-page') || n.classList.contains('fld-pages')) {
@@ -391,7 +403,8 @@ namespace App {
 
   function pPrXml(block, src, o, ctx?) {
     let x = '';
-    const sid = o.num ? (block && block.className.match(/st-\w+/) ? STYLE_IDS[App.format.styleOf(block)] : 'ListParagraph') : block ? STYLE_IDS[App.format.styleOf(block)] : null;
+    let sid = o.num ? (block && block.className.match(/st-\w+/) ? STYLE_IDS[App.format.styleOf(block)] : 'ListParagraph') : block ? STYLE_IDS[App.format.styleOf(block)] : null;
+    if (o.noteStyle && (!sid || sid === 'Normal')) sid = o.noteStyle; // a footnote's or endnote's paragraphs: Footnote Text
     if (sid && sid !== 'Normal') x += `<w:pStyle w:val="${sid}"/>`;
     if (o.num) x += `<w:numPr><w:ilvl w:val="${o.num.ilvl}"/><w:numId w:val="${o.num.id}"/></w:numPr>`;
     else if (ctx && block && /^H[1-6]$/.test(block.tagName) && block.getAttribute('data-hnum')) { // a numbered heading
@@ -586,7 +599,7 @@ namespace App {
     for (const n of Array.from(container.childNodes)) {
       if (n.nodeType === 3) { inline.push(n); continue; }
       if (n.nodeType !== 1) continue;
-      if (n.classList.contains('pg-spacer') || n.classList.contains('q-mark')) continue;
+      if (n.classList.contains('pg-spacer') || n.classList.contains('q-mark') || n.classList.contains('q-endnotes')) continue;
       const tag = n.tagName;
       if (n.classList.contains('page-break')) {
         flush();
@@ -684,6 +697,7 @@ namespace App {
     const rtl = s.dir !== 'ltr';
     const pst = (id, name, ppr, rpr, extra?) => `<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${name}"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/>${extra || ''}<w:qFormat/>${ppr ? '<w:pPr>' + ppr + '</w:pPr>' : ''}${rpr ? '<w:rPr>' + rpr + '</w:rPr>' : ''}</w:style>`;
     const sz = (em) => `<w:sz w:val="${hp(em)}"/><w:szCs w:val="${hp(em)}"/>`;
+    const fnHp = Math.round((App.notes ? App.notes.fontSize(base) : base * 5 / 6) * 2); // Footnote Text, as notes are drawn
     const heading = (n, em, before, after, color, extraR?) => pst('Heading' + n, 'heading ' + n, `<w:keepNext/><w:keepLines/><w:spacing w:before="${before}" w:after="${after}"/><w:outlineLvl w:val="${n - 1}"/>`, `<w:b/><w:bCs/>${extraR || ''}<w:color w:val="${color}"/>${sz(em)}`, '<w:uiPriority w:val="9"/>');
     return XML + `<w:styles ${NS}>` +
       `<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="${font}" w:hAnsi="${font}" w:eastAsia="${font}" w:cs="${font}"/><w:sz w:val="${hp(1)}"/><w:szCs w:val="${hp(1)}"/><w:lang w:val="${rtl ? 'ar-SA' : App.i18n.textLang('ltr') === 'de' ? 'de-DE' : 'en-US'}" w:eastAsia="en-US" w:bidi="ar-SA"/></w:rPr></w:rPrDefault>` +
@@ -700,6 +714,9 @@ namespace App {
       `<w:style w:type="character" w:default="1" w:styleId="DefaultParagraphFont"><w:name w:val="Default Paragraph Font"/><w:uiPriority w:val="1"/><w:semiHidden/><w:unhideWhenUsed/></w:style>` +
       `<w:style w:type="paragraph" w:styleId="CommentText"><w:name w:val="annotation text"/><w:basedOn w:val="Normal"/><w:uiPriority w:val="99"/><w:unhideWhenUsed/><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><w:rPr><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr></w:style>` +
       `<w:style w:type="character" w:styleId="CommentReference"><w:name w:val="annotation reference"/><w:basedOn w:val="DefaultParagraphFont"/><w:uiPriority w:val="99"/><w:semiHidden/><w:unhideWhenUsed/><w:rPr><w:sz w:val="16"/><w:szCs w:val="16"/></w:rPr></w:style>` +
+      // footnotes and endnotes: their text a size smaller than the body (Word: 10 pt beside 12 pt), their marks raised
+      ['Footnote', 'Endnote'].map((k) => `<w:style w:type="paragraph" w:styleId="${k}Text"><w:name w:val="${k.toLowerCase()} text"/><w:basedOn w:val="Normal"/><w:uiPriority w:val="99"/><w:unhideWhenUsed/><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><w:rPr><w:sz w:val="${fnHp}"/><w:szCs w:val="${fnHp}"/></w:rPr></w:style>` +
+        `<w:style w:type="character" w:styleId="${k}Reference"><w:name w:val="${k.toLowerCase()} reference"/><w:basedOn w:val="DefaultParagraphFont"/><w:uiPriority w:val="99"/><w:unhideWhenUsed/><w:rPr><w:vertAlign w:val="superscript"/></w:rPr></w:style>`).join('') +
       `<w:style w:type="character" w:styleId="Hyperlink"><w:name w:val="Hyperlink"/><w:basedOn w:val="DefaultParagraphFont"/><w:uiPriority w:val="99"/><w:unhideWhenUsed/><w:rPr><w:color w:val="0563C1"/><w:u w:val="single"/></w:rPr></w:style>` +
       `<w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/><w:uiPriority w:val="99"/><w:semiHidden/><w:unhideWhenUsed/><w:tblPr><w:tblInd w:w="0" w:type="dxa"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="108" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style>` +
       `<w:style w:type="table" w:styleId="TableGrid"><w:name w:val="Table Grid"/><w:basedOn w:val="TableNormal"/><w:uiPriority w:val="39"/><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><w:tblPr><w:tblBorders>` +
@@ -746,7 +763,7 @@ namespace App {
       document.body.appendChild(tmpHost);
       ['header', 'footer'].forEach((k) => { if (doc[k] && !hfEls[k]) { const d = U.el('div', { html: doc[k] }); tmpHost.appendChild(d); hfEls[k] = d; } });
     }
-    const shared: { media: any[]; images: Map<any, any>; nums: any[]; docPr: number; cmts?: Map<any, any>; tstyles: Set<string> } = { media: [], images: new Map(), nums: [], docPr: 0, tstyles: new Set() };
+    const shared: { media: any[]; images: Map<any, any>; nums: any[]; docPr: number; cmts?: Map<any, any>; tstyles: Set<string>; notes?: Map<Element, number> } = { media: [], images: new Map(), nums: [], docPr: 0, tstyles: new Set() };
     // comments: ids for each thread (replies get their own w:comment anchored to the same text)
     const comments = doc.comments || {}, cmts = new Map(), clist = [], pid = paraIds();
     let cn = 0;
@@ -764,7 +781,27 @@ namespace App {
     });
     shared.cmts = cmts;
     REV.id = Math.max(1000, cn + 10);
-    await prepImages([ed, hfEls.header, hfEls.footer], shared);
+    // footnotes and endnotes: ids in the order of their marks (Word keeps -1 and 0 for the separator lines); their notes
+    // drawn in a hidden host, each with its number, to be written like the body
+    const noteIds = new Map<Element, number>(), noteEls = { foot: [] as HTMLElement[], end: [] as HTMLElement[] };
+    let noteHost: HTMLElement = null;
+    if (App.notes && App.notes.any()) {
+      const s0 = doc.settings;
+      noteHost = U.el('div', { class: 'doc', dir: s0.dir, style: { position: 'absolute', left: '-99999px', top: '0', width: (App.layout.g ? App.layout.g.CW : 600) + 'px', fontFamily: App.layout.fontStack(s0.font || 'Arial'), fontSize: App.notes.fontSize() + 'pt' } });
+      document.body.appendChild(noteHost);
+      App.notes.refs().forEach((r) => {
+        const k = App.notes.kindOf(r);
+        const c = App.notes.el(r).cloneNode(true) as HTMLElement;
+        c.removeAttribute('contenteditable');
+        const num = c.querySelector('.note-num');
+        if (num && r.getAttribute('data-mark')) num.setAttribute('data-custom', '1');
+        noteHost.appendChild(c);
+        noteEls[k].push(c);
+        noteIds.set(r, noteEls[k].length);
+      });
+      shared.notes = noteIds;
+    }
+    await prepImages([ed, hfEls.header, hfEls.footer, noteHost], shared);
     const dctx = makeCtx(shared);
     addRel(dctx, 'styles', 'styles.xml');
     addRel(dctx, 'settings', 'settings.xml');
@@ -782,6 +819,18 @@ namespace App {
       refs.push(`<w:${k}Reference w:type="default" r:id="${addRel(dctx, k, k + '1.xml')}"/>`);
     });
     if (tmpHost) tmpHost.remove();
+    (['foot', 'end'] as NoteKind[]).forEach((k) => {
+      if (!noteEls[k].length) return;
+      const tag = k === 'foot' ? 'footnote' : 'endnote';
+      const nctx = Object.assign(makeCtx(shared), { noteKind: k });
+      const sepP = (el) => `<w:p><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><w:r><w:${el}/></w:r></w:p>`;
+      let xml = `<w:${tag} w:type="separator" w:id="-1">${sepP('separator')}</w:${tag}><w:${tag} w:type="continuationSeparator" w:id="0">${sepP('continuationSeparator')}</w:${tag}>`;
+      noteEls[k].forEach((c, i) => { xml += `<w:${tag} w:id="${i + 1}">${blocksXml(c, nctx, { noteStyle: k === 'foot' ? 'FootnoteText' : 'EndnoteText' }) || '<w:p/>'}</w:${tag}>`; });
+      parts.push({ name: `word/${tag}s.xml`, data: XML + `<w:${tag}s ${NS}>${xml}</w:${tag}s>` });
+      if (nctx.rels.length) parts.push({ name: `word/_rels/${tag}s.xml.rels`, data: relsXml(nctx.rels) });
+      addRel(dctx, tag + 's', tag + 's.xml');
+    });
+    if (noteHost) noteHost.remove();
     if (shared.nums.length) addRel(dctx, 'numbering', 'numbering.xml');
     if (clist.length) {
       addRel(dctx, 'comments', 'comments.xml');
@@ -792,7 +841,16 @@ namespace App {
     const [pwPt, phPt] = App.layout.paperPt();
     const pw = tw(pwPt), ph = tw(phPt);
     const m = s.margins;
-    const sect = `<w:sectPr>${refs.join('')}<w:pgSz w:w="${pw}" w:h="${ph}"${s.orientation === 'landscape' ? ' w:orient="landscape"' : ''}/>` +
+    // the notes' numbering (Footnote and Endnote dialog), when it is not Word's default
+    const NOTE_FMT = { decimal: 'decimal', 'lower-alpha': 'lowerLetter', 'upper-alpha': 'upperLetter', 'lower-roman': 'lowerRoman', 'upper-roman': 'upperRoman', symbols: 'chicago', 'arabic-indic': 'hindiNumbers', 'arabic-alpha': 'arabicAlpha', 'arabic-abjad': 'arabicAbjad' };
+    let notePr = '';
+    if (App.notes) {
+      const fo = App.notes.opts('foot'), eo = App.notes.opts('end');
+      const fp = (fo.fmt !== 'decimal' ? `<w:numFmt w:val="${NOTE_FMT[fo.fmt]}"/>` : '') + (fo.start !== 1 ? `<w:numStart w:val="${fo.start}"/>` : '') + (fo.restart === 'page' ? '<w:numRestart w:val="eachPage"/>' : '');
+      const ep = (eo.fmt !== 'lower-roman' ? `<w:numFmt w:val="${NOTE_FMT[eo.fmt]}"/>` : '') + (eo.start !== 1 ? `<w:numStart w:val="${eo.start}"/>` : '');
+      notePr = (fp ? `<w:footnotePr>${fp}</w:footnotePr>` : '') + (ep ? `<w:endnotePr>${ep}</w:endnotePr>` : '');
+    }
+    const sect = `<w:sectPr>${refs.join('')}${notePr}<w:pgSz w:w="${pw}" w:h="${ph}"${s.orientation === 'landscape' ? ' w:orient="landscape"' : ''}/>` +
       `<w:pgMar w:top="${tw(m.top)}" w:right="${tw(m.right)}" w:bottom="${tw(m.bottom)}" w:left="${tw(m.left)}" w:header="${tw(s.headerDist || 36)}" w:footer="${tw(s.footerDist || 36)}" w:gutter="0"/>` +
       `<w:cols w:space="720"/>${s.dir !== 'ltr' ? '<w:bidi/>' : ''}<w:docGrid w:linePitch="360"/></w:sectPr>`;
     const now = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
@@ -808,6 +866,8 @@ namespace App {
         (shared.nums.length ? '<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>' : '') +
         (hfEls.header ? '<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>' : '') +
         (hfEls.footer ? '<Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>' : '') +
+        (noteEls.foot.length ? '<Override PartName="/word/footnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml"/>' : '') +
+        (noteEls.end.length ? '<Override PartName="/word/endnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.endnotes+xml"/>' : '') +
         (clist.length ? '<Override PartName="/word/comments.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml"/><Override PartName="/word/commentsExtended.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.commentsExtended+xml"/>' : '') +
         '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/></Types>' },
       { name: '_rels/.rels', data: XML + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/></Relationships>' },
@@ -815,7 +875,7 @@ namespace App {
       { name: 'docProps/app.xml', data: XML + `<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Qalam ${App.version}</Application></Properties>` },
       { name: 'word/document.xml', data: XML + `<w:document ${NS}><w:body>${body}${sect}</w:body></w:document>` },
       { name: 'word/styles.xml', data: stylesXml(s, shared.tstyles) },
-      { name: 'word/settings.xml', data: XML + `<w:settings ${NS}>${doc.track ? '<w:trackRevisions/>' : ''}<w:defaultTabStop w:val="${s.tabStop > 0 ? tw(s.tabStop) : 720}"/><w:characterSpacingControl w:val="doNotCompress"/><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>` },
+      { name: 'word/settings.xml', data: XML + `<w:settings ${NS}>${doc.track ? '<w:trackRevisions/>' : ''}<w:defaultTabStop w:val="${s.tabStop > 0 ? tw(s.tabStop) : 720}"/><w:characterSpacingControl w:val="doNotCompress"/>${noteEls.foot.length ? '<w:footnotePr><w:footnote w:id="-1"/><w:footnote w:id="0"/></w:footnotePr>' : ''}${noteEls.end.length ? '<w:endnotePr><w:endnote w:id="-1"/><w:endnote w:id="0"/></w:endnotePr>' : ''}<w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>` },
       { name: 'word/_rels/document.xml.rels', data: relsXml(dctx.rels) },
     ].concat(parts);
     if (shared.nums.length) files.push({ name: 'word/numbering.xml', data: numberingXml(shared.nums) });
@@ -1304,7 +1364,8 @@ namespace App {
       const PW = px(pw), PH = px(ph), ML = px(m.l), MR = px(m.r), MT = px(m.t), MB = px(m.b);
       return { PW, PH, ML, MT, MB, CW: Math.max(48, PW - ML - MR), CH: Math.max(48, PH - MT - MB) };
     })();
-    const ctx = { z, rels, styles, numbering, base: 'word/', docDir, defFont, defSize, geo, theme, normalId, defPPr, defRPr, srun: {}, numDone: {} };
+    const ctx = { z, rels, styles, numbering, base: 'word/', docDir, defFont, defSize, geo, theme, normalId, defPPr, defRPr, srun: {}, numDone: {}, notes: null as any, inNote: false };
+    ctx.notes = await loadNotes(z, rels, ctx); // footnotes and endnotes, by id: their text goes into their marks
     const cm = await loadComments(z, rels);
     const anchored = anchorComments(normalizeZ(await convertBlocks(body, ctx)), cm);
     const html = anchored.html;
@@ -1315,6 +1376,19 @@ namespace App {
     s.dir = docDir;
     if (defFont && !/^\+|theme/i.test(defFont)) s.font = defFont;
     if (defSize) s.fontSize = defSize;
+    // the notes' numbering: the section's, else the document's (settings.xml)
+    const setDoc = setTxt ? parseXML(setTxt) : null;
+    const NOTE_FMT = { decimal: 'decimal', lowerLetter: 'lower-alpha', upperLetter: 'upper-alpha', lowerRoman: 'lower-roman', upperRoman: 'upper-roman', chicago: 'symbols', hindiNumbers: 'arabic-indic', arabicIndic: 'arabic-indic', arabicAlpha: 'arabic-alpha', arabicAbjad: 'arabic-abjad' };
+    const notePr = (name) => {
+      const el = (sect && kid(sect, name)) || (setDoc && setDoc.getElementsByTagNameNS(W, name)[0]) || null;
+      if (!el) return null;
+      const st = +at(kid(el, 'numStart'), 'val');
+      return { fmt: NOTE_FMT[at(kid(el, 'numFmt'), 'val')] || null, start: st >= 1 ? st : null, restart: at(kid(el, 'numRestart'), 'val') === 'eachPage' ? 'page' : null };
+    };
+    const fpr = notePr('footnotePr'), epr = notePr('endnotePr');
+    if ((fpr && (fpr.fmt || fpr.start || fpr.restart)) || (epr && (epr.fmt || epr.start))) {
+      s.notes = { foot: { fmt: (fpr && fpr.fmt) || 'decimal', start: (fpr && fpr.start) || 1, restart: (fpr && fpr.restart) || 'continuous' }, end: { fmt: (epr && epr.fmt) || 'lower-roman', start: (epr && epr.start) || 1 } };
+    }
     const dts = setTxt && /<w:defaultTabStop w:val="(\d+)"/.exec(setTxt); // the document's default tab stops (Word: every 0.5 inch)
     if (dts && +dts[1] > 0 && +dts[1] !== 720) s.tabStop = U.round(+dts[1] / 20, 2);
     let header = '', footer = '';
@@ -1664,7 +1738,7 @@ namespace App {
     if (ctx.ownLook) { const lk = runFmt(null, ctx, ctx.paraRTL); info.look = { fontWeight: lk.b ? 'bold' : lk.b === false ? 'normal' : '', fontStyle: lk.i ? 'italic' : lk.i === false ? 'normal' : '', color: lk.color || '', fontSize: lk.size ? lk.size + 'pt' : '', fontFamily: lk.font ? App.layout.fontStack(lk.font) : '' }; }
     let cur = makeBlock(info);
     if (info.pageBreakBefore) blocks.push(pageBreakEl());
-    const field = { phase: 0, instr: '' }; // 0 none, 1 instruction, 2 result
+    const field = { phase: 0, instr: '', custom: null as HTMLElement }; // 0 none, 1 instruction, 2 result; custom: a note mark whose own text follows
     const breakPage = () => { if (cur.firstChild) blocks.push(cur); blocks.push(pageBreakEl()); cur = makeBlock(info); };
 
     const runNode = async (r, target) => {
@@ -1695,12 +1769,42 @@ namespace App {
         }
         if (n === 'instrText') { if (field.phase === 1) field.instr += c.textContent; continue; }
         if (field.phase === 1 || field.phase === 3) continue;
+        if (n === 't' && field.custom) { // a footnote's custom mark (customMarkFollows): this text is the mark
+          const mk = c.textContent.trim().slice(0, 8);
+          if (mk) {
+            field.custom.setAttribute('data-mark', mk);
+            field.custom.textContent = mk;
+            // Word writes the mark into the note too, as its first text: Qalam draws it there itself
+            const d = document.createElement('div');
+            d.innerHTML = field.custom.getAttribute('data-note') || '';
+            const tw = document.createTreeWalker(d, NodeFilter.SHOW_TEXT);
+            let first = tw.nextNode() as Text;
+            if (first && first.data.startsWith(mk)) {
+              first.data = first.data.slice(mk.length);
+              while (first && !first.data.length) first = tw.nextNode() as Text;
+              if (first && /^[ \u00a0]/.test(first.data)) first.data = first.data.slice(1);
+              d.querySelectorAll('sup, sub, span, b, i, u, s').forEach((e) => { if (!e.textContent && !e.querySelector('img,br')) e.remove(); }); // the mark's emptied run
+              field.custom.setAttribute('data-note', d.innerHTML);
+            }
+          }
+          field.custom = null;
+          continue;
+        }
         if (n === 't' || n === 'delText') {
           // text in a symbol font (Wingdings, Symbol): the characters it draws, in an ordinary font when they are all known
           if (fmt.font && U.isSymbolFont(fmt.font)) { const sm = U.symbolText(c.textContent, fmt.font); appendText(target, sm.text, sm.mapped ? Object.assign({}, fmt, { font: undefined }) : fmt); }
           else appendText(target, c.textContent, fmt);
         }
         else if (n === 'commentReference') target.appendChild(qmark('r', at(c, 'id')));
+        else if ((n === 'footnoteReference' || n === 'endnoteReference') && ctx.notes && !ctx.inNote) {
+          const kind = n === 'footnoteReference' ? 'foot' : 'end';
+          const html = ctx.notes[kind][at(c, 'id')];
+          if (html != null) {
+            const ref = noteRef(kind, html);
+            target.appendChild(ref);
+            if (/^(1|true|on)$/i.test(at(c, 'customMarkFollows') || '')) field.custom = ref;
+          }
+        }
         else if (n === 'tab' || n === 'ptab') appendText(target, '\t', fmt);
         else if (n === 'br' || n === 'cr') { if (at(c, 'type') === 'page') { breakPage(); target = cur; } else target.appendChild(document.createElement('br')); }
         else if (n === 'noBreakHyphen') appendText(target, '‑', fmt);
@@ -1769,6 +1873,45 @@ namespace App {
   }
 
   function fieldSpan(cls) { const s = document.createElement('span'); s.className = cls; s.setAttribute('contenteditable', 'false'); s.textContent = '1'; return s; }
+
+  /** A footnote's or endnote's mark, its note's text inside (App.notes). */
+  function noteRef(kind: string, html: string) {
+    const s = document.createElement('sup');
+    s.className = 'note-ref';
+    s.setAttribute('data-kind', kind);
+    s.setAttribute('contenteditable', 'false');
+    s.setAttribute('data-note', html || '<p><br></p>');
+    s.textContent = '1';
+    return s;
+  }
+  /** The footnotes and endnotes of a Word file (footnotes.xml, endnotes.xml) by id, as HTML: the separators left out,
+   *  and the space Word puts after a note's own mark. */
+  async function loadNotes(z, rels: Rels, ctx) {
+    const out = { foot: {}, end: {} };
+    for (const kind of ['foot', 'end']) {
+      const part = kind + 'notes';
+      const rel = Object.values(rels).find((r) => r.type.endsWith('/' + part));
+      if (!rel) continue;
+      const path = resolvePath('word/', rel.target);
+      const txt = await z.text(path);
+      if (!txt) continue;
+      const root = parseXML(txt).documentElement;
+      const nctx = Object.assign({}, ctx, { rels: await loadRels(z, path.replace(/([^/]+)$/, '_rels/$1.rels')), base: path.replace(/[^/]+$/, ''), inNote: true });
+      for (const fn of Array.from(root.children)) {
+        if (fn.localName !== kind + 'note') continue;
+        const type = at(fn, 'type');
+        if (type && type !== 'normal') continue; // the separator lines
+        const d = document.createElement('div');
+        d.innerHTML = normalizeZ(await convertBlocks(fn, nctx)).replace(MARK_RE, '');
+        const tw = document.createTreeWalker(d, NodeFilter.SHOW_TEXT);
+        const first = tw.nextNode() as Text;
+        if (first && /^[ \u00a0]/.test(first.data)) first.data = first.data.slice(1);
+        d.querySelectorAll('p,h1,h2,h3,h4,h5,h6,li').forEach((b) => { if (!b.firstChild) b.appendChild(document.createElement('br')); });
+        out[kind][at(fn, 'id')] = d.innerHTML.trim() || '<p><br></p>';
+      }
+    }
+    return out;
+  }
 
   /** Character formatting read from a Word run (<w:rPr>), as Qalam shows it. */
   interface RunFormat { hidden?: boolean; b?: boolean; i?: boolean; u?: boolean; s?: boolean; caps?: boolean; sup?: boolean; sub?: boolean; color?: string; rtl?: boolean; size?: number; font?: string; bg?: string; ls?: number }

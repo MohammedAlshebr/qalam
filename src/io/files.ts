@@ -86,6 +86,7 @@ ${tableCSS}${page}
 <body>
 <div class="page doc" dir="${s.dir}" style="font-family: ${App.layout.fontStack(s.font).replace(/"/g, "'")}; font-size: ${s.fontSize}pt;">
 ${body}
+${App.notes ? App.notes.htmlList(doc.html) : ''}
 </div>
 </body>
 </html>`;
@@ -123,8 +124,10 @@ ${body}
     },
     async save() {
       const c = E().el.cloneNode(true);
-      c.querySelectorAll('.shape').forEach((s) => s.remove()); // shapes have no place in plain text
-      const text = App.review.finalText(c).replace(/\n{3,}/g, '\n\n');
+      c.querySelectorAll('.shape, .q-endnotes').forEach((s) => s.remove()); // shapes have no place in plain text
+      let text = App.review.finalText(c).replace(/\n{3,}/g, '\n\n');
+      const notes = App.notes ? App.notes.text() : ''; // footnotes and endnotes after the text
+      if (notes) text = text.replace(/\s+$/, '') + '\n\n' + notes + '\n';
       return new Blob(['﻿' + text], { type: 'text/plain;charset=utf-8' });
     },
   });

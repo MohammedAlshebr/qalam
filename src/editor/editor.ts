@@ -9,6 +9,8 @@ namespace App {
     fontName?: string; fontSize?: number; dir?: string; align?: string; lineHeight?: number; block?: HTMLElement | null;
     style?: string | null; marginTop?: number; marginBottom?: number; list?: string | null; listStyle?: string;
     cell?: HTMLElement | null; inTable?: boolean; link?: HTMLElement | null; collapsed?: boolean;
+    /** the caret is in a footnote or endnote (App.notes) */
+    note?: boolean;
   }
   export let state: EditorState;   // set on every selection change (undefined until the editor starts)
   const U = App.util, Sel = App.sel;
@@ -37,6 +39,7 @@ namespace App {
     _pasteTextOnly: undefined as boolean,
     el: null,
     hfActive: null,
+    noteActive: null as HTMLElement, // the footnote or endnote being edited (App.notes)
     exec,
     resolveAlign,
     _depth: 0,
@@ -44,7 +47,7 @@ namespace App {
 
     shapeText: null, // the text box of a shape while its text is being edited
 
-    activeRoot() { return this.hfActive || this.shapeText || this.el; },
+    activeRoot() { return this.hfActive || this.noteActive || this.shapeText || this.el; },
 
     init() {
       const el = (this.el = document.getElementById('editor'));
@@ -100,6 +103,8 @@ namespace App {
         this._depth = 0;
         this.normalize();
         if (this.hfActive) App.layout.syncHF();
+        if (this.noteActive) App.notes.sync();
+        if (App.notes) App.notes.number(); // the marks numbered before the undo step is taken (not as a step of their own)
         App.history.commit();
         App.layout.paginate();
         this.updateState();
@@ -128,6 +133,7 @@ namespace App {
       if (e.inputType === 'insertFromDrop' && App.track && App.track.active()) App.track.afterDrop();
       App.history.typing();
       if (this.hfActive && this.hfActive.contains(e.target)) { App.layout.syncHF(); return; }
+      if (this.noteActive && this.noteActive.contains(e.target)) { App.notes.sync(); App.layout.schedule(); this.updateState(); App.emit('change'); return; }
       this.normalize();
       App.layout.schedule();
       this.updateState();
@@ -146,6 +152,7 @@ namespace App {
       if (e.key === 'Backspace' && !mod && !e.altKey && !e.shiftKey) return this.onBackspace(e);
       if (e.key === ' ' && !mod && !e.altKey) return this.onSpace(e);
       if (e.key === 'Escape' && this.hfActive) { e.preventDefault(); App.layout.exitHF(); }
+      if (e.key === 'Escape' && this.noteActive) { e.preventDefault(); App.notes.goToRef(); } // back to the note's mark
     },
 
     onKeyUp(e) {
@@ -194,6 +201,13 @@ namespace App {
     onBackspace(e) {
       const r = Sel.get();
       if (!r || !r.collapsed) return;
+      if (this.noteActive) { // the note's number stays (it is its mark's): Backspace at the start of the note does nothing
+        const pre = document.createRange();
+        pre.setStart(this.noteActive, 0);
+        pre.setEnd(r.startContainer, r.startOffset);
+        const before = pre.toString(), num = this.noteActive.querySelector('.note-num');
+        if (!before || (num && before === num.textContent)) { e.preventDefault(); return; }
+      }
       const head = Sel.blockOf(r.startContainer, r.startOffset);
       if (head && /^H[1-6]$/.test(head.tagName) && head.hasAttribute('data-hnum') && Sel.atBlockStart(head, r.startContainer, r.startOffset)) {
         e.preventDefault(); // like a list item: the first Backspace takes the number away
@@ -252,7 +266,7 @@ namespace App {
       if (images.length && !html && App.images) { if (App.tables && App.tables.block()) this.change(() => App.tables.takeBlock()); App.images.insertFiles(images); return; }
       this.change(() => {
         if (App.tables) App.tables.takeBlock(); // over a selected block of table cells: replaces their contents
-        if (html && !textOnly) this.insertFragment(App.sanitize.html(html, { own: App.sanitize.isOwn(html) }));
+        if (html && !textOnly) this.insertFragment(App.sanitize.html(html, { own: App.sanitize.isOwn(html), inNote: !!this.noteActive }));
         else if (text) this.insertPlainText(text);
       });
     },
@@ -286,6 +300,7 @@ namespace App {
       const div = document.createElement('div');
       div.appendChild(frag);
       App.layout.stripArtifacts(div);
+      if (App.notes) App.notes.strip(div); // notes go along inside their marks
       if (App.tabStops) App.tabStops.unwrap(div); // laid-out tabs are copied as plain tabs
       const review = !!div.querySelector('ins, del, span.cmt, [data-tc]');
       if (review) App.review.cleanCopy(div); // copy the text as it reads with all changes accepted
@@ -334,6 +349,12 @@ namespace App {
     },
 
     onHover(e) {
+      const ref = e.target.closest && e.target.closest('sup.note-ref');
+      if (ref && !ref.title && App.notes) { // Word's ScreenTip: the note's text
+        const txt = App.notes.textOf(ref);
+        if (txt) { ref.title = txt.length > 300 ? txt.slice(0, 299) + '…' : txt; ref.addEventListener('mouseleave', () => ref.removeAttribute('title'), { once: true }); }
+        return;
+      }
       const a = e.target.closest && e.target.closest('a[href]');
       if (!a || a.title) return;
       a.title = a.getAttribute('href') + '\n' + App.t('link.follow', { key: App.isMac ? '⌘' : App.t('key.ctrl') });
@@ -367,7 +388,7 @@ namespace App {
     },
 
     formatState(): EditorState {
-      const st: EditorState = { hf: !!this.hfActive, image: App.images ? App.images.selected : null, shape: App.shapes ? App.shapes.current() : null, shapeText: !!this.shapeText };
+      const st: EditorState = { hf: !!this.hfActive, image: App.images ? App.images.selected : null, shape: App.shapes ? App.shapes.current() : null, shapeText: !!this.shapeText, note: !!this.noteActive };
       st.picture = st.shape && st.shape.dataset.shape === 'picture' ? st.shape : null;
       const r = Sel.range();
       if (!r) return Object.assign({}, App.state || ({} as EditorState), st);
@@ -546,11 +567,15 @@ namespace App {
         if (App.review) App.review.tidy(root);
         if (App.comments) App.comments.gc();
         if (!root.firstChild) root.innerHTML = '<p><br></p>';
-        const last = root.lastElementChild;
+        let last = root.lastElementChild;
+        if (last && last.classList.contains('q-endnotes')) { // the endnotes drawn after the text stay last (App.notes)
+          last = last.previousElementSibling;
+          if (!last) { root.insertBefore(document.createElement('p'), root.firstChild).appendChild(document.createElement('br')); last = null; }
+        }
         if (last && (last.tagName === 'TABLE' || last.tagName === 'HR' || last.classList.contains('page-break'))) {
           const p = document.createElement('p');
           p.appendChild(document.createElement('br'));
-          root.appendChild(p);
+          last.after(p);
         }
       });
       this.convertFontTags();
@@ -559,7 +584,7 @@ namespace App {
     /** Paragraphs must not contain block content. WebKit (Safari) creates lists inside the current
      *  paragraph (<p><ul>…</ul></p>); hoist such blocks out so pagination and export stay correct. */
     fixNesting(root) {
-      const SEL = ':scope :is(p,h1,h2,h3,h4,h5,h6,div:not(.page-break)) > :is(ul,ol,table,p,div,blockquote,hr,h1,h2,h3,h4,h5,h6,pre)';
+      const SEL = ':scope :is(p,h1,h2,h3,h4,h5,h6,div:not(.page-break)):not(.q-endnotes, .q-endnotes *) > :is(ul,ol,table,p,div,blockquote,hr,h1,h2,h3,h4,h5,h6,pre)';
       for (let guard = 0; guard < 200; guard++) {
         const c = root.querySelector(SEL);
         if (!c) break;
@@ -605,7 +630,13 @@ namespace App {
       this.normalize();
       if (App.tableStyles) App.tableStyles.decorateAll(this.el);
     },
-    text() { return this.el.innerText || ''; },
+    text() {
+      const all = this.el.innerText || '';
+      const notes = this.el.querySelector(':scope > .q-endnotes'); // the endnotes drawn after the text are not its text
+      if (!notes) return all;
+      const tail = notes.innerText || '', i = tail ? all.lastIndexOf(tail) : -1;
+      return i >= 0 ? all.slice(0, i) : all;
+    },
     isBlank() { return !this.text().trim() && !this.el.querySelector('img,table,hr,.shape'); },
   };
   export const editor = Editor;

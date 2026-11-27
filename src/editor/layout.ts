@@ -1,4 +1,4 @@
-/* Qalam — page layout ("Print Layout" view): pages, pagination, zoom, header/footer, ruler and printing.
+/* Qalam — page layout ("Print Layout" view): pages, pagination, zoom, header/footer, footnote room, ruler and printing.
  *
  * How pagination works: the document is ONE contenteditable element laid over a stack of page "sheets".
  * Before it, in the same block formatting context, we put invisible floats: a zero-width float the
@@ -6,6 +6,8 @@
  * Lines of text cannot overlap the full-width floats, so the browser itself pushes each line that
  * doesn't fit onto the next page — real line-by-line pagination with no DOM surgery.
  * Tables (which avoid floats as a whole) and page breaks get a little extra help in paginate().
+ * Footnotes: a page's gap float starts higher by the room its footnotes need (noteRes, from App.notes.plan), so its
+ * text ends above them; the notes themselves are drawn on the sheet (App.notes.placeFoot).
  * Text wrapping (pictures/shapes with Square, Tight, Through or Top and Bottom wrapping) uses the same trick:
  * the object's area becomes an extra float in that sequence (left or right side, or full width), so lines
  * flow beside or below it. Objects move with their paragraph, so paginate() repeats until positions settle. */
@@ -36,6 +38,8 @@ namespace App {
     _excl: undefined as any[],   // text-wrap exclusions of the last pagination
     PAPERS, MARGINS, GAP, fontStack,
     zoom: 1, pages: 1, view: 'print', g: null, floatCount: 0, _floatKey: '', _hfVersion: 0,
+    /** Space kept free at the bottom of each page for its footnotes (px), from App.notes.plan. */
+    noteRes: [] as number[],
 
     init() {
       workspace = $('workspace'); zoomer = $('zoomer'); docroot = $('docroot'); sheets = $('sheets');
@@ -115,6 +119,8 @@ namespace App {
       if (!this.g) return;
       if (App.tableStyles) App.tableStyles.decorateAll(editor); // table styles mark their cells before the layout is measured
       if (App.tabStops) App.tabStops.layout(editor); // tabs to their tab stops before the lines are measured
+      const N = App.notes;
+      if (N) { N.number(); N.placeEnd(); } // note numbers first (their widths count), endnotes after the text
       if (this.view === 'web') {
         this.clearArtifacts();
         floats.innerHTML = ''; this._floatKey = '';
@@ -123,6 +129,7 @@ namespace App {
         const h = Math.max(workspace.clientHeight - 48, editor.offsetHeight + 72);
         docroot.style.height = h + 'px';
         this.applyZoom();
+        if (N) N.placeFoot();
         App.emit('layout');
         return;
       }
@@ -130,42 +137,56 @@ namespace App {
       this.clearArtifacts();
       let count = Math.max(this.floatCount, Math.ceil(editor.offsetHeight / g.CH) + 3, 4);
       let excl = this._excl || [], pages = this.pages;
-      for (let attempt = 0; attempt < 10; attempt++) {
-        const suppressed = new Set();
-        this._excl = excl;
-        this.buildFloats(count, suppressed);
-        const kids = editor.children;
-        for (let i = 0; i < kids.length; i++) {
-          const el = kids[i];
-          if (el.classList.contains('page-break')) this.layoutBreak(el, g);
-          else if (el.tagName === 'TABLE') this.layoutTable(el, g, suppressed);
+      // footnotes: each page keeps room at its bottom for the notes of the marks on it (App.notes.plan), which moves
+      // lines and so marks: lay the pages out again until the rooms settle
+      let res: number[] = N && N.any('foot') ? this.noteRes || [] : [];
+      const pass: NotePass = { inc: new Set() };
+      for (let np = 0; ; np++) {
+        this.noteRes = res;
+        for (let attempt = 0; attempt < 10; attempt++) {
+          const suppressed = new Set();
+          this._excl = excl;
+          this.buildFloats(count, suppressed);
+          const kids = editor.children;
+          for (let i = 0; i < kids.length; i++) {
+            const el = kids[i];
+            if (el.classList.contains('page-break')) this.layoutBreak(el, g);
+            else if (el.tagName === 'TABLE') this.layoutTable(el, g, suppressed);
+          }
+          const h = editor.offsetHeight;
+          pages = Math.max(1, Math.floor(Math.max(0, h - 1) / g.STEP) + 1);
+          if (pages + 2 > count) { this.clearArtifacts(); count = pages + 6; continue; }
+          // wrapped objects move with their paragraphs: recompute their areas until they stop moving
+          const next = App.shapes ? App.shapes.exclusions() : [];
+          if (sameExcl(next, excl) || attempt === 9) break;
+          excl = next;
+          this.clearArtifacts();
         }
-        const h = editor.offsetHeight;
-        pages = Math.max(1, Math.floor(Math.max(0, h - 1) / g.STEP) + 1);
-        if (pages + 2 > count) { this.clearArtifacts(); count = pages + 6; continue; }
-        // wrapped objects move with their paragraphs: recompute their areas until they stop moving
-        const next = App.shapes ? App.shapes.exclusions() : [];
-        if (sameExcl(next, excl) || attempt === 9) break;
-        excl = next;
+        const nextRes = N ? N.plan(res, pass, pages) : null;
+        if (!nextRes) break;
+        if (np >= 15) { this.schedule(); break; } // not settled yet: go on in the next frame
+        res = nextRes;
         this.clearArtifacts();
       }
       this.pages = pages;
       this.renderSheets();
+      if (N) N.placeFoot();
       App.emit('layout');
     },
 
     buildFloats(count, suppressed) {
       const g = this.g, excl = this._excl || [];
-      const key = count + '|' + Array.from(suppressed).sort((a, b) => a - b).join(',') + '|' + g.CH + '|' + g.D + '|' + excl.map((e) => e.side + e.top.toFixed(1) + ':' + e.bottom.toFixed(1) + ':' + e.w.toFixed(1)).join(',');
+      const r = (k) => (this.noteRes && this.noteRes[k]) || 0; // a page's footnote room: its gap starts that much higher
+      const key = count + '|' + Array.from(suppressed).sort((a, b) => a - b).join(',') + '|' + g.CH + '|' + g.D + '|' + excl.map((e) => e.side + e.top.toFixed(1) + ':' + e.bottom.toFixed(1) + ':' + e.w.toFixed(1)).join(',') + '|' + (this.noteRes || []).join(',');
       if (key === this._floatKey) return;
       this._floatKey = key;
       this.floatCount = count;
       if (!excl.length) {
-        let html = '', sp = g.CH;
+        let html = '', sp = g.CH - r(0);
         for (let k = 0; k < count; k++) {
-          if (suppressed.has(k)) { sp += g.D + g.CH; continue; }
-          html += `<div class="pg-sp" style="height:${sp}px"></div><div class="pg-gap" style="height:${g.D}px"></div>`;
-          sp = g.CH;
+          if (suppressed.has(k)) { sp += g.D + r(k) + g.CH - r(k + 1); continue; }
+          html += `<div class="pg-sp" style="height:${sp}px"></div><div class="pg-gap" style="height:${g.D + r(k)}px"></div>`;
+          sp = g.CH - r(k + 1);
         }
         floats.innerHTML = html;
         return;
@@ -174,7 +195,7 @@ namespace App {
       // Each side becomes a gap-free column of floats (zero-width spacers in between); both columns are then
       // written in order of their top edge, which keeps every float exactly where it belongs.
       const left = [], right = [];
-      for (let k = 0; k < count; k++) if (!suppressed.has(k)) left.push({ top: k * g.STEP + g.CH, bottom: (k + 1) * g.STEP, w: Infinity });
+      for (let k = 0; k < count; k++) if (!suppressed.has(k)) left.push({ top: k * g.STEP + g.CH - r(k), bottom: (k + 1) * g.STEP, w: Infinity });
       excl.forEach((e) => (e.side === 'right' ? right : left).push({ top: e.top, bottom: e.bottom, w: e.w }));
       const column = (items, side) => {
         const pts = Array.from(new Set<number>(items.flatMap((x) => [x.top, x.bottom]))).sort((a, b) => a - b);
@@ -221,7 +242,8 @@ namespace App {
       if (prev) { prevBottom = prev.offsetTop + prev.offsetHeight; prevMB = parseFloat(getComputedStyle(prev).marginBottom) || 0; }
       const tMT = parseFloat(getComputedStyle(tbl).marginTop) || 0;
       const T = prevBottom + Math.max(prevMB, tMT);
-      const p = Math.floor(T / g.STEP), cEnd = p * g.STEP + g.CH;
+      const fr = (k) => (this.noteRes && this.noteRes[k]) || 0; // the page's footnote room
+      const p = Math.floor(T / g.STEP), cEnd = p * g.STEP + g.CH - fr(p);
       let start = T;
       if (T >= cEnd - 0.5 || (T + rows[0].offsetHeight > cEnd + 0.5 && T > p * g.STEP + 0.5)) {
         start = (p + 1) * g.STEP;
@@ -237,7 +259,7 @@ namespace App {
         if (i > spanEnd) lead = i;
         Array.from(r.cells).forEach((c) => { spanEnd = Math.max(spanEnd, i + (c.rowSpan || 1) - 1); });
         const top = start + r.offsetTop, h = r.offsetHeight;
-        const q = Math.floor(top / g.STEP), qEnd = q * g.STEP + g.CH;
+        const q = Math.floor(top / g.STEP), qEnd = q * g.STEP + g.CH - fr(q);
         if (top + h <= qEnd + 0.5) return;
         const first = rows[lead], ftop = start + first.offsetTop;
         if (ftop <= q * g.STEP + 0.5 || Math.floor(ftop / g.STEP) !== q) return;
@@ -254,7 +276,7 @@ namespace App {
         if (Math.abs(actual - target) > 0.5) td.style.height = Math.max(0, target - ftop + (target - actual)) + 'px';
       });
       const end = start + tbl.offsetHeight;
-      for (let k = Math.floor(start / g.STEP); k * g.STEP + g.CH < end - 0.5; k++) suppressed.add(k);
+      for (let k = Math.floor(start / g.STEP); k * g.STEP + g.CH - fr(k) < end - 0.5; k++) suppressed.add(k);
       this.buildFloats(this.floatCount, suppressed);
     },
 
@@ -274,6 +296,7 @@ namespace App {
     cleanHTML(el) {
       const c = el.cloneNode(true);
       this.stripArtifacts(c);
+      if (App.notes) App.notes.strip(c); // the notes as drawn after the text (they live in their marks)
       if (App.tabStops) App.tabStops.unwrap(c); // laid-out tabs are saved as plain tabs
       if (App.tableStyles) App.tableStyles.strip(c); // the marks of table styles are worked out again, not saved
       return c.innerHTML;
@@ -304,6 +327,9 @@ namespace App {
     makeSheet() {
       const sh = U.el('div', { class: 'sheet' });
       ['header', 'footer'].forEach((kind) => sh.appendChild(U.el('div', { class: 'hf doc hf-' + kind, 'data-kind': kind })));
+      const notes = U.el('div', { class: 'notes doc' }); // the page's footnotes (App.notes.placeFoot)
+      notes.hidden = true;
+      sh.appendChild(notes);
       return sh;
     },
 
@@ -532,6 +558,7 @@ namespace App {
 
     /* ---------------- mouse ---------------- */
     onDblClick(e) {
+      if (App.notes && App.notes.onDblClick(e)) return; // a note's mark opens the note, its number goes back
       if (this.view !== 'print' || (e.target.closest && e.target.closest('.shape, .shape-ui'))) return;
       const ed = App.editor;
       if (ed.hfActive) { if (!e.target.closest('.hf')) this.exitHF(); return; }
@@ -543,6 +570,7 @@ namespace App {
       else if (y > g.PH - g.MB && y <= g.PH) this.enterHF('footer', i);
     },
     onMouseDown(e) {
+      if (App.notes && App.notes.onMouseDown(e)) return; // a press on a footnote or endnote edits it
       if (e.button !== 0 || this.view !== 'print') return;
       const ed = App.editor;
       if (ed.hfActive) { if (!e.target.closest('.hf') && !e.target.closest('.img-overlay')) e.preventDefault(); return; }
@@ -608,6 +636,7 @@ namespace App {
         root.appendChild(page);
       }
       root.querySelectorAll('.q-cellsel, .q-cellsel-on').forEach((n) => n.classList.remove('q-cellsel', 'q-cellsel-on')); // a selected block of table cells
+      root.querySelectorAll('.notes [contenteditable], .q-endnotes [contenteditable]').forEach((n) => n.removeAttribute('contenteditable')); // a note being edited
       return root;
     },
 

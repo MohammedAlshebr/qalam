@@ -76,6 +76,14 @@ namespace App {
 .doc :is(p,h1,h2,h3,h4,h5,h6):has(> span[data-dropcap]) { display: flow-root; }
 /* tabs laid out to a paragraph's tab stops (tabstops.ts): a box as wide as the way to the stop, its leader drawn
    from the stop back (so the dots of all lines end alike) */
+.doc sup.note-ref { cursor: default; } /* footnotes and endnotes (notes.ts): a mark, and the notes as drawn */
+.note p, .q-note p { margin: 0; }
+.note .note-num, .q-note > :first-child > sup:first-child { font-size: 0.65em; line-height: 0; vertical-align: super; margin-inline-end: 0.3em; }
+.notes { padding-top: 7pt; }
+.notes::before, .q-endnotes::before, .q-notes hr { content: ""; display: block; width: 33%; max-width: 144pt; height: 0; border: 0; border-top: 0.75pt solid currentColor; margin: 0 0 4pt; }
+.notes.cont::before { width: 100%; max-width: none; }
+.q-endnotes { margin-top: 14pt; }
+.q-notes { font-size: 0.85em; margin-top: 18pt; }
 .doc [style*="--q-bars"] { background-image: var(--q-bars); background-repeat: no-repeat; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .doc .q-tab { white-space: pre; }
 .doc .q-tab[style*="width"] { display: inline-block; position: relative; text-indent: 0; tab-size: 0; -moz-tab-size: 0; }

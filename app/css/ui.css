@@ -226,6 +226,14 @@ html[lang="ar"] .rbtn { font-size: 12.5px; }
 #docroot.hf-editing .hf-footer[contenteditable]::before { bottom: -24px; }
 #docroot.hf-editing #flow { opacity: .45; pointer-events: none; }
 #flow { position: absolute; display: flow-root; z-index: 1; }
+/* footnotes on their page (App.notes): above the text layer, so a click lands on them */
+.sheet > .notes { position: absolute; z-index: 2; color: #000; outline: none; cursor: text; }
+.sheet > .notes[hidden] { display: none; }
+.note { outline: none; cursor: text; }
+.q-endnotes { user-select: text; }
+#docroot.hf-editing .sheet > .notes, #docroot.hf-editing .q-endnotes { opacity: .45; pointer-events: none; }
+.notes-measure { position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: none; z-index: -1; }
+.notes-dlg .note-where { color: var(--fg-muted); margin-inline-start: 10px; } /* Footnote and Endnote dialog */
 .pg-sp { float: left; clear: left; width: 0; }
 .pg-gap { float: left; clear: left; width: 100%; pointer-events: none; }
 .pg-ex { float: left; clear: left; pointer-events: none; }

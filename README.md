@@ -185,6 +185,21 @@ on it and after a decimal tab lines up on its decimal point; after a paragraph's
 right-to-left paragraph all of this is mirrored, measured from the right margin. Tab stops are saved to and read from
 Word files (those of the paragraph styles too, as in a table of contents or Word's Header and Footer styles).
 
+**Footnotes and endnotes:** References › Insert Footnote (Ctrl+Alt+F, ⌘⌥F on the Mac) puts a numbered mark after the
+selection and the caret in its note at the bottom of the page; Insert Endnote (Ctrl+Alt+D, ⌘⌥E) puts the note after the
+document's last paragraph. As in Word, a page keeps room at its bottom for the footnotes of the marks on it, under a
+short separator line, and a line whose mark's note would not fit moves to the next page together with that note. Notes
+are edited where they are shown: click into one and type, with all the usual formatting and undo; Escape (or a
+double-click on the note's number) goes back to the mark, and a double-click on a mark opens its note. Pointing at a
+mark shows its note's text. Marks are numbered and renumbered by themselves; deleting a mark deletes its note, and
+copying, cutting and pasting text takes its notes along. Next Footnote (with Previous Footnote, Next and Previous
+Endnote) and Show Notes move between marks and notes. The Footnote and Endnote dialog (the Footnotes group's corner
+button, or a right-click on a mark) sets the number format (1, 2, 3; a, b, c; i, ii, iii; *, †, ‡; ١، ٢، ٣; أ، ب، ت; أ،
+ب، ج، د), the first number, numbering that starts again on each page, a custom mark such as *, and converts footnotes to
+endnotes or the other way. Right-to-left notes, Web Layout (all notes after the text), printing and PDF are covered, and
+footnotes and endnotes are saved to and read from Word files (Footnote Text and Footnote Reference styles, custom marks
+and numbering options included).
+
 **Tables:** Insert › Table (grid picker or dialog). As in Word, two tabs show while the caret is in a table. Table Layout
 inserts and deletes rows and columns and merges and splits cells (Merge Cells joins the selected block of cells, Split
 Cells divides cells into columns and rows). Table Design has the table styles, cell shading and borders. Merged cells are
@@ -267,8 +282,8 @@ and then Space starts a list. Numbered headings, 1.1. lists, a list's first numb
 look-alike fallbacks for fonts this computer lacks), the look and spacing of its headings, title, quotes and its own
 styles, and the right-to-left direction its Normal style sets. A section without its own header or footer carries on
 the previous section's (Word's Link to Previous); hidden text is kept (Show/Hide ¶ shows it); drop caps, Arabic
-kashida justification, Exactly and At least line spacing (both in Paragraph › Line spacing), tab stops with their leaders
-and the document's default tab stop are kept, and Symbol, Wingdings and Wingdings 2 characters (bullets, arrows, check marks, form boxes) become
+kashida justification, Exactly and At least line spacing (both in Paragraph › Line spacing), tab stops with their leaders,
+footnotes and endnotes and the document's default tab stop are kept, and Symbol, Wingdings and Wingdings 2 characters (bullets, arrows, check marks, form boxes) become
 their Unicode symbols. A TOC Heading stays out of the Navigation pane. Default tab stops are every 0.5 inch, as in Word.
 Pasting from Word turns its lists (paragraphs with a typed bullet or number) into real lists.
 
@@ -288,6 +303,7 @@ src/                      TypeScript sources (compiled to app/js/ — that folde
   editor/                 editor.ts (editing surface) · format.ts (formatting, styles, lists, fonts)
                           layout.ts (pages, pagination, zoom, header/footer, print) · tables.ts · table-select.ts · images.ts
                           ruler.ts (the rulers: indents, margins, tab stops, table columns) · tabstops.ts (tab stops: layout, leaders)
+                          notes.ts (footnotes and endnotes: marks, numbering, the room on each page, editing, the dialog)
                           table-styles.ts (★ the table style library, Table Style Options, gallery thumbnails and preview)
                           track.ts (Track Changes, accept/reject, current user) · comments.ts (comments + side column)
                           tashkeel.ts (harakat palette, remove diacritics)
@@ -431,7 +447,8 @@ Tight and Through wrap around the object's box (no Edit Wrap Points) · objects 
 pictures in headers/footers are in line only · Remove Background, Artistic Effects, Compress Pictures and Crop to Shape ·
 grouping shapes · Ink to Math, Drawing Canvas, pen pressure, and Word's own ink (InkML), which opens as a picture · gradient fills and 3-D effects · LibreOffice draws an oval or rounded picture that is
 also cropped or recolored as a plain shape (Word shows it correctly) ·
-Footnotes · columns · table of contents · tab stops in a table cell's own text (cells hold no paragraphs) ·
+columns · table of contents · tab stops in a table cell's own text (cells hold no paragraphs) · Find & Replace and
+Word Count leave footnotes and endnotes out, and a footnote too long for its page moves on whole instead of being split ·
 equations · Track Changes for formatting (bold, styles…) and table rows/columns (whole inserted tables are tracked) ·
 moves are tracked as a deletion plus an insertion · comments are not printed and cannot be added in headers/footers ·
 Word-level `.docx` fidelity for every feature (current export/import covers paragraph styles, character formatting, lists,

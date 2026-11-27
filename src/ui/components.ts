@@ -421,6 +421,13 @@ namespace App {
         items.push({ label: t('ctx.acceptChange'), icon: 'accept', action: () => { pick(); App.commands.exec('acceptThis'); } },
           { label: t('ctx.rejectChange'), icon: 'reject', action: () => { pick(); App.commands.exec('rejectThis'); } }, { type: 'sep' });
       }
+      const nref = target && target.closest && root.contains(target) ? target.closest('sup.note-ref') : null;
+      if (nref && App.notes && !nref.closest('.q-endnotes')) { // a footnote's or endnote's mark, as in Word
+        const foot = App.notes.kindOf(nref) === 'foot';
+        items.push({ label: t(foot ? 'ctx.goToFootnote' : 'ctx.goToEndnote'), icon: 'showNotes', action: () => App.commands.exec('goToNote', nref) },
+          { label: t(foot ? 'ctx.toEndnote' : 'ctx.toFootnote'), icon: foot ? 'endnote' : 'footnote', action: () => App.commands.exec('convertNote', nref) },
+          { label: t('ctx.noteOptions'), icon: 'footnote', action: () => App.commands.exec('notesDialog') }, { type: 'sep' });
+      }
       const cmt = target && target.closest && root.contains(target) ? target.closest('span.cmt') : null;
       if (cmt && App.comments.get(cmt.getAttribute('data-cid'))) {
         const id = cmt.getAttribute('data-cid');

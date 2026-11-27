@@ -192,6 +192,23 @@ namespace App {
       }
       const style = n.getAttribute('style') || '';
       if (/mso-list:\s*Ignore/i.test(style) || /display:\s*none/i.test(style)) continue; // Word bullet glyphs, hidden text
+      const klass = n.getAttribute('class') || '';
+      if (/(^|\s)(q-notes|q-endnotes)(\s|$)/.test(klass)) continue; // notes as drawn or listed (they live in their marks)
+      if (tag === 'SUP' && /(^|\s)note-ref(\s|$)/.test(klass) && n.hasAttribute('data-note')) {
+        // a footnote or endnote mark: its note's text, cleaned the same way (no notes inside notes)
+        if (ctx.inNote) continue;
+        const ref = document.createElement('sup');
+        ref.className = 'note-ref';
+        ref.setAttribute('data-kind', n.getAttribute('data-kind') === 'end' ? 'end' : 'foot');
+        ref.setAttribute('contenteditable', 'false');
+        const inner = sanitize.fragmentToHTML(sanitize.html(n.getAttribute('data-note'), { own: true, review: ctx.review, inNote: true }));
+        ref.setAttribute('data-note', inner.trim() || '<p><br></p>');
+        const mk = (n.getAttribute('data-mark') || '').trim().slice(0, 8);
+        if (mk) ref.setAttribute('data-mark', mk);
+        ref.textContent = mk || n.textContent.trim().slice(0, 8) || '1';
+        dst.appendChild(ref);
+        continue;
+      }
 
       let out = null;
       const cls = (n.getAttribute('class') || '').split(/\s+/).filter((c) => KEEP_CLASS.test(c));
@@ -309,7 +326,7 @@ namespace App {
 
       if (ctx.review) copyTC(n, out);
       keepMarks(n, out);
-      walk(n, out, { pre: ctx.pre || tag === 'PRE', review: ctx.review, own: ctx.own });
+      walk(n, out, { pre: ctx.pre || tag === 'PRE', review: ctx.review, own: ctx.own, inNote: ctx.inNote });
 
       if (out.tagName === 'SPAN' && !out.attributes.length) { while (out.firstChild) dst.appendChild(out.firstChild); continue; }
       dst.appendChild(out);
@@ -354,7 +371,7 @@ namespace App {
       const doc = new DOMParser().parseFromString(html, 'text/html');
       if (/mso-list/i.test(html)) wordLists(doc.body); // lists from Word's HTML
       const frag = document.createDocumentFragment();
-      walk(doc.body, frag, { pre: false, review: !!(opts && opts.review), own: !!(opts && (opts.own || opts.review)) });
+      walk(doc.body, frag, { pre: false, review: !!(opts && opts.review), own: !!(opts && (opts.own || opts.review)), inNote: !!(opts && opts.inNote) });
       return structure(frag);
     },
     fragmentToHTML(frag) {

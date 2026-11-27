@@ -87,6 +87,7 @@ namespace App {
 
     restore(s) {
       if (App.editor.hfActive) App.layout.exitHF(true);
+      if (App.editor.noteActive && App.notes) App.notes.exit(true);
       if (App.shapes) { App.shapes.exitText(true); App.shapes.deselect(); }
       App.doc.settings = JSON.parse(s.settings);
       App.doc.header = s.header;
