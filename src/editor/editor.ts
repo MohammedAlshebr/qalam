@@ -106,6 +106,7 @@ namespace App {
         if (this.hfActive) App.layout.syncHF();
         if (this.noteActive) App.notes.sync();
         if (App.notes) App.notes.number(); // the marks numbered before the undo step is taken (not as a step of their own)
+        if (App.captions) App.captions.update(); // …and the captions, and what cross-references show
         App.history.commit();
         App.layout.paginate();
         this.updateState();
@@ -185,7 +186,7 @@ namespace App {
       const b = Sel.blockOf(r.startContainer, r.startOffset);
       if (b && b.tagName === 'LI' && this.isEmptyBlock(b)) { e.preventDefault(); App.format.listLevel(-1); return; } // Enter on an empty item ends the list
       if (!b || b.tagName === 'LI') return;
-      const headingLike = /^H[1-6]$/.test(b.tagName) || b.matches('.st-title,.st-subtitle,.st-quote,.st-intense');
+      const headingLike = /^H[1-6]$/.test(b.tagName) || b.matches('.st-title,.st-subtitle,.st-quote,.st-intense,.st-caption');
       if (headingLike && Sel.atBlockEnd(b, r.startContainer, r.startOffset)) {
         e.preventDefault();
         this.change(() => {
@@ -246,7 +247,7 @@ namespace App {
         pre.deleteContents();
         // deleting "1." leaves an empty text node (and maybe empty formatting wrappers): an empty paragraph needs its
         // <br>, or the list item collapses to nothing and what is typed next lands in the paragraph above
-        if (!b.textContent.length && !b.querySelector('br,img,.shape,.fld-page,.fld-pages')) { b.textContent = ''; b.appendChild(document.createElement('br')); }
+        if (!b.textContent.length && !b.querySelector('br,img,.shape,.fld-page,.fld-pages,.fld-seq,.fld-ref')) { b.textContent = ''; b.appendChild(document.createElement('br')); }
         Sel.caretStart(b);
         App.format.list(type, style);
       });
@@ -268,7 +269,10 @@ namespace App {
       if (images.length && !html && App.images) { if (App.tables && App.tables.block()) this.change(() => App.tables.takeBlock()); App.images.insertFiles(images); return; }
       this.change(() => {
         if (App.tables) App.tables.takeBlock(); // over a selected block of table cells: replaces their contents
-        if (html && !textOnly) this.insertFragment(App.sanitize.html(html, { own: App.sanitize.isOwn(html), inNote: !!this.noteActive }));
+        if (html && !textOnly) { // what a cross-reference points to keeps its id: a pasted copy gets none
+          const frag = App.sanitize.html(html, { own: App.sanitize.isOwn(html), inNote: !!this.noteActive });
+          this.insertFragment(App.captions ? App.captions.dedupe(frag) : frag);
+        }
         else if (text) this.insertPlainText(text);
       });
     },
@@ -338,6 +342,8 @@ namespace App {
     },
 
     onClick(e) {
+      const xref = e.target.closest && e.target.closest('span.fld-ref[data-link]');
+      if (xref && App.captions && this.el.contains(xref)) { if (App.isMac ? e.metaKey : e.ctrlKey) { e.preventDefault(); App.captions.follow(xref); } return; } // a cross-reference inserted as a hyperlink
       const entry = e.target.closest && e.target.closest('.toc .toc-e');
       if (entry && App.toc) { if (App.isMac ? e.metaKey : e.ctrlKey) { e.preventDefault(); App.toc.go(entry); } return; } // a table of contents' entry, as in Word
       const img = e.target.closest && e.target.closest('img');
@@ -360,7 +366,7 @@ namespace App {
         if (txt) { ref.title = txt.length > 300 ? txt.slice(0, 299) + '…' : txt; ref.addEventListener('mouseleave', () => ref.removeAttribute('title'), { once: true }); }
         return;
       }
-      const entry = e.target.closest && e.target.closest('.toc .toc-e');
+      const entry = e.target.closest && e.target.closest('.toc .toc-e, span.fld-ref[data-link]');
       if (entry && !entry.title) { entry.title = App.t('link.follow', { key: App.isMac ? '⌘' : App.t('key.ctrl') }); entry.addEventListener('mouseleave', () => entry.removeAttribute('title'), { once: true }); return; }
       const a = e.target.closest && e.target.closest('a[href]');
       if (!a || a.title) return;
@@ -520,7 +526,7 @@ namespace App {
       // a split can leave a paragraph holding only an empty text node: give it a line break so it keeps its height
       [block, last, after].forEach((b) => {
         if (!b.isConnected || !/^(P|H[1-6]|LI|TD|TH|PRE|BLOCKQUOTE)$/.test(b.tagName)) return;
-        if (!b.textContent.length && !b.querySelector('img,br,table,hr,ul,ol,.page-break,.fld-page,.fld-pages,.shape')) { b.textContent = ''; b.appendChild(document.createElement('br')); }
+        if (!b.textContent.length && !b.querySelector('img,br,table,hr,ul,ol,.page-break,.fld-page,.fld-pages,.fld-seq,.fld-ref,.shape')) { b.textContent = ''; b.appendChild(document.createElement('br')); }
       });
       Sel.caret(caret.node, caret.offset);
       if (caret.node.lastChild && caret.offset === caret.node.childNodes.length && caret.node.lastChild.nodeName === 'BR') Sel.caret(caret.node, caret.offset - 1);
@@ -570,6 +576,7 @@ namespace App {
           run.appendChild(n);
         }
         this.fixNesting(root);
+        if (App.captions) App.captions.fixIds(root); // one id, one element (what cross-references point to)
         if (App.pictures) App.pictures.adopt(root); // loose <img> → picture objects (Word-like pictures)
         if (App.review) App.review.tidy(root);
         if (App.comments) App.comments.gc();

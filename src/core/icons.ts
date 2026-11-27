@@ -77,6 +77,10 @@ namespace App {
     toc: '<path d="M2.5 4.5h7M2.5 9h6M4.5 13.5h5M4.5 17.5h4"/><path class="a" stroke-dasharray="1 1.8" d="M10.5 4.5h4M9.5 9h5M10.5 13.5h4M9.5 17.5h5"/><path d="M16 4.5h1.5M16 9h1.5M16 13.5h1.5M16 17.5h1.5"/>',
     tocAddText: '<path d="M3 5h8.5M3 9h8.5M3 13h5"/><path class="a" stroke-width="1.7" d="M14.5 11v7M11 14.5h7"/>',
     tocUpdate: '<path d="M3 4.5h9M3 8.5h6M3 12.5h4.5"/><path class="a" d="M17.4 13.4a3.6 3.6 0 1 1-1.1-2.7"/><path class="a" d="M16.6 8.6v2.3h-2.3"/>',
+    // captions (References tab)
+    caption: '<rect x="3" y="2.5" width="14" height="9.5" rx="1"/><path d="M5 10l2.8-3 2.3 2.3 1.6-1.5 2.6 2.2"/><circle cx="13.2" cy="5.4" r="1"/><path class="a" d="M4 15h12M6 17.8h8"/>',
+    tableOfFigures: '<rect x="2.5" y="2.5" width="5" height="4" rx=".6"/><rect x="2.5" y="11.5" width="5" height="4" rx=".6"/><path d="M9.5 4h8M9.5 13h8"/><path class="a" stroke-dasharray="1 1.8" d="M9.5 6.6h6M9.5 15.6h6"/>',
+    crossRef: '<path d="M2.5 3.5h8M2.5 6.5h5.5M9.5 13.5h8M9.5 16.5h5.5"/><path class="a" d="M4.5 9.5v3.2c0 .9.7 1.6 1.6 1.6H7.6M6.2 12.7l1.6 1.6-1.6 1.6"/>',
     // footnotes and endnotes (References tab)
     footnote: T(2, 9.5, 9, 'ab', sans) + T(12.4, 6.5, 6.5, '1', 'class="at" ' + sans) + '<path d="M3 13h5"/><path class="a" d="M3 15.8h14M3 18.3h9"/>',
     endnote: T(2, 9.5, 9, 'ab', sans) + T(13, 6.5, 6.5, 'i', 'class="at" ' + sans) + '<path d="M3 12.8h14"/><path class="a" d="M3 15.6h5"/><path d="M3 18.3h11"/>',

@@ -55,6 +55,7 @@ namespace App {
     { id: 'intense', tag: 'P', cls: 'st-intense', docx: 'IntenseQuote' },
     { id: 'code', tag: 'P', cls: 'st-code', docx: 'Code', gallery: false },
     { id: 'tocheading', tag: 'P', cls: 'st-tocheading', docx: 'TOCHeading', gallery: false }, // a table of contents' title
+    { id: 'caption', tag: 'P', cls: 'st-caption', docx: 'Caption', gallery: false }, // a caption (captions.ts)
   ];
   const ST_CLASSES = STYLES.map((s) => s.cls).filter(Boolean);
   const LH_BASE = 1.15; // CSS line-height for Word "single" spacing
@@ -153,10 +154,17 @@ namespace App {
     /** The numbers the numbered headings show (for the Navigation pane), worked out as the CSS counters do. */
     headingNumbers(root) {
       const out = new Map<Element, string>();
+      F.headingParts(root).forEach((v, h) => out.set(h, v.parts.join('.') + v.suffix));
+      return out;
+    },
+    /** …as their parts (2.1. → 2 and 1, then the "." after them): chapter numbers in captions and cross-references to
+     *  heading numbers (captions.ts) take them without that end. */
+    headingParts(root): Map<Element, { parts: string[]; suffix: string }> {
+      const out = new Map<Element, { parts: string[]; suffix: string }>();
       const c = [0, 0, 0, 0, 0, 0, 0];
       root.querySelectorAll('h1[data-hnum],h2[data-hnum],h3[data-hnum],h4[data-hnum],h5[data-hnum],h6[data-hnum]').forEach((h) => {
         const v = h.getAttribute('data-hnum'), n = +h.tagName.charAt(1);
-        if (v === 'bullet') { out.set(h, h.getAttribute('data-hchar') || '•'); return; }
+        if (v === 'bullet') { out.set(h, { parts: [h.getAttribute('data-hchar') || '•'], suffix: '' }); return; }
         c[n]++;
         for (let k = n + 1; k <= 6; k++) c[k] = 0;
         const fmt = (x) => {
@@ -165,7 +173,7 @@ namespace App {
           if (/alpha/.test(v) && !/arabic/.test(v)) { const a = String.fromCharCode(64 + (((x - 1) % 26) + 1)); return v === 'lower-alpha' ? a.toLowerCase() : a; }
           return String(x);
         };
-        out.set(h, c.slice(1, n + 1).map(fmt).join('.') + (v === 'paren-decimal' ? ')' : '.'));
+        out.set(h, { parts: c.slice(1, n + 1).map(fmt), suffix: v === 'paren-decimal' ? ')' : '.' });
       });
       return out;
     },

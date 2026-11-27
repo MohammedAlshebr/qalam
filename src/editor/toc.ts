@@ -9,8 +9,9 @@
 namespace App {
   const U = App.util, Sel = App.sel, t = App.t;
   const E = () => App.editor;
-  export interface TocOpts { levels: number; pages: boolean; right: boolean; leader: '' | 'dot' | 'hyphen' | 'underscore' }
-  const DEF: TocOpts = { levels: 3, pages: true, right: true, leader: 'dot' };
+  /** cap: a table of figures, of this caption label's captions (lab: with their labels and numbers, Word's \\c, else \\a). */
+  export interface TocOpts { levels: number; pages: boolean; right: boolean; leader: '' | 'dot' | 'hyphen' | 'underscore'; cap?: string; lab?: boolean }
+  const DEF: TocOpts = { levels: 3, pages: true, right: true, leader: 'dot', cap: '', lab: true };
   const LEADERS = ['', 'dot', 'hyphen', 'underscore'];
   /** Titles of the built-in tables, in the document's language (Automatic Table 1 and 2). */
   const TITLES = { ar: ['المحتويات', 'جدول المحتويات'], en: ['Contents', 'Table of Contents'], de: ['Inhalt', 'Inhaltsverzeichnis'] };
@@ -27,14 +28,21 @@ namespace App {
         else if (k === 'pages') o.pages = v !== '0';
         else if (k === 'right') o.right = v !== '0';
         else if (k === 'leader' && LEADERS.includes(v || '')) o.leader = (v || '') as TocOpts['leader'];
+        else if (k === 'cap') { try { o.cap = decodeURIComponent(v || '').slice(0, 40); } catch (e) { o.cap = ''; } }
+        else if (k === 'lab') o.lab = v !== '0';
       });
       return o;
     },
-    serialize: (o: TocOpts) => `levels:${o.levels} pages:${o.pages ? 1 : 0} right:${o.right ? 1 : 0} leader:${o.leader || ''}`,
-    valid: (attr: string | null) => !!attr && /^(\s*(levels|pages|right|leader):\w*)+\s*$/.test(attr),
+    serialize: (o: TocOpts) => `levels:${o.levels} pages:${o.pages ? 1 : 0} right:${o.right ? 1 : 0} leader:${o.leader || ''}` + (o.cap ? ` cap:${encodeURIComponent(o.cap)} lab:${o.lab === false ? 0 : 1}` : ''),
+    valid: (attr: string | null) => !!attr && /^(\s*((levels|pages|right|leader|lab):\w*|cap:[^\s"<>]*))+\s*$/.test(attr),
     optsOf: (toc: Element) => T.parse(toc.getAttribute('data-toc')),
-    /** The tables of contents in the document. */
-    blocks(): HTMLElement[] { return Array.from(E().el.querySelectorAll(':scope > .toc')) as HTMLElement[]; },
+    isFigures: (toc: Element) => !!T.optsOf(toc).cap,
+    /** The tables of contents and tables of figures in the document. */
+    all(): HTMLElement[] { return Array.from(E().el.querySelectorAll(':scope > .toc')) as HTMLElement[]; },
+    /** The tables of contents (not the tables of figures). */
+    blocks(): HTMLElement[] { return T.all().filter((x) => !T.isFigures(x)); },
+    /** The tables of figures. */
+    figs(): HTMLElement[] { return T.all().filter((x) => T.isFigures(x)); },
     headingOf: (entry: Element) => target.get(entry) || null,
 
     /** The headings a table lists, in order, with their numbers (numbered headings) and their text. */
@@ -55,19 +63,24 @@ namespace App {
       });
       return out;
     },
+    /** The captions a table of figures lists: their text with their labels and numbers (lab), or without. */
+    figures(label: string, lab: boolean) {
+      const C = App.captions;
+      return C.captions(label).map((b) => { const p = C.captionParts(b); return { h: b, level: 1, text: lab ? p.all : p.text }; }).filter((x) => x.text);
+    },
 
     /** Before the pages are laid out: each table's entries, built again when its headings or settings changed (the page
      *  numbers stay those of the last layout until pages sets them). */
     build() {
       const L = App.layout, web = L.view === 'web';
-      T.blocks().forEach((toc) => {
-        const o = T.optsOf(toc), list = T.headings(o.levels);
+      T.all().forEach((toc) => {
+        const o = T.optsOf(toc), list = o.cap ? T.figures(o.cap, o.lab !== false) : T.headings(o.levels);
         const cw = L.g ? U.round(U.pxToPt(web ? E().el.clientWidth : L.g.CW), 2) : 451.3;
         const key = [T.serialize(o), web, cw, App.doc.settings.dir, list.map((x) => x.level + ':' + x.text).join('\u0001')].join('|');
         if (keys.get(toc) === key && toc.firstChild) { list.forEach((x, i) => { const e = toc.children[i]; if (e) target.set(e, x.h); }); return; }
         keys.set(toc, key);
         toc.innerHTML = '';
-        if (!list.length) { toc.appendChild(U.el('p', { class: 'toc-none', text: t('toc.none') })); return; }
+        if (!list.length) { toc.appendChild(U.el('p', { class: 'toc-none', text: t(o.cap ? 'tof.none' : 'toc.none') })); return; }
         const pages = o.pages && !web; // Web Layout: no page numbers (Word's \z), the entries are the links
         list.forEach((x) => {
           const e = U.el('p', { class: 'toc-e toc-' + x.level, 'data-level': String(x.level) });
@@ -87,7 +100,7 @@ namespace App {
     pages(): boolean {
       const L = App.layout;
       if (L.view === 'web' || !L.g) return false;
-      const tocs = T.blocks();
+      const tocs = T.all();
       if (!tocs.length) return false;
       const fr = document.getElementById('flow').getBoundingClientRect(), z = L.zoom || 1;
       let grew = false;
@@ -223,12 +236,78 @@ namespace App {
       });
     },
 
+    /* ---------------- tables of figures (References › Captions) ---------------- */
+    /** Insert Table of Figures: a table of one label's captions at the caret (no title, as in Word). */
+    insertFigures(o: TocOpts) {
+      const ed = E();
+      if (ed.hfActive || ed.noteActive || ed.shapeText || !o.cap) return;
+      let made: HTMLElement = null;
+      ed.change(() => {
+        const r = Sel.range();
+        if (r) { r.collapse(true); Sel.select(r); }
+        made = U.el('div', { class: 'toc', contenteditable: 'false', 'data-toc': T.serialize(o) });
+        const frag = document.createDocumentFragment();
+        frag.appendChild(made);
+        ed.insertFragment(frag);
+      });
+      if (made && made.isConnected) App.layout.scrollToElement(made, false);
+    },
+    /** Update Table (Captions group): the tables of figures worked out again now (they also follow every change). */
+    updateFigures() {
+      const figs = T.figs();
+      if (!figs.length) { App.ui.toast(t('tof.missing')); return; }
+      figs.forEach((toc) => keys.delete(toc));
+      App.layout.paginate();
+      App.ui.toast(t('tof.updated'));
+    },
+    /** The Table of Figures dialog: the caption label, with labels and numbers or not, page numbers and their leader. */
+    figuresDialog() {
+      const UI = App.ui, el = U.el, C = App.captions;
+      const labels = C.labels();
+      const used = labels.find((l) => C.seqs(l).length) || labels[0];
+      const o: TocOpts = Object.assign({}, DEF, { cap: used, lab: true });
+      const check = (label: string, on: boolean) => { const c = el('input', { type: 'checkbox' }); c.checked = on; return { c, row: el('label', { class: 'chk' }, c, el('span', { text: label })) }; };
+      const pages = check(t('toc.showPages'), o.pages), right = check(t('toc.rightAlign'), o.right), lab = check(t('tof.withLabel'), true);
+      const leader = UI.select([{ value: '', label: t('tabs.none') }, { value: 'dot', label: '.......' }, { value: 'hyphen', label: '-------' }, { value: 'underscore', label: '_______' }], o.leader);
+      const label = UI.select(labels.map((l) => ({ value: l, label: l })), o.cap);
+      const preview = el('div', { class: 'toc-preview doc' });
+      const read = (): TocOpts => Object.assign({}, DEF, { pages: pages.c.checked, right: right.c.checked, leader: (leader.value || '') as TocOpts['leader'], cap: label.value, lab: lab.c.checked });
+      const draw = () => {
+        const v = read();
+        right.c.disabled = !v.pages;
+        leader.disabled = !v.pages || !v.right;
+        preview.innerHTML = '';
+        preview.setAttribute('dir', App.doc.settings.dir || 'rtl');
+        const list = T.figures(v.cap, v.lab).slice(0, 4);
+        const rows = list.length ? list.map((x) => x.text) : [1, 2, 3].map((n) => (v.lab ? v.cap + ' ' + n + ': ' : '') + t('tof.sample'));
+        rows.forEach((txt, i) => {
+          const row = el('div', { class: 'toc-pv-row' }, el('span', { class: 'toc-pv-t', text: txt }));
+          if (v.pages) {
+            if (v.right) row.appendChild(el('span', { class: 'toc-pv-fill' + (v.leader ? ' ' + v.leader : '') }));
+            row.appendChild(el('span', { text: String(1 + i * 2) }));
+          }
+          preview.appendChild(row);
+        });
+      };
+      [pages.c, right.c, lab.c].forEach((c) => c.addEventListener('change', draw));
+      [leader, label].forEach((s) => s.addEventListener('change', draw));
+      draw();
+      const body = el('div', { class: 'form toc-dlg' },
+        el('div', { class: 'fs-title', text: t('toc.preview') }), preview,
+        pages.row, right.row, UI.field(t('toc.leader'), leader),
+        el('div', { class: 'grid2' }, UI.field(t('tof.label'), label), el('div', { class: 'tof-lab' }, lab.row)));
+      UI.dialog({
+        title: t('tof.title'), width: 440, body,
+        buttons: [{ label: t('dlg.ok'), primary: true, action: () => { const v = read(); setTimeout(() => T.insertFigures(v), 0); } }, { label: t('dlg.cancel'), cancel: true }],
+      });
+    },
+
     /* ---------------- saving ---------------- */
     /** The entries are not part of the document (cleanHTML: undo steps, files): they are built again. */
     strip(root: Element) { root.querySelectorAll('.toc').forEach((toc) => { toc.innerHTML = ''; }); },
     /** For a file other programs read (Save as Web Page): the tables with their entries as now shown. */
     fillHTML(html: string) {
-      const live = T.blocks();
+      const live = T.all();
       if (!live.length || !/class="toc"/.test(html)) return html;
       const tp = document.createElement('template');
       tp.innerHTML = html;
@@ -253,5 +332,7 @@ namespace App {
     removeToc: { label: 'toc.remove', icon: 'trash', run: () => T.remove(), enabled: () => T.blocks().length > 0 },
     updateToc: { label: 'cmd.updateToc', tip: 'tip.updateToc', icon: 'tocUpdate', run: () => T.update() },
     tocAddText: { label: 'cmd.tocAddText', tip: 'tip.tocAddText', icon: 'tocAddText', run: (lvl) => T.addText(+lvl || 0), enabled: inBody },
+    tableOfFigures: { label: 'cmd.tableOfFigures', tip: 'tip.tableOfFigures', icon: 'tableOfFigures', run: () => T.figuresDialog(), enabled: inBody },
+    updateTof: { label: 'cmd.updateTof', tip: 'tip.updateTof', icon: 'tocUpdate', run: () => T.updateFigures() },
   });
 }

@@ -12,7 +12,7 @@ namespace App {
     'text-indent', 'line-height', 'width', 'height', 'list-style-type', 'border', 'border-top', 'border-bottom', 'letter-spacing', 'text-transform',
     'padding-top', 'padding-bottom'];
 
-  const KEEP_CLASS = /^(st-(title|subtitle|quote|intense|nospace|code|tocheading)|tbl-(grid|plain|allb|header|total|firstcol|lastcol|bandrows|bandcols)|page-break|fld-pages?)$/;
+  const KEEP_CLASS = /^(st-(title|subtitle|quote|intense|nospace|code|tocheading|caption)|tbl-(grid|plain|allb|header|total|firstcol|lastcol|bandrows|bandcols)|page-break|fld-pages?)$/;
   const TC_ATTRS = ['data-tc', 'data-tca', 'data-tcd'];
   const copyTC = (src, dst) => TC_ATTRS.forEach((a) => { const v = src.getAttribute(a); if (v) dst.setAttribute(a, v.slice(0, 200)); });
 
@@ -40,6 +40,13 @@ namespace App {
       if (v) out.push(prop + ': ' + v);
     }
     return out.join('; ');
+  }
+
+  /** An id something in the document may point to (a cross-reference, a link): kept in Qalam's own HTML (its files,
+   *  its clipboard) when it is one Word takes as a bookmark name. */
+  function keepId(src, out, ctx) {
+    const id = src.getAttribute('id');
+    if (ctx.own && id && /^[A-Za-z_][A-Za-z0-9_]{0,39}$/.test(id)) out.id = id;
   }
 
   /** Qalam's own markers, with their values checked: numbered headings (format.ts), hidden text, drop caps and kashida
@@ -233,7 +240,29 @@ namespace App {
         const mk = (n.getAttribute('data-mark') || '').trim().slice(0, 8);
         if (mk) ref.setAttribute('data-mark', mk);
         ref.textContent = mk || n.textContent.trim().slice(0, 8) || '1';
+        keepId(n, ref, ctx);
         dst.appendChild(ref);
+        continue;
+      }
+      if (tag === 'SPAN' && /(^|\s)fld-(seq|ref)(\s|$)/.test(klass) && App.captions) { // a caption's number, a cross-reference
+        const C = App.captions, f = document.createElement('span');
+        f.setAttribute('contenteditable', 'false');
+        if (/(^|\s)fld-seq(\s|$)/.test(klass)) {
+          const label = (n.getAttribute('data-seq') || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+          if (!label) { dst.appendChild(document.createTextNode(n.textContent)); continue; }
+          f.className = 'fld-seq';
+          f.setAttribute('data-seq', label);
+          C.setNum(f, C.numOf(n));
+        } else {
+          const id = n.getAttribute('data-ref') || '', show = n.getAttribute('data-show') || '';
+          if (!C.ID_RE.test(id) || !C.SHOWS.includes(show) || !ctx.own) { dst.appendChild(document.createTextNode(n.textContent)); continue; } // pasted from elsewhere: its text
+          f.className = 'fld-ref';
+          f.setAttribute('data-ref', id);
+          f.setAttribute('data-show', show);
+          if (n.hasAttribute('data-link')) f.setAttribute('data-link', '1');
+        }
+        f.textContent = (n.textContent || '').slice(0, 300) || '1';
+        dst.appendChild(f);
         continue;
       }
 
@@ -353,6 +382,7 @@ namespace App {
 
       if (ctx.review) copyTC(n, out);
       keepMarks(n, out);
+      if (/^(P|H[1-6])$/.test(out.tagName)) keepId(n, out, ctx);
       walk(n, out, { pre: ctx.pre || tag === 'PRE', review: ctx.review, own: ctx.own, inNote: ctx.inNote });
 
       if (out.tagName === 'SPAN' && !out.attributes.length) { while (out.firstChild) dst.appendChild(out.firstChild); continue; }

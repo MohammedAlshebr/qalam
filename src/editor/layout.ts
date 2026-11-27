@@ -120,7 +120,8 @@ namespace App {
     paginate() {
       if (!this.g) return;
       if (App.tableStyles) App.tableStyles.decorateAll(editor); // table styles mark their cells before the layout is measured
-      if (App.toc) App.toc.build(); // tables of contents: their entries from the headings (pages come after the layout)
+      if (App.captions) App.captions.update(); // caption numbers, and what cross-references show (page numbers after the layout)
+      if (App.toc) App.toc.build(); // tables of contents and of figures: their entries (pages come after the layout)
       if (App.tabStops) App.tabStops.layout(editor); // tabs to their tab stops before the lines are measured
       const N = App.notes;
       if (N) { N.number(); N.placeEnd(); } // note numbers first (their widths count), endnotes after the text
@@ -176,8 +177,10 @@ namespace App {
       this.pages = pages;
       this.renderSheets();
       if (N) N.placeFoot();
-      // a table of contents' page numbers, now that the pages are known; once more if that changed its height
-      if (App.toc && App.toc.pages() && !this._tocAgain) { this._tocAgain = true; try { this.paginate(); } finally { this._tocAgain = false; } return; }
+      // a table of contents' page numbers and cross-references to pages, now that the pages are known; once more if that
+      // changed them (a table's height, a line's width)
+      const tocMoved = !!(App.toc && App.toc.pages()), refsMoved = !!(App.captions && App.captions.pages());
+      if ((tocMoved || refsMoved) && !this._tocAgain) { this._tocAgain = true; try { this.paginate(); } finally { this._tocAgain = false; } return; }
       App.emit('layout');
     },
 

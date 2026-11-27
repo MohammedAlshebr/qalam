@@ -234,7 +234,7 @@ body.native #tabbar > #cmd-search { display: none; }
 :root[data-look="glass"] .btn.primary { background: var(--accent); border-color: transparent; color: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .16), inset 0 .5px 0 rgba(255, 255, 255, .3); }
 :root[data-look="glass"] .btn.primary:hover { background: var(--accent-hover); filter: none; }
 :root[data-look="glass"] .inp, :root[data-look="glass"] .cc-input { border: .5px solid var(--input-border); border-radius: 8px; background: var(--input-bg); box-shadow: inset 0 .5px 1px rgba(0, 0, 0, .05); }
-:root[data-look="glass"] .inp:focus, :root[data-look="glass"] .cc-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3.5px var(--accent-weak); }
+:root[data-look="glass"] .inp:focus, :root[data-look="glass"] .cc-input:focus, :root[data-look="glass"] .cap-box:focus-within { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3.5px var(--accent-weak); }
 :root[data-look="glass"] .dlg-tabs { display: inline-flex; gap: 2px; padding: 2px; margin-bottom: 14px; border: none; border-radius: 999px; background: var(--field); }
 :root[data-look="glass"] .dlg-tab { padding: 4px 14px; margin: 0; border: none; border-radius: 999px; color: var(--fg); }
 :root[data-look="glass"] .dlg-tab.active { background: var(--segment-on); box-shadow: var(--segment-shadow); border: none; color: var(--fg); }

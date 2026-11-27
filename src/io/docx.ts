@@ -22,7 +22,7 @@ namespace App {
   const LTR_RE = /[A-Za-zÀ-ɏͰ-ϿЀ-ӿ]/;
   const HL = { FFFF00: 'yellow', '00FF00': 'green', '00FFFF': 'cyan', FF00FF: 'magenta', '0000FF': 'blue', FF0000: 'red', '000080': 'darkBlue', '008080': 'darkCyan', '008000': 'darkGreen', '800080': 'darkMagenta', '800000': 'darkRed', '808000': 'darkYellow', '808080': 'darkGray', C0C0C0: 'lightGray', '000000': 'black' };
   const HL_REV = Object.fromEntries(Object.entries(HL).map(([k, v]) => [v, k]));
-  const STYLE_IDS = { normal: 'Normal', nospace: 'NoSpacing', h1: 'Heading1', h2: 'Heading2', h3: 'Heading3', h4: 'Heading4', title: 'Title', subtitle: 'Subtitle', quote: 'Quote', intense: 'IntenseQuote', code: 'Code', tocheading: 'TOCHeading' };
+  const STYLE_IDS = { normal: 'Normal', nospace: 'NoSpacing', h1: 'Heading1', h2: 'Heading2', h3: 'Heading3', h4: 'Heading4', title: 'Title', subtitle: 'Subtitle', quote: 'Quote', intense: 'IntenseQuote', code: 'Code', tocheading: 'TOCHeading', caption: 'Caption' };
   const BM_RE = /^[A-Za-z_][A-Za-z0-9_]{0,39}$/; // what Word takes as a bookmark name
 
   function hex(c) {
@@ -214,7 +214,13 @@ namespace App {
         if (!n.data) return '';
         const p = runProps(n, block);
         const rev = revOf(n, block, o);
-        return withRev(scriptRuns(n.data.replace(/​/g, '')).map((s) => textRun(s, p, !!rev.del)).join(''), rev);
+        const runs = (txt) => withRev(scriptRuns(txt.replace(/​/g, '')).map((s) => textRun(s, p, !!rev.del)).join(''), rev);
+        const cp = ctx.capPart; // a caption's text after its number and separator: the bookmark of "Only caption text"
+        if (cp && cp.phase === 1 && cp.tx && !rev.del) {
+          const sep = /^[\s:.\-–—،؛]*/.exec(n.data)[0];
+          if (sep.length < n.data.length) { cp.phase = 2; return (sep ? runs(sep) : '') + `<w:bookmarkStart w:id="${cp.tx.id}" w:name="${esc(cp.tx.name)}"/>` + runs(n.data.slice(sep.length)); }
+        }
+        return runs(n.data);
       }
       if (n.nodeType !== 1 || n.classList.contains('q-mark')) return '';
       const tag = n.tagName;
@@ -224,7 +230,10 @@ namespace App {
         const k = n.getAttribute('data-kind') === 'end' ? 'endnote' : 'footnote', mk = n.getAttribute('data-mark');
         const run = `<w:r><w:rPr><w:rStyle w:val="${k === 'footnote' ? 'Footnote' : 'Endnote'}Reference"/></w:rPr>` +
           (mk ? `<w:${k}Reference w:customMarkFollows="1" w:id="${id}"/><w:t>${esc(mk)}</w:t>` : `<w:${k}Reference w:id="${id}"/>`) + '</w:r>';
-        return withRev(run, revOf(n, block, o));
+        const xr = withRev(run, revOf(n, block, o));
+        if (!n.id || !BM_RE.test(n.id)) return xr;
+        const bid = (ctx.shared.bm = (ctx.shared.bm || 900000) + 1); // the mark a cross-reference points to (NOTEREF)
+        return `<w:bookmarkStart w:id="${bid}" w:name="${esc(n.id)}"/>${xr}<w:bookmarkEnd w:id="${bid}"/>`;
       }
       if (tag === 'SUP' && n.classList.contains('note-num')) { // a note's own number at its start, and the space after it
         const k = ctx.noteKind === 'end' ? 'endnote' : 'footnote';
@@ -236,6 +245,13 @@ namespace App {
         const instr = n.classList.contains('fld-page') ? 'PAGE' : 'NUMPAGES';
         return `<w:fldSimple w:instr=" ${instr} ">${withRev(`<w:r>${rPrXml(runProps(n, block), false)}<w:t>${esc(n.textContent || '1')}</w:t></w:r>`, revOf(n, block, o))}</w:fldSimple>`;
       }
+      if (tag === 'SPAN' && n.classList.contains('fld-seq') && App.captions) { // a caption's number: Word's SEQ field
+        let x = withRev(seqXml(n, block), revOf(n, block, o));
+        const cp = ctx.capPart;
+        if (cp && cp.seq === n) { if (cp.ln) x += `<w:bookmarkEnd w:id="${cp.ln.id}"/>`; cp.phase = 1; }
+        return x;
+      }
+      if (tag === 'SPAN' && n.classList.contains('fld-ref') && App.captions) return withRev(refXml(n, ctx, block), revOf(n, block, o)); // REF, PAGEREF, NOTEREF
       if (tag === 'SPAN' && n.classList.contains('shape')) return withRev(n.dataset.shape === 'picture' ? pictureXml(n, ctx) : n.dataset.shape === 'ink' ? inkXml(n, ctx) : shapeXml(n, ctx), revOf(n, block, o));
       if (tag === 'SPAN' && n.classList.contains('cmt')) {
         // comment anchor: range markers around the first/last piece, then the reference mark
@@ -499,7 +515,66 @@ namespace App {
       list = list.filter((n) => n !== dc);
     }
     const bm = bookmarkOf(block, ctx);
-    return pre + `<w:p>${pPrXml(block, src, o, ctx)}${bm ? `<w:bookmarkStart w:id="${bm.id}" w:name="${esc(bm.name)}"/>` : ''}${runsXml(list, ctx, block || o.styleSource, o)}${bm ? `<w:bookmarkEnd w:id="${bm.id}"/>` : ''}</w:p>`;
+    // a caption whose label and number, or text, a cross-reference shows: a bookmark of its own around that part
+    const part = block && ctx && ctx.shared && ctx.shared.capParts ? ctx.shared.capParts.get(block) : null;
+    let cp = null, open = '', close = '';
+    if (part) {
+      const mk = (name) => (name ? { id: (ctx.shared.bm = (ctx.shared.bm || 900000) + 1), name } : null);
+      cp = { seq: block.querySelector('span.fld-seq'), ln: mk(part.ln), tx: mk(part.tx), phase: 0 };
+      if (cp.ln) open = `<w:bookmarkStart w:id="${cp.ln.id}" w:name="${esc(cp.ln.name)}"/>`;
+    }
+    const outer = ctx ? ctx.capPart : null;
+    if (ctx) ctx.capPart = cp;
+    const runs = runsXml(list, ctx, block || o.styleSource, o);
+    if (ctx) ctx.capPart = outer;
+    if (cp) {
+      if (cp.ln && cp.phase === 0) close += `<w:bookmarkEnd w:id="${cp.ln.id}"/>`; // no number found: to the end
+      if (cp.tx && cp.phase < 2) close += `<w:bookmarkStart w:id="${cp.tx.id}" w:name="${esc(cp.tx.name)}"/>`;
+      if (cp.tx) close += `<w:bookmarkEnd w:id="${cp.tx.id}"/>`;
+    }
+    return pre + `<w:p>${pPrXml(block, src, o, ctx)}${bm ? `<w:bookmarkStart w:id="${bm.id}" w:name="${esc(bm.name)}"/>` : ''}${open}${runs}${close}${bm ? `<w:bookmarkEnd w:id="${bm.id}"/>` : ''}</w:p>`;
+  }
+
+  /* ---- captions and cross-references (captions.ts) ---- */
+  /** A field as Word writes it: begin, its instruction, separate, its result (in the formatting around it), end. */
+  function fieldXml(instr, result, p) {
+    const rpr = rPrXml(p, false);
+    const res = scriptRuns(result || '').map((sg) => textRun(sg, p, false)).join('');
+    return `<w:r>${rpr}<w:fldChar w:fldCharType="begin"/></w:r><w:r>${rpr}<w:instrText xml:space="preserve"> ${esc(instr)} </w:instrText></w:r>` +
+      `<w:r>${rpr}<w:fldChar w:fldCharType="separate"/></w:r>${res}<w:r>${rpr}<w:fldChar w:fldCharType="end"/></w:r>`;
+  }
+  const SEQ_FMT = { decimal: 'ARABIC', 'lower-alpha': 'alphabetic', 'upper-alpha': 'ALPHABETIC', 'lower-roman': 'roman', 'upper-roman': 'ROMAN', 'arabic-indic': 'HindiArabic', 'arabic-alpha': 'ArabicAlpha', 'arabic-abjad': 'ArabicAbjad' };
+  /** A caption's number: SEQ Label \* format (spaces in the label become _, as Word writes it); with chapter numbers,
+   *  STYLEREF n \s, the separator and SEQ … \s n, which counts from 1 again after each Heading n. */
+  function seqXml(n, block) {
+    const C = App.captions, o = C.numOf(n), p = runProps(n, block);
+    const id = (n.getAttribute('data-seq') || 'Figure').replace(/\s+/g, '_');
+    const txt = n.textContent || '1', sw = ` \\* ${SEQ_FMT[o.fmt] || 'ARABIC'}`;
+    if (!o.chap) return fieldXml(`SEQ ${id}${sw}`, txt, p);
+    const sep = C.SEPS[o.sep], i = txt.lastIndexOf(sep);
+    const sepX = sep === '-' ? `<w:r>${rPrXml(p, false)}<w:noBreakHyphen/></w:r>` : scriptRuns(sep).map((sg) => textRun(sg, p, false)).join(''); // as Word: a hyphen that keeps 1-1 on one line
+    return fieldXml(`STYLEREF ${o.chap} \\s`, i > 0 ? txt.slice(0, i) : '1', p) + sepX +
+      fieldXml(`SEQ ${id}${sw} \\s ${o.chap}`, i > 0 ? txt.slice(i + sep.length) : txt, p);
+  }
+  /** A cross-reference: REF (text, a heading's number \r \n \w, above/below \p), PAGEREF or NOTEREF (\f: formatted)
+   *  to its target's bookmark (\h: a hyperlink); with no target any more, its text. */
+  function refXml(n, ctx, block) {
+    const C = App.captions, show = n.getAttribute('data-show') || 'text', tg = C.target(n);
+    let p = runProps(n, block);
+    const txt = n.textContent || '';
+    if (!tg || !BM_RE.test(tg.id)) return scriptRuns(txt).map((sg) => textRun(sg, p, false)).join('');
+    const part = ctx.shared.capParts && ctx.shared.capParts.get(tg);
+    const name = part && show === 'labnum' && part.ln ? part.ln : part && show === 'text' && part.tx ? part.tx : tg.id;
+    const h = n.hasAttribute('data-link') ? ' \\h' : '';
+    const note = tg.matches('sup.note-ref');
+    let instr = `REF ${name}${h}`;
+    if (show === 'page') instr = `PAGEREF ${name}${h}`;
+    else if (show === 'pos') instr = `REF ${name} \\p${h}`;
+    else if (note) { instr = `NOTEREF ${name}${show === 'numf' ? ' \\f' : ''}${h}`; if (show === 'numf') p = Object.assign({}, p, { vert: 'superscript' }); }
+    else if (show === 'num') instr = `REF ${name} \\r${h}`;
+    else if (show === 'numn') instr = `REF ${name} \\n${h}`;
+    else if (show === 'numw') instr = `REF ${name} \\w${h}`;
+    return fieldXml(instr, txt, p);
   }
   /** A paragraph's bookmark: a heading a table of contents points to (_Toc…), or one with an id a link points to. */
   function bookmarkOf(block, ctx) {
@@ -514,14 +589,15 @@ namespace App {
   /** A table of contents as Word keeps it: a TOC field in a Table of Contents content control, its title first, each
    *  entry a TOC 1–6 paragraph linking to its heading's bookmark, the page number a PAGEREF field after a right tab. */
   function tocXml(toc, ctx, o, title) {
-    const T = App.toc, opts = T.optsOf(toc);
+    const T = App.toc, opts = T.optsOf(toc), fig = !!opts.cap; // fig: a table of figures (\c "Label", or \a: without labels and numbers)
     const entries = Array.from(toc.querySelectorAll('.toc-e')) as HTMLElement[];
-    const begin = `<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> TOC \\o "1-${opts.levels}" \\h \\z \\u${opts.pages ? '' : ' \\n'} </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>`;
+    const instr = fig ? `TOC \\h \\z \\${opts.lab === false ? 'a' : 'c'} "${esc(opts.cap.replace(/\s+/g, '_'))}"${opts.pages ? '' : ' \\n'}` : `TOC \\o "1-${opts.levels}" \\h \\z \\u${opts.pages ? '' : ' \\n'}`;
+    const begin = `<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> ${instr} </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>`;
     const end = '<w:r><w:fldChar w:fldCharType="end"/></w:r>';
     const g = App.layout.g, cw = tw(U.pxToPt(g ? g.CW : 602));
     const bidi = App.doc.settings.dir !== 'ltr' ? '<w:bidi/>' : '';
-    let xml = title ? paraXml(title, ctx, Object.assign({}, o, { styleSource: title })) : '';
-    if (!entries.length) xml += `<w:p>${begin}<w:r><w:t>${esc(App.t('toc.none'))}</w:t></w:r>${end}</w:p>`;
+    let xml = title && !fig ? paraXml(title, ctx, Object.assign({}, o, { styleSource: title })) : '';
+    if (!entries.length) xml += `<w:p>${begin}<w:r><w:t>${esc(App.t(fig ? 'tof.none' : 'toc.none'))}</w:t></w:r>${end}</w:p>`;
     entries.forEach((e, i) => {
       const lvl = Math.max(1, Math.min(6, +e.getAttribute('data-level') || 1));
       const h = T.headingOf(e), name = h && ctx.shared.tocNames ? ctx.shared.tocNames.get(h) : null;
@@ -535,8 +611,9 @@ namespace App {
       }
       const tabs = pg && opts.right ? `<w:tabs><w:tab w:val="right"${opts.leader ? ` w:leader="${opts.leader}"` : ''} w:pos="${cw}"/></w:tabs>` : '';
       const inner = name ? `<w:hyperlink w:anchor="${esc(name)}" w:history="1">${text}${page}</w:hyperlink>` : text + page;
-      xml += `<w:p><w:pPr><w:pStyle w:val="TOC${lvl}"/>${tabs}${bidi}</w:pPr>${i === 0 ? begin : ''}${inner}${i === entries.length - 1 ? end : ''}</w:p>`;
+      xml += `<w:p><w:pPr><w:pStyle w:val="${fig ? 'TableofFigures' : 'TOC' + lvl}"/>${tabs}${bidi}</w:pPr>${i === 0 ? begin : ''}${inner}${i === entries.length - 1 ? end : ''}</w:p>`;
     });
+    if (fig) return xml; // Word keeps a table of figures as a field in the text, not in a content control
     return `<w:sdt><w:sdtPr><w:docPartObj><w:docPartGallery w:val="Table of Contents"/><w:docPartUnique/></w:docPartObj></w:sdtPr><w:sdtContent>${xml}</w:sdtContent></w:sdt>`;
   }
 
@@ -647,8 +724,9 @@ namespace App {
       if (n.nodeType === 3) { inline.push(n); continue; }
       if (n.nodeType !== 1) continue;
       if (n.classList.contains('pg-spacer') || n.classList.contains('q-mark') || n.classList.contains('q-endnotes')) continue;
-      if (n.classList.contains('st-tocheading') && n.nextElementSibling && n.nextElementSibling.classList.contains('toc')) continue; // goes into the table's content control
-      if (n.classList.contains('toc') && App.toc) { flush(); const prev = n.previousElementSibling; xml += tocXml(n, ctx, o, prev && prev.classList.contains('st-tocheading') ? prev : null); continue; }
+      const tocNext = n.nextElementSibling && n.nextElementSibling.classList.contains('toc') && App.toc && !App.toc.isFigures(n.nextElementSibling);
+      if (n.classList.contains('st-tocheading') && tocNext) continue; // goes into the table's content control
+      if (n.classList.contains('toc') && App.toc) { flush(); const prev = n.previousElementSibling; xml += tocXml(n, ctx, o, prev && prev.classList.contains('st-tocheading') && !App.toc.isFigures(n) ? prev : null); continue; }
       const tag = n.tagName;
       if (n.classList.contains('col-break')) { flush(); xml += '<w:p><w:r><w:br w:type="column"/></w:r></w:p>'; continue; }
       if (n.classList.contains('page-break')) {
@@ -775,6 +853,9 @@ namespace App {
       pst('NoSpacing', 'No Spacing', '<w:spacing w:after="0" w:line="240" w:lineRule="auto"/>', '') +
       pst('Code', 'Code', '<w:spacing w:after="0"/><w:shd w:val="clear" w:color="auto" w:fill="F4F4F4"/>', `<w:rFonts w:ascii="Consolas" w:hAnsi="Consolas" w:cs="Consolas"/>${sz(0.85)}`) +
       pst('ListParagraph', 'List Paragraph', '<w:ind w:left="720"/><w:contextualSpacing/>', '') +
+      // a caption (Word's Caption style: italic, a size smaller, Text 2 blue-grey) and a table of figures' entries
+      pst('Caption', 'caption', '<w:spacing w:after="200" w:line="240" w:lineRule="auto"/>', `<w:i/><w:iCs/><w:color w:val="44546A"/>${sz(0.82)}`, '<w:uiPriority w:val="35"/><w:unhideWhenUsed/>') +
+      `<w:style w:type="paragraph" w:styleId="TableofFigures"><w:name w:val="table of figures"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:uiPriority w:val="99"/><w:unhideWhenUsed/><w:pPr><w:spacing w:after="0"/></w:pPr></w:style>` +
       `<w:style w:type="character" w:default="1" w:styleId="DefaultParagraphFont"><w:name w:val="Default Paragraph Font"/><w:uiPriority w:val="1"/><w:semiHidden/><w:unhideWhenUsed/></w:style>` +
       `<w:style w:type="paragraph" w:styleId="CommentText"><w:name w:val="annotation text"/><w:basedOn w:val="Normal"/><w:uiPriority w:val="99"/><w:unhideWhenUsed/><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><w:rPr><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr></w:style>` +
       `<w:style w:type="character" w:styleId="CommentReference"><w:name w:val="annotation reference"/><w:basedOn w:val="DefaultParagraphFont"/><w:uiPriority w:val="99"/><w:semiHidden/><w:unhideWhenUsed/><w:rPr><w:sz w:val="16"/><w:szCs w:val="16"/></w:rPr></w:style>` +
@@ -830,14 +911,29 @@ namespace App {
       document.body.appendChild(tmpHost);
       ['header', 'footer'].forEach((k) => { if (doc[k] && !hfEls[k]) { const d = U.el('div', { html: doc[k] }); tmpHost.appendChild(d); hfEls[k] = d; } });
     }
-    const shared: { media: any[]; images: Map<any, any>; nums: any[]; docPr: number; cmts?: Map<any, any>; tstyles: Set<string>; notes?: Map<Element, number>; tocNames?: Map<Element, string>; bm?: number } = { media: [], images: new Map(), nums: [], docPr: 0, tstyles: new Set(), bm: 900000 };
+    const shared: { media: any[]; images: Map<any, any>; nums: any[]; docPr: number; cmts?: Map<any, any>; tstyles: Set<string>; notes?: Map<Element, number>; tocNames?: Map<Element, string>; bm?: number; capParts?: Map<Element, { ln?: string; tx?: string }> } = { media: [], images: new Map(), nums: [], docPr: 0, tstyles: new Set(), bm: 900000 };
     // tables of contents: the headings they list get bookmarks (_Toc…) for their entries' links and page numbers
     const tocNames = new Map<Element, string>();
-    if (App.toc) App.toc.blocks().forEach((tc) => tc.querySelectorAll('.toc-e').forEach((e) => {
+    if (App.toc) App.toc.all().forEach((tc) => tc.querySelectorAll('.toc-e').forEach((e) => {
       const h = App.toc.headingOf(e);
       if (h && !tocNames.has(h)) tocNames.set(h, h.id && BM_RE.test(h.id) ? h.id : '_Toc' + (100000001 + tocNames.size));
     }));
     shared.tocNames = tocNames;
+    // cross-references to a caption's label and number or to its text: those parts get bookmarks of their own
+    if (App.captions) {
+      const capParts = new Map<Element, { ln?: string; tx?: string }>();
+      let pn = 0;
+      const partName = () => { let nm; do nm = '_Ref' + (800000001 + pn++); while (document.getElementById(nm)); return nm; };
+      App.captions.refs().forEach((r) => {
+        const show = r.getAttribute('data-show'), tg = App.captions.target(r);
+        if ((show !== 'labnum' && show !== 'text') || !tg || /^H[1-6]$/.test(tg.tagName) || !tg.querySelector('span.fld-seq')) return;
+        const e = capParts.get(tg) || {};
+        if (show === 'labnum' && !e.ln) e.ln = partName();
+        if (show === 'text' && !e.tx) e.tx = partName();
+        capParts.set(tg, e);
+      });
+      shared.capParts = capParts;
+    }
     // comments: ids for each thread (replies get their own w:comment anchored to the same text)
     const comments = doc.comments || {}, cmts = new Map(), clist = [], pid = paraIds();
     let cn = 0;
@@ -1451,6 +1547,7 @@ namespace App {
     const ctx = { z, rels, styles, numbering, base: 'word/', docDir, defFont, defSize, geo, theme, normalId, defPPr, defRPr, srun: {}, numDone: {}, notes: null as any, inNote: false, sects };
     ctx.notes = await loadNotes(z, rels, ctx); // footnotes and endnotes, by id: their text goes into their marks
     const cm = await loadComments(z, rels);
+    (ctx as any).bmk = { names: refNames(doc), ids: new Map<string, string>() }; // bookmarks cross-references point to
     const anchored = anchorComments(normalizeZ(await convertBlocks(body, ctx)), cm);
     const html = anchored.html;
     const setTxt = await z.text('word/settings.xml');
@@ -1506,7 +1603,7 @@ namespace App {
         if (!txt) continue;
         const hd = parseXML(txt).documentElement;
         const hrels = await loadRels(z, path.replace(/([^/]+)$/, '_rels/$1.rels'));
-        const out = normalizeZ(await convertBlocks(hd, Object.assign({}, ctx, { rels: hrels, base: path.replace(/[^/]+$/, '') }))).replace(MARK_RE, '');
+        const out = normalizeZ(await convertBlocks(hd, Object.assign({}, ctx, { rels: hrels, base: path.replace(/[^/]+$/, ''), bmk: null }))).replace(MARK_RE, '');
         if (kind === 'header') header = out; else footer = out;
       }
     }
@@ -1623,7 +1720,7 @@ namespace App {
             if (at(sp0, 'lineRule') === 'exact' && +at(sp0, 'line') <= 40) { if (ctx.sects.includes(ownSect)) endSection(ownSect); continue; }
           }
           const tocInstr = Array.from(node.getElementsByTagNameNS(W, 'instrText')).map((x: Element) => x.textContent).join('');
-          if (/^\s*TOC\b/i.test(tocInstr) && !/\\[acf]\b/i.test(tocInstr)) { // a table of contents (not a table of figures: \c, \a, \f)
+          if (/^\s*TOC\b/i.test(tocInstr) && !/\\f\b/i.test(tocInstr)) { // a table of contents, or of figures (\c, \a; not \f: TC entries)
             close(); flushDrop();
             frag.appendChild(tocBlock(node, ctx));
             tocDepth = Math.max(0, fieldDelta(node));
@@ -1697,6 +1794,7 @@ namespace App {
     await walk(container);
     flushDrop();
     if (isBody) endSection(kid(container, 'sectPr') || ctx.sects[ctx.sects.length - 1]); // the last section
+    if (isBody && ctx.bmk) resolveRefs(frag); // cross-references: to the elements their bookmarks are on
     return frag.innerHTML;
   }
 
@@ -1710,6 +1808,8 @@ namespace App {
     const lv = /\\o\s+"?\s*(\d)\s*-\s*(\d)/.exec(instr);
     if (lv) o.levels = Math.max(1, Math.min(6, +lv[2]));
     if (/\\n(?!\s*"?\s*\d)/.test(instr)) o.pages = false;
+    const cap = /\\([ac])\s+(?:"([^"]+)"|([^\s\\]+))/i.exec(instr); // a table of figures: its caption label
+    if (cap) { o.cap = (cap[2] || cap[3]).replace(/_/g, ' ').trim().slice(0, 40); o.lab = cap[1].toLowerCase() === 'c'; }
     const pPr = kid(p, 'pPr');
     const right = tabsOf(ctx, at(kid(pPr, 'pStyle'), 'val'), pPr).filter((st) => st.type === 'right').pop();
     if (o.pages) { o.right = !!right; o.leader = right && ['dot', 'hyphen', 'underscore'].includes(right.leader) ? right.leader as any : right ? '' : 'dot'; }
@@ -1726,6 +1826,7 @@ namespace App {
       const st = ctx.styles[id];
       const name = st ? st.name : String(id).toLowerCase();
       if (name === 'toc heading') return { tag: 'P', cls: 'st-tocheading' }; // a table of contents' title
+      if (name === 'caption') return { tag: 'P', cls: 'st-caption' }; // a caption (captions.ts)
       if (st && st.outline != null && st.outline >= 9) return { tag: 'P' }; // body-text level: not a heading
       let m = /^heading\s*([1-6])$/.exec(name) || /^heading([1-6])$/.exec(String(id).toLowerCase());
       if (m) return { tag: 'H' + m[1] };
@@ -1886,7 +1987,7 @@ namespace App {
     if (ctx.ownLook) { const lk = runFmt(null, ctx, ctx.paraRTL); info.look = { fontWeight: lk.b ? 'bold' : lk.b === false ? 'normal' : '', fontStyle: lk.i ? 'italic' : lk.i === false ? 'normal' : '', color: lk.color || '', fontSize: lk.size ? lk.size + 'pt' : '', fontFamily: lk.font ? App.layout.fontStack(lk.font) : '' }; }
     let cur = makeBlock(info);
     if (info.pageBreakBefore) blocks.push(pageBreakEl());
-    const field = { phase: 0, instr: '', custom: null as HTMLElement }; // 0 none, 1 instruction, 2 result; custom: a note mark whose own text follows
+    const field = { phase: 0, instr: '', custom: null as HTMLElement, span: null as HTMLElement }; // 0 none, 1 instruction, 2 result (3: left out, 4: into span); custom: a note mark whose own text follows
     const breakPage = () => { if (cur.firstChild) blocks.push(cur); blocks.push(pageBreakEl()); cur = makeBlock(info); };
     const breakColumn = () => { if (cur.firstChild) blocks.push(cur); const cb = document.createElement('div'); cb.className = 'col-break'; cb.setAttribute('contenteditable', 'false'); blocks.push(cb); cur = makeBlock(info); };
 
@@ -1913,11 +2014,17 @@ namespace App {
             const ins = field.instr.trim().toUpperCase();
             if (/^PAGE\b/.test(ins)) { target.appendChild(fieldSpan('fld-page')); field.phase = 3; }
             else if (/^NUMPAGES\b/.test(ins)) { target.appendChild(fieldSpan('fld-pages')); field.phase = 3; }
-          } else if (tp === 'end') field.phase = 0;
+            else if (!ctx.inNote && ctx.bmk && /^(SEQ|STYLEREF|REF|PAGEREF|NOTEREF)\s/.test(ins)) { // captions' numbers, cross-references (in the body)
+              const sp = captionField(field.instr);
+              if (sp === 'skip') field.phase = 3;
+              else if (sp) { target.appendChild(sp); field.span = sp; field.phase = sp.classList.contains('fld-seq') ? 3 : 4; }
+            }
+          } else if (tp === 'end') { field.phase = 0; field.span = null; }
           continue;
         }
         if (n === 'instrText') { if (field.phase === 1) field.instr += c.textContent; continue; }
         if (field.phase === 1 || field.phase === 3) continue;
+        if (field.phase === 4) { if (field.span) field.span.textContent += n === 't' ? c.textContent : n === 'noBreakHyphen' ? '‑' : n === 'tab' ? '\t' : ''; continue; } // a cross-reference's result: its text
         if (n === 't' && field.custom) { // a footnote's custom mark (customMarkFollows): this text is the mark
           const mk = c.textContent.trim().slice(0, 8);
           if (mk) {
@@ -1994,8 +2101,11 @@ namespace App {
           (target || cur).appendChild(a);
         } else if (name === 'fldSimple') {
           const ins = (at(n, 'instr') || '').trim().toUpperCase();
+          const sp = !ctx.inNote && ctx.bmk && /^(SEQ|STYLEREF|REF|PAGEREF|NOTEREF)\s/.test(ins) ? captionField(at(n, 'instr') || '') : null;
           if (/^PAGE\b/.test(ins)) (target || cur).appendChild(fieldSpan('fld-page'));
           else if (/^NUMPAGES\b/.test(ins)) (target || cur).appendChild(fieldSpan('fld-pages'));
+          else if (sp === 'skip') { /* a hidden number */ }
+          else if (sp) { if (!sp.classList.contains('fld-seq')) sp.textContent = Array.from(n.getElementsByTagNameNS(W, 't')).map((x: Element) => x.textContent).join(''); (target || cur).appendChild(sp); }
           else await walk(n, target);
         } else if (name === 'ins' || name === 'moveTo' || name === 'del' || name === 'moveFrom') {
           // tracked change: keep it as <ins>/<del> with author and date
@@ -2008,10 +2118,16 @@ namespace App {
         else if (name === 'commentRangeEnd') (target || cur).appendChild(qmark('e', at(n, 'id')));
         else if (name === 'smartTag' || name === 'customXml' || name === 'bdo' || name === 'dir') await walk(n, target);
         else if (name === 'sdt') { const c = kid(n, 'sdtContent'); if (c) await walk(c, target); }
-        else if (name === 'bookmarkStart') { const nm = at(n, 'name'); if (nm && !nm.startsWith('_GoBack') && !cur.id) cur.id = nm; }
+        else if (name === 'bookmarkStart') {
+          const nm = at(n, 'name');
+          if (nm && !nm.startsWith('_GoBack') && !cur.id) cur.id = nm;
+          if (nm && ctx.bmk && ctx.bmk.names.has(nm)) { ctx.bmk.ids.set(at(n, 'id'), nm); (target || cur).appendChild(bmMark(nm, 's')); } // what a cross-reference points to
+        } else if (name === 'bookmarkEnd') { const nm = ctx.bmk && ctx.bmk.ids.get(at(n, 'id')); if (nm) (target || cur).appendChild(bmMark(nm, 'e')); }
       }
     };
     await walk(p, null);
+    if (cur.querySelector('span.q-styleref, span.fld-seq[data-schap]')) mergeChapters(cur);
+    blocks.forEach((b) => { if (b.querySelector && b.querySelector('span.q-styleref, span.fld-seq[data-schap]')) mergeChapters(b); });
     ctx.paraRTL = outerRTL;
     ctx.ownLook = outerOwn;
     ctx.pRun = outerRun;
@@ -2025,6 +2141,124 @@ namespace App {
   }
 
   function fieldSpan(cls) { const s = document.createElement('span'); s.className = cls; s.setAttribute('contenteditable', 'false'); s.textContent = '1'; return s; }
+
+  /* ---- captions and cross-references (captions.ts) ---- */
+  const SEQ_FMT_IN = { arabic: 'decimal', arabicalpha: 'arabic-alpha', arabicabjad: 'arabic-abjad', hindiarabic: 'arabic-indic' };
+  /** A Word field as Qalam keeps it: SEQ → a caption's number (its label, format, chapter level for now in data-schap);
+   *  STYLEREF → a chapter number, joined to the number after it (mergeChapters); REF, PAGEREF, NOTEREF → a
+   *  cross-reference to a bookmark ('?': what it shows comes from what the bookmark is on, resolveRefs). 'skip': a
+   *  number that shows nothing (\h). */
+  function captionField(instr: string): HTMLElement | 'skip' | null {
+    const s = document.createElement('span');
+    s.setAttribute('contenteditable', 'false');
+    let m = /^\s*SEQ\s+(?:"([^"]+)"|([^\s\\]+))(.*)$/i.exec(instr);
+    if (m) {
+      const label = (m[1] || m[2] || '').replace(/_/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40), sw = m[3] || '';
+      if (!label) return null;
+      if (/\\h\b/i.test(sw)) return 'skip';
+      let fmt = 'decimal';
+      for (const f of Array.from(sw.matchAll(/\\\*\s*(\w+)/g))) {
+        const k = f[1], low = k.toLowerCase(), up = k.charAt(0) !== k.charAt(0).toLowerCase();
+        if (low === 'mergeformat' || low === 'charformat') continue;
+        if (low === 'alphabetic') fmt = up ? 'upper-alpha' : 'lower-alpha';
+        else if (low === 'roman') fmt = up ? 'upper-roman' : 'lower-roman';
+        else fmt = SEQ_FMT_IN[low] || 'decimal';
+        break;
+      }
+      s.className = 'fld-seq';
+      s.setAttribute('data-seq', label);
+      if (fmt !== 'decimal') s.setAttribute('data-fmt', fmt);
+      const ch = /\\s\s*(\d)/.exec(sw);
+      if (ch && +ch[1] >= 1 && +ch[1] <= 6) s.setAttribute('data-schap', ch[1]);
+      s.textContent = '1';
+      return s;
+    }
+    m = /^\s*STYLEREF\s+"?(\d)"?/i.exec(instr);
+    if (m) { s.className = 'q-styleref'; s.setAttribute('data-level', m[1]); return s; }
+    m = /^\s*(REF|PAGEREF|NOTEREF)\s+([A-Za-z_][A-Za-z0-9_]*)(.*)$/i.exec(instr);
+    if (!m || !BM_RE.test(m[2])) return null;
+    const kind = m[1].toUpperCase(), sw = m[3] || '';
+    let show = '?';
+    if (kind === 'PAGEREF') show = 'page';
+    else if (kind === 'NOTEREF') show = /\\f\b/i.test(sw) ? 'numf' : 'num';
+    else if (/\\r\b/i.test(sw)) show = 'num';
+    else if (/\\n\b/i.test(sw)) show = 'numn';
+    else if (/\\w\b/i.test(sw)) show = 'numw';
+    else if (/\\p\b/i.test(sw)) show = 'pos';
+    s.className = 'fld-ref';
+    s.setAttribute('data-ref', m[2]);
+    s.setAttribute('data-show', show);
+    if (/\\h\b/i.test(sw)) s.setAttribute('data-link', '1');
+    return s;
+  }
+  /** Word's chapter numbers: STYLEREF n \s, a separator, SEQ … \s n → one number with data-chap and data-sep. A
+   *  STYLEREF that is not one keeps its text. */
+  function mergeChapters(root: Element) {
+    const SEPS = App.captions ? App.captions.SEPS : {};
+    root.querySelectorAll('span.q-styleref').forEach((sr) => {
+      const seq = Array.from(root.querySelectorAll('span.fld-seq')).find((x) => !!(sr.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING));
+      if (seq && seq.getAttribute('data-schap') === sr.getAttribute('data-level')) {
+        const r = document.createRange();
+        r.setStartAfter(sr);
+        r.setEndBefore(seq);
+        const key = Object.keys(SEPS).find((k) => SEPS[k] === r.toString().replace(/\u2011/g, '-')); // Word's hyphen is a non-breaking one
+        if (key) {
+          r.deleteContents();
+          seq.setAttribute('data-chap', seq.getAttribute('data-schap'));
+          if (key !== 'hyphen') seq.setAttribute('data-sep', key);
+          sr.remove();
+          return;
+        }
+      }
+      sr.replaceWith(document.createTextNode(sr.textContent));
+    });
+    root.querySelectorAll('span.fld-seq[data-schap]').forEach((x) => x.removeAttribute('data-schap'));
+  }
+  /** Where a bookmark a cross-reference points to starts and ends (resolveRefs takes these out again). */
+  function bmMark(name: string, edge: 's' | 'e') { const m = document.createElement('span'); m.className = 'q-bm'; m.setAttribute('data-bm', name); m.setAttribute('data-e', edge); return m; }
+  /** The bookmarks cross-references point to (REF, PAGEREF, NOTEREF), not a table of contents' (_Toc…). */
+  function refNames(doc: Document) {
+    const out = new Set<string>();
+    const instr = Array.from(doc.getElementsByTagNameNS(W, 'instrText')).map((x) => x.textContent).join(' ') + ' ' +
+      Array.from(doc.getElementsByTagNameNS(W, 'fldSimple')).map((x) => at(x, 'instr') || '').join(' ');
+    const re = /\b(?:REF|PAGEREF|NOTEREF)\s+([A-Za-z_][A-Za-z0-9_]{0,39})/gi;
+    let m: RegExpExecArray;
+    while ((m = re.exec(instr))) if (!/^_Toc/.test(m[1])) out.add(m[1]);
+    return out;
+  }
+  /** After the body is converted: each cross-reference points to the element its bookmark is on (a caption, a heading,
+   *  a note's mark: it takes the bookmark's name as its id, unless it has one), and shows what Word showed there (a
+   *  caption's label and number, its text, or all of it); one to anything else keeps its text. */
+  function resolveRefs(root: HTMLElement) {
+    const starts = new Map<string, Element>(), ends = new Map<string, Element>();
+    root.querySelectorAll('span.q-bm').forEach((m) => { const nm = m.getAttribute('data-bm'), mp = m.getAttribute('data-e') === 's' ? starts : ends; if (!mp.has(nm)) mp.set(nm, m); });
+    const between = (a: Node, b: Node) => { const r = document.createRange(); r.setStartAfter(a); r.setEndBefore(b); return r.toString(); };
+    root.querySelectorAll('span.fld-ref').forEach((ref) => {
+      const nm = ref.getAttribute('data-ref'), st = starts.get(nm);
+      const keepText = () => ref.replaceWith(document.createTextNode(ref.textContent));
+      if (!st) { keepText(); return; }
+      let nx = st.nextSibling;
+      while (nx && ((nx.nodeType === 3 && !nx.textContent.trim()) || (nx.nodeType === 1 && (nx as Element).classList.contains('q-bm')))) nx = nx.nextSibling;
+      const tg = (nx && nx.nodeType === 1 && (nx as Element).matches('sup.note-ref') ? nx : st.closest('p,h1,h2,h3,h4,h5,h6,li')) as HTMLElement;
+      if (!tg) { keepText(); return; }
+      const note = tg.matches('sup.note-ref'), heading = /^H[1-6]$/.test(tg.tagName), seq = note ? null : tg.querySelector('span.fld-seq');
+      let show = ref.getAttribute('data-show');
+      if (show === '?') {
+        const en = ends.get(nm);
+        if (note) show = 'num';
+        else if (heading) show = 'text';
+        else if (seq && !(st.compareDocumentPosition(seq) & Node.DOCUMENT_POSITION_FOLLOWING)) show = 'text'; // starts after the number
+        else if (seq) show = en && !between(seq, en).trim() ? 'labnum' : 'caption';
+        else { keepText(); return; }
+      }
+      if ((/^num[nw]?$/.test(show) && !heading && !note) || (show === 'numf' && !note)) { keepText(); return; }
+      if (note) { const holder = tg.closest('p,h1,h2,h3,h4,h5,h6,li'); if (holder && holder.id === nm) holder.removeAttribute('id'); } // the mark's bookmark, not its paragraph's
+      if (!tg.id) tg.id = nm;
+      ref.setAttribute('data-ref', tg.id);
+      ref.setAttribute('data-show', show);
+    });
+    root.querySelectorAll('span.q-bm').forEach((m) => { const b = m.parentElement; m.remove(); if (b && !b.firstChild) b.appendChild(document.createElement('br')); });
+  }
 
   /** A footnote's or endnote's mark, its note's text inside (App.notes). */
   function noteRef(kind: string, html: string) {

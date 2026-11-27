@@ -404,13 +404,13 @@ namespace App {
         if (shp.dataset.shape === 'picture') {
           items.push(it('picChange'), it('imgReset'), it('picCrop'), { type: 'sep' },
             { label: t('cmd.shapeWrap'), icon: 'wrapSquare', submenu: () => App.shapes.WRAPS.map((k) => ({ label: t('wrap.' + k), icon: 'wrap' + k[0].toUpperCase() + k.slice(1), checked: App.shapes.wrap(shp) === k, action: () => App.commands.exec('shapeWrap', k) })) },
-            it('bringFront'), it('sendBack'), { type: 'sep' }, it('picAltText'), it('imgDelete'));
+            it('bringFront'), it('sendBack'), { type: 'sep' }, it('insertCaption', null, { label: t('ctx.insertCaption') }), it('picAltText'), it('imgDelete'));
           UI.menu(items, { x, y });
           return;
         }
         items.push(it('shapeText'), it('changeShape', null, { submenu: () => [{ type: 'custom', el: App.shapes.gallery((id) => App.commands.exec('changeShape', id)) }] }), { type: 'sep' },
           it('bringFront'), it('sendBack'), { label: t('cmd.shapeWrap'), icon: 'wrapText', submenu: () => App.shapes.WRAPS.map((k) => ({ label: t('wrap.' + k), icon: 'wrap' + k[0].toUpperCase() + k.slice(1), checked: App.shapes.wrap(shp) === k, action: () => App.commands.exec('shapeWrap', k) })) },
-          { type: 'sep' }, it('deleteShape'));
+          { type: 'sep' }, it('insertCaption', null, { label: t('ctx.insertCaption') }), it('deleteShape'));
         UI.menu(items, { x, y });
         return;
       }
@@ -445,7 +445,8 @@ namespace App {
           { label: t('ctx.insert'), icon: 'rowBelow', submenu: [it('rowAbove'), it('rowBelow'), it('colLeft'), it('colRight')] },
           { label: t('ctx.delete'), icon: 'trash', submenu: [it('delCells'), it('delCol'), it('delRow'), it('delTable')] },
           ...(App.commands.available('mergeCells', s) ? [it('mergeCells')] : []), it('splitCells', null, { label: t('ctx.splitCells') }),
-          { label: t('cmd.cellShading'), icon: 'shading', submenu: () => [{ type: 'custom', el: UI.colorPanel({ none: t('color.none'), onPick: (c) => App.commands.exec('cellShading', c) }) }] });
+          { label: t('cmd.cellShading'), icon: 'shading', submenu: () => [{ type: 'custom', el: UI.colorPanel({ none: t('color.none'), onPick: (c) => App.commands.exec('cellShading', c) }) }] },
+          it('insertCaption', null, { label: t('ctx.insertCaption') }));
       }
       items.push({ type: 'sep' }, { label: t('ctx.spellHint'), disabled: true, cls: 'hint' });
       const pop = UI.menu(items, { x, y });

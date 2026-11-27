@@ -226,6 +226,25 @@ endnotes or the other way. Right-to-left notes, Web Layout (all notes after the 
 footnotes and endnotes are saved to and read from Word files (Footnote Text and Footnote Reference styles, custom marks
 and numbering options included).
 
+**Captions and cross-references:** References › Insert Caption (also on the right-click menu of a picture, a shape or a
+table) adds a numbered caption in the Caption style, as in Word: Figure 1, Table 1, Equation 1 (شكل، جدول، معادلة in a
+right-to-left document, Abbildung, Tabelle, Formel in German) or a label of your own (New Label, kept for every
+document), above or below the selected picture or table (tables default to above, centred under a centred picture), else
+after the current paragraph; Exclude label leaves just the number. Numbering sets the format (1, 2, 3; a, b, c; A, B, C;
+i, ii, iii; I, II, III; ١، ٢، ٣; أ، ب، ت; أ، ب، ج) and chapter numbers (Figure 2-1: the number of the last numbered
+Heading 1–4 before it, a separator, the count starting again in each chapter). Numbers renumber by themselves as
+captions are added, moved or deleted. Cross-reference (also on Insert › Links) inserts a reference to a heading (its
+text, page, number in relative, no or full context, above/below), a footnote or endnote (its number, plain or formatted
+as a mark, page, above/below) or a caption (entire caption, only label and number, only caption text, page,
+above/below), as a hyperlink (Ctrl/⌘+click goes there) and with Include above/below; references follow every change,
+and one whose target is deleted shows Word's "Error! Reference source not found.". Insert Table of Figures lists one
+label's captions with dot leaders and page numbers (with or without their labels and numbers) and keeps itself up to
+date (Update Table refreshes it). Word files keep it all as Word does: the Caption and Table of Figures styles, SEQ
+fields (STYLEREF and SEQ \s for chapter numbers, with Word's non-breaking hyphen), hidden _Ref bookmarks on what a
+reference points to (the caption, its label and number or its text, a heading, a note's mark), REF, PAGEREF and NOTEREF
+fields with their switches, and a TOC \c field; a Word file's captions, cross-references and tables of figures open as
+live ones (a reference to anything else keeps its text).
+
 **Tables:** Insert › Table (grid picker or dialog). As in Word, two tabs show while the caret is in a table. Table Layout
 inserts and deletes rows and columns and merges and splits cells (Merge Cells joins the selected block of cells, Split
 Cells divides cells into columns and rows). Table Design has the table styles, cell shading and borders. Merged cells are
@@ -330,7 +349,8 @@ src/                      TypeScript sources (compiled to app/js/ — that folde
                           layout.ts (pages, pagination, zoom, header/footer, print) · tables.ts · table-select.ts · images.ts
                           ruler.ts (the rulers: indents, margins, tab stops, table columns) · tabstops.ts (tab stops: layout, leaders)
                           notes.ts (footnotes and endnotes: marks, numbering, the room on each page, editing, the dialog)
-                          toc.ts (tables of contents: entries from the headings, page numbers, Add Text, the dialog)
+                          toc.ts (tables of contents and of figures: entries from the headings or captions, page numbers, dialogs)
+                          captions.ts (captions: numbering, chapter numbers, labels, the dialogs; cross-references)
                           columns.ts (column sections: a multi-column box per page, split paragraphs, the dialog)
                           table-styles.ts (★ the table style library, Table Style Options, gallery thumbnails and preview)
                           track.ts (Track Changes, accept/reject, current user) · comments.ts (comments + side column)
@@ -475,7 +495,7 @@ Tight and Through wrap around the object's box (no Edit Wrap Points) · objects 
 pictures in headers/footers are in line only · Remove Background, Artistic Effects, Compress Pictures and Crop to Shape ·
 grouping shapes · Ink to Math, Drawing Canvas, pen pressure, and Word's own ink (InkML), which opens as a picture · gradient fills and 3-D effects · LibreOffice draws an oval or rounded picture that is
 also cropped or recolored as a plain shape (Word shows it correctly) ·
-unequal column widths (Word's Left and Right presets) · index, citations and captions (References) · tab stops in a table cell's own text (cells hold no paragraphs) · Find & Replace and
+unequal column widths (Word's Left and Right presets) · index and citations (References) · AutoCaption, captions inside headers, footers and notes, and cross-references to numbered paragraphs and bookmarks (one in a Word file keeps its text) · tab stops in a table cell's own text (cells hold no paragraphs) · Find & Replace and
 Word Count leave footnotes and endnotes out, and a footnote too long for its page moves on whole instead of being split ·
 equations · Track Changes for formatting (bold, styles…) and table rows/columns (whole inserted tables are tracked) ·
 moves are tracked as a deletion plus an insertion · comments are not printed and cannot be added in headers/footers ·

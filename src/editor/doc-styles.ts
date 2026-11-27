@@ -85,6 +85,9 @@ namespace App {
 .doc .toc p { margin: 0 0 5pt; }
 .doc .toc .toc-2 { margin-inline-start: 11pt; } .doc .toc .toc-3 { margin-inline-start: 22pt; } .doc .toc .toc-4 { margin-inline-start: 33pt; }
 .doc .toc .toc-5 { margin-inline-start: 44pt; } .doc .toc .toc-6 { margin-inline-start: 55pt; }
+.doc .toc[data-toc*="cap:"] p { margin: 0; } /* a table of figures' entries (Word's Table of Figures style) */
+.doc .st-caption { font-size: 0.82em; font-style: italic; color: #44546A; margin: 0 0 10pt; } /* Word's Caption style (captions.ts) */
+.doc .fld-ref[data-show="numf"] { font-size: 0.65em; line-height: 0; vertical-align: super; } /* a note's number formatted as its mark */
 .doc sup.note-ref { cursor: default; } /* footnotes and endnotes (notes.ts): a mark, and the notes as drawn */
 .note p, .q-note p { margin: 0; }
 .note .note-num, .q-note > :first-child > sup:first-child { font-size: 0.65em; line-height: 0; vertical-align: super; margin-inline-end: 0.3em; }
@@ -146,6 +149,8 @@ namespace App {
 .show-marks .doc .page-break::before { content: var(--pb-label, "Page Break"); position: absolute; inset-inline: 0; top: 2px;
   border-top: 1px dotted #4a7fcb; color: #4a7fcb; font: 9pt -apple-system, sans-serif; text-align: center; line-height: 1; padding-top: 2px; }
 .doc .fld-page, .doc .fld-pages { background: rgba(0,0,0,.06); border-radius: 2px; }
+.doc .fld-seq, .doc .fld-ref { cursor: default; border-radius: 2px; } /* captions' numbers and cross-references are fields: */
+.doc .fld-seq:hover, .doc .fld-ref:hover { background: rgba(0,0,0,.09); } /* shaded under the mouse, as Word shades a field */
 .doc .toc { cursor: default; border-radius: 2px; } /* a table of contents is a field: shaded under the mouse, as Word shades fields */
 .doc .toc:hover { background: rgba(0,0,0,.04); box-shadow: 0 0 0 3px rgba(0,0,0,.04); }
 /* Track Changes display modes (class on the editor) */

@@ -202,7 +202,7 @@ namespace App {
       { id: 'pages', label: 'grp.pages', items: [{ type: 'col', items: [{ cmd: 'blankPage', label: true }, { cmd: 'pageBreak', label: true }] }] },
       { id: 'tables', label: 'grp.tables', items: [{ cmd: 'table', size: 'big', menu: () => [{ type: 'custom', el: App.ui.tableGrid() }, { type: 'sep' }, it('insertTable')] }] },
       { id: 'illustrations', label: 'grp.illustrations', items: [{ cmd: 'picture', size: 'big' }, { cmd: 'shapes', size: 'big', menu: shapesMenu('draw') }] },
-      { id: 'links', label: 'grp.links', items: [{ cmd: 'link', size: 'big' }] },
+      { id: 'links', label: 'grp.links', items: [{ cmd: 'link', size: 'big' }, { cmd: 'crossRef', size: 'big' }] },
       { id: 'hf', label: 'grp.headerFooter', items: [
         { cmd: 'header', size: 'big', menu: headerMenu('header') }, { cmd: 'footer', size: 'big', menu: headerMenu('footer') },
         { cmd: 'pageNumber', size: 'big', menu: pageNumberMenu },
@@ -245,6 +245,10 @@ namespace App {
           { cmd: 'nextFootnote', label: true, split: true, menu: () => [it('nextFootnote'), it('prevFootnote'), { type: 'sep' }, it('nextEndnote'), it('prevEndnote')] },
           { cmd: 'showNotes', label: true },
         ] },
+      ] },
+      { id: 'captions', label: 'grp.captions', items: [
+        { cmd: 'insertCaption', size: 'big' },
+        { type: 'col', items: [{ cmd: 'tableOfFigures', label: true }, { cmd: 'updateTof', label: true }, { cmd: 'crossRef', label: true }] },
       ] },
     ] },
 

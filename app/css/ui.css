@@ -250,6 +250,18 @@ html[lang="ar"] .rbtn { font-size: 12.5px; }
 .toc-pv-row { display: flex; align-items: baseline; gap: 4px; margin-bottom: 5px; }
 .toc-pv-2 { padding-inline-start: 14px; } .toc-pv-3 { padding-inline-start: 28px; }
 .toc-pv-fill { flex: 1; min-width: 16px; } .toc-pv-fill.dot { border-bottom: 1.5px dotted currentColor; } .toc-pv-fill.hyphen { border-bottom: 1px dashed currentColor; } .toc-pv-fill.underscore { border-bottom: 1px solid currentColor; }
+.toc-pv-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tof-lab { display: flex; align-items: flex-end; padding-bottom: 7px; }
+/* Insert Caption, Caption Numbering and Cross-reference (captions.ts) */
+.cap-box { display: flex; align-items: center; cursor: text; }
+.cap-box:focus-within { outline: 2px solid var(--accent-weak); border-color: var(--accent); }
+.cap-prefix { flex: none; white-space: pre; }
+.cap-text { flex: 1; min-width: 40px; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; }
+.cap-text:focus, .cap-text:focus-visible { outline: none; }
+.dlg .btn:disabled { opacity: .45; cursor: default; }
+.cap-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
+.cap-example { border: 1px solid var(--sep); border-radius: 6px; padding: 8px 10px; background: #fff; color: #000; font-style: italic; font-size: 12.5px; }
+.inp.xref-list { width: 100%; height: auto; min-height: 176px; padding: 4px; }
 .pg-sp { float: left; clear: left; width: 0; }
 .pg-gap { float: left; clear: left; width: 100%; pointer-events: none; }
 .pg-ex { float: left; clear: left; pointer-events: none; }
