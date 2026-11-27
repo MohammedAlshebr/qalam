@@ -70,8 +70,9 @@ namespace App {
       pages.forEach((p) => nav.appendChild(item(p)));
       nav.appendChild(el('div', { class: 'bs-spacer' }));
       if (App.install && App.install.canInstall()) {
-        const b = el('button', { class: 'bs-item', onclick: () => { this.close(); App.install.prompt(); } }, el('span', { html: App.icon('install') }), el('span', { text: t('bs.install') }));
-        b.title = t('bs.installTip');
+        const mobile = App.install.mobile; // a phone or tablet: the app goes on the home screen (ui/install.ts)
+        const b = el('button', { class: 'bs-item', onclick: () => { this.close(); App.install.start(); } }, el('span', { html: App.icon(mobile ? 'installPhone' : 'install') }), el('span', { text: t('bs.install') }));
+        b.title = t(mobile ? 'bs.installTipMobile' : 'bs.installTip');
         nav.appendChild(b);
       }
       nav.appendChild(item('options'));

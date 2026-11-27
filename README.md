@@ -106,11 +106,22 @@ as an ordinary document that saves to Word like any other.
 button in the address bar. The installed app is listed under *Open with* for Word files (`.docx`) on Windows and macOS,
 so a double-click opens the file in Qalam (pick *Always use this app* to make it the default; LibreOffice or Word stay in
 *Open with*), and Save writes back into that file. `app/manifest.webmanifest` declares the file handler (each file opens
-in its own window at `/?file`, which skips restoring the last session); `src/main.ts` (`App.install`) receives the file
+in its own window at `/?file`, which skips restoring the last session); `src/ui/install.ts` (`App.install`) receives the file
 from `launchQueue`; `app/sw.js` is the service worker: it keeps the last version working offline, and when the network
 doesn't answer within 3 seconds Qalam opens from that copy instead of waiting on a white page (files named `?v=<hash>`
 never change, so they come from the copy at once). `index.html` has `translate="no"`, so Chrome's automatic translation
 never rewrites the interface or the document.
+
+**On a phone or tablet:** a bar at the bottom offers to install Qalam, and File › Install Qalam does the same. On Android
+(Chrome, Edge, Samsung Internet) its Install button opens the browser's own install dialog once the browser offers it
+(Chrome waits until the page has been used for a moment); browsers that don't offer it get the steps for their menu in
+File › Install. iPhones and iPads have no install dialog for websites in any browser, so there the bar's *Show me how*
+shows how to add Qalam to the Home Screen from the browser's Share menu, for Safari, Chrome and the others. Either way
+Qalam then opens from its own icon, full screen. The bar shows a moment after start-up, at most once a visit, never in
+the installed app, and its × hides it for 90 days. `src/ui/install.ts` (the same file in Jadwal and Bayan) does all of
+this. The home-screen icons fill the whole square, because phones round the corners themselves: `img/apple-touch-icon.png`
+(iOS) and the manifest's maskable `img/icon-maskable-512.png` (Android). After changing the icon, draw them again with
+`swiftc -o /tmp/make-icon mac/make_icon.swift -framework Cocoa && /tmp/make-icon --phone app/img`.
 
 **Feedback:** Help › Feedback (`src/ui/feedback.ts`, the same in Qalam, Jadwal and Bayan) sends a problem, an idea or
 anything else, with an optional email address and, unless unticked, the version, Mac / Windows / web and the browser, to
@@ -374,6 +385,7 @@ src/                      TypeScript sources (compiled to app/js/ — that folde
   ui/                     ribbon-spec.ts (★ the ribbon and mini toolbar definitions) · ribbon.ts · mini-toolbar.ts
                           components.ts (menus, dialogs…)
                           dialogs.ts · panes.ts (status bar, navigation pane) · backstage.ts (File tab, templates)
+                          install.ts (installing the website as an app, on computers, phones and tablets)
                           glass.ts (tells the Mac app where to draw real Liquid Glass)
   templates/              kit.ts (★ the registry, categories and the helpers templates are written with) · art.ts (artwork
                           drawn as SVG) · text.ts (shared sample text in ar/en/de) · the templates by category:

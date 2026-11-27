@@ -400,6 +400,24 @@ body.focus-mode #workspace { background: var(--focus-bg); }
 .toast { position: fixed; bottom: 44px; left: 50%; transform: translate(-50%, 16px); max-width: 80vw; padding: 10px 18px; border-radius: 8px; background: #323130; color: #fff; font-size: 13px; box-shadow: 0 6px 20px rgba(0,0,0,.25); opacity: 0; transition: opacity .25s, transform .25s; z-index: 4000; pointer-events: none; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
+/* ---------------- installing on a phone or tablet (ui/install.ts; the same in Jadwal and Bayan) ---------------- */
+.inst-bar { position: fixed; z-index: 1400; inset-inline: 10px; bottom: calc(36px + env(safe-area-inset-bottom, 0px)); max-width: 480px; margin-inline: auto; display: flex; align-items: center; gap: 10px; padding: 10px; padding-inline-start: 12px; background: var(--menu-bg); color: var(--fg); border: 1px solid var(--menu-border); border-radius: 14px; box-shadow: var(--menu-shadow); animation: inst-in .3s ease-out; }
+.inst-bar.kb { display: none; } /* the on-screen keyboard is up */
+@keyframes inst-in { from { opacity: 0; transform: translateY(14px); } }
+@media (prefers-reduced-motion: reduce) { .inst-bar { animation: none; } }
+.inst-logo { width: 40px; height: 40px; flex: none; background: url(../img/icon.svg) center / contain no-repeat; }
+.inst-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; line-height: 1.3; }
+.inst-text b { font-size: 14px; }
+.inst-text span { font-size: 12px; color: var(--fg-muted); }
+.inst-bar .btn { flex: none; height: 34px; padding: 0 14px; font-size: 13.5px; }
+.inst-bar .inst-x { flex: none; width: 32px; height: 32px; }
+.inst-steps { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.inst-steps li { display: flex; align-items: flex-start; gap: 12px; font-size: 14px; line-height: 1.6; }
+.inst-n { flex: none; width: 24px; height: 24px; margin-top: 1px; border-radius: 50%; background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 12.5px; font-weight: 600; }
+.inst-ic { display: inline-flex; vertical-align: -6px; margin: 0 2px; padding: 3px; border-radius: 6px; background: var(--hover); color: var(--accent-text); }
+.inst-ic .ic { width: 18px; height: 18px; }
+.inst-note { margin: 16px 0 0; font-size: 12.5px; color: var(--fg-muted); }
+
 /* ---------------- dialogs ---------------- */
 .dlg-back { position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.28); }
 .dlg-back.modeless { background: transparent; pointer-events: none; align-items: flex-start; padding-top: 130px; }

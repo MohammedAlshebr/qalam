@@ -1,21 +1,30 @@
 // Draws the Qalam app icon (blue rounded square, white page, Arabic letter ق) into an .iconset folder, and with two more
 // arguments the icon Finder shows for the documents Qalam opens: make_icon <AppIcon.iconset> [<DocIcon.iconset> <EXT>]
+// `make_icon --phone app/img` draws the website's home-screen icons instead (see the end of this file).
 import Cocoa
-let out = CommandLine.arguments[1]
+let phoneIcons = CommandLine.arguments[1] == "--phone"
+let out = CommandLine.arguments[phoneIcons ? 2 : 1]
 try? FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: true)
-func render(_ px: Int) -> Data {
+/// The icon, px pixels wide. With bleed, for a phone's home screen: the blue fills the whole square (iOS and Android round
+/// the corners themselves) and the page is bleed times as large as on the Mac.
+func render(_ px: Int, bleed: CGFloat? = nil) -> Data {
     let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: px, pixelsHigh: px, bitsPerSample: 8, samplesPerPixel: 4,
                                hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
     NSGraphicsContext.saveGraphicsState()
     NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
     let s = CGFloat(px) / 1024
-    // macOS icon grid: 824x824 body centered in 1024 canvas
-    let body = NSRect(x: 100 * s, y: 100 * s, width: 824 * s, height: 824 * s)
-    let shadow = NSShadow(); shadow.shadowBlurRadius = 18 * s; shadow.shadowOffset = NSSize(width: 0, height: -8 * s)
-    shadow.shadowColor = NSColor.black.withAlphaComponent(0.25); shadow.set()
-    let rr = NSBezierPath(roundedRect: body, xRadius: 185 * s, yRadius: 185 * s)
-    NSGradient(starting: NSColor(srgbRed: 0.25, green: 0.50, blue: 0.86, alpha: 1), ending: NSColor(srgbRed: 0.11, green: 0.30, blue: 0.57, alpha: 1))!.draw(in: rr, angle: -90)
-    NSShadow().set()
+    let blue = NSGradient(starting: NSColor(srgbRed: 0.25, green: 0.50, blue: 0.86, alpha: 1), ending: NSColor(srgbRed: 0.11, green: 0.30, blue: 0.57, alpha: 1))!
+    if let k = bleed {
+        blue.draw(in: NSRect(x: 0, y: 0, width: CGFloat(px), height: CGFloat(px)), angle: -90)
+        let zoom = NSAffineTransform(); zoom.translateX(by: 512 * s, yBy: 512 * s); zoom.scale(by: k); zoom.translateX(by: -512 * s, yBy: -512 * s); zoom.concat()
+    } else {
+        // macOS icon grid: 824x824 body centered in 1024 canvas
+        let body = NSRect(x: 100 * s, y: 100 * s, width: 824 * s, height: 824 * s)
+        let shadow = NSShadow(); shadow.shadowBlurRadius = 18 * s; shadow.shadowOffset = NSSize(width: 0, height: -8 * s)
+        shadow.shadowColor = NSColor.black.withAlphaComponent(0.25); shadow.set()
+        blue.draw(in: NSBezierPath(roundedRect: body, xRadius: 185 * s, yRadius: 185 * s), angle: -90)
+        NSShadow().set()
+    }
     // page
     let pw: CGFloat = 470 * s, ph: CGFloat = 600 * s
     let px0 = 512 * s - pw / 2, py0 = 512 * s - ph / 2
@@ -100,6 +109,14 @@ func renderDocument(_ px: Int, ext: String, appIcon: NSImage) -> Data {
     return rep.representation(using: .png, properties: [:])!
 }
 
+// The website's home-screen icons (run by hand after changing the icon; the manifest and index.html name them):
+// apple-touch-icon.png for the iPhone and iPad, its page as large as on the Mac, and icon-maskable-512.png for Android,
+// its page inside the middle circle that every Android icon shape keeps.
+if phoneIcons {
+    try! render(180, bleed: 1024.0 / 824).write(to: URL(fileURLWithPath: "\(out)/apple-touch-icon.png"))
+    try! render(512, bleed: 1).write(to: URL(fileURLWithPath: "\(out)/icon-maskable-512.png"))
+    exit(0)
+}
 let sizes = [("16x16", 16), ("16x16@2x", 32), ("32x32", 32), ("32x32@2x", 64), ("128x128", 128), ("128x128@2x", 256), ("256x256", 256), ("256x256@2x", 512), ("512x512", 512), ("512x512@2x", 1024)]
 for (name, px) in sizes {
     try! render(px).write(to: URL(fileURLWithPath: "\(out)/icon_\(name).png"))
