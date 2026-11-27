@@ -239,6 +239,11 @@ html[lang="ar"] .rbtn { font-size: 12.5px; }
 #docroot.hf-editing .sheet > .notes, #docroot.hf-editing .q-endnotes { opacity: .45; pointer-events: none; }
 .notes-measure { position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: none; z-index: -1; }
 .notes-dlg .note-where { color: var(--fg-muted); margin-inline-start: 10px; } /* Footnote and Endnote dialog */
+/* Custom Table of Contents: its preview */
+.toc-preview.doc { border: 1px solid var(--sep); border-radius: 6px; padding: 10px 12px; background: #fff; color: #000; font-size: 12px; min-height: 66px; }
+.toc-pv-row { display: flex; align-items: baseline; gap: 4px; margin-bottom: 5px; }
+.toc-pv-2 { padding-inline-start: 14px; } .toc-pv-3 { padding-inline-start: 28px; }
+.toc-pv-fill { flex: 1; min-width: 16px; } .toc-pv-fill.dot { border-bottom: 1.5px dotted currentColor; } .toc-pv-fill.hyphen { border-bottom: 1px dashed currentColor; } .toc-pv-fill.underscore { border-bottom: 1px solid currentColor; }
 .pg-sp { float: left; clear: left; width: 0; }
 .pg-gap { float: left; clear: left; width: 100%; pointer-events: none; }
 .pg-ex { float: left; clear: left; pointer-events: none; }

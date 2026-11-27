@@ -335,6 +335,8 @@ namespace App {
     },
 
     onClick(e) {
+      const entry = e.target.closest && e.target.closest('.toc .toc-e');
+      if (entry && App.toc) { if (App.isMac ? e.metaKey : e.ctrlKey) { e.preventDefault(); App.toc.go(entry); } return; } // a table of contents' entry, as in Word
       const img = e.target.closest && e.target.closest('img');
       if (img && !img.closest('.shape') && this.el.contains(img) && App.images) { App.images.select(img); return; }
       const a = e.target.closest && e.target.closest('a[href]');
@@ -355,6 +357,8 @@ namespace App {
         if (txt) { ref.title = txt.length > 300 ? txt.slice(0, 299) + '…' : txt; ref.addEventListener('mouseleave', () => ref.removeAttribute('title'), { once: true }); }
         return;
       }
+      const entry = e.target.closest && e.target.closest('.toc .toc-e');
+      if (entry && !entry.title) { entry.title = App.t('link.follow', { key: App.isMac ? '⌘' : App.t('key.ctrl') }); entry.addEventListener('mouseleave', () => entry.removeAttribute('title'), { once: true }); return; }
       const a = e.target.closest && e.target.closest('a[href]');
       if (!a || a.title) return;
       a.title = a.getAttribute('href') + '\n' + App.t('link.follow', { key: App.isMac ? '⌘' : App.t('key.ctrl') });
@@ -584,7 +588,7 @@ namespace App {
     /** Paragraphs must not contain block content. WebKit (Safari) creates lists inside the current
      *  paragraph (<p><ul>…</ul></p>); hoist such blocks out so pagination and export stay correct. */
     fixNesting(root) {
-      const SEL = ':scope :is(p,h1,h2,h3,h4,h5,h6,div:not(.page-break)):not(.q-endnotes, .q-endnotes *) > :is(ul,ol,table,p,div,blockquote,hr,h1,h2,h3,h4,h5,h6,pre)';
+      const SEL = ':scope :is(p,h1,h2,h3,h4,h5,h6,div:not(.page-break)):not(.q-endnotes, .q-endnotes *, .toc, .toc *) > :is(ul,ol,table,p,div,blockquote,hr,h1,h2,h3,h4,h5,h6,pre)';
       for (let guard = 0; guard < 200; guard++) {
         const c = root.querySelector(SEL);
         if (!c) break;

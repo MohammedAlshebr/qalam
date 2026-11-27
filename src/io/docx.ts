@@ -22,7 +22,8 @@ namespace App {
   const LTR_RE = /[A-Za-zÀ-ɏͰ-ϿЀ-ӿ]/;
   const HL = { FFFF00: 'yellow', '00FF00': 'green', '00FFFF': 'cyan', FF00FF: 'magenta', '0000FF': 'blue', FF0000: 'red', '000080': 'darkBlue', '008080': 'darkCyan', '008000': 'darkGreen', '800080': 'darkMagenta', '800000': 'darkRed', '808000': 'darkYellow', '808080': 'darkGray', C0C0C0: 'lightGray', '000000': 'black' };
   const HL_REV = Object.fromEntries(Object.entries(HL).map(([k, v]) => [v, k]));
-  const STYLE_IDS = { normal: 'Normal', nospace: 'NoSpacing', h1: 'Heading1', h2: 'Heading2', h3: 'Heading3', h4: 'Heading4', title: 'Title', subtitle: 'Subtitle', quote: 'Quote', intense: 'IntenseQuote', code: 'Code' };
+  const STYLE_IDS = { normal: 'Normal', nospace: 'NoSpacing', h1: 'Heading1', h2: 'Heading2', h3: 'Heading3', h4: 'Heading4', title: 'Title', subtitle: 'Subtitle', quote: 'Quote', intense: 'IntenseQuote', code: 'Code', tocheading: 'TOCHeading' };
+  const BM_RE = /^[A-Za-z_][A-Za-z0-9_]{0,39}$/; // what Word takes as a bookmark name
 
   function hex(c) {
     if (!c) return null;
@@ -496,7 +497,46 @@ namespace App {
         `${rtl ? '<w:bidi/>' : ''}<w:spacing w:after="0" w:line="${tw(lh)}" w:lineRule="exact"/></w:pPr>${runsXml(Array.from(dc.childNodes), ctx, block, o)}</w:p>`;
       list = list.filter((n) => n !== dc);
     }
-    return pre + `<w:p>${pPrXml(block, src, o, ctx)}${runsXml(list, ctx, block || o.styleSource, o)}</w:p>`;
+    const bm = bookmarkOf(block, ctx);
+    return pre + `<w:p>${pPrXml(block, src, o, ctx)}${bm ? `<w:bookmarkStart w:id="${bm.id}" w:name="${esc(bm.name)}"/>` : ''}${runsXml(list, ctx, block || o.styleSource, o)}${bm ? `<w:bookmarkEnd w:id="${bm.id}"/>` : ''}</w:p>`;
+  }
+  /** A paragraph's bookmark: a heading a table of contents points to (_Toc…), or one with an id a link points to. */
+  function bookmarkOf(block, ctx) {
+    if (!block || !ctx || !ctx.shared) return null;
+    const sh = ctx.shared;
+    const name = (sh.tocNames && sh.tocNames.get(block)) || (block.id && BM_RE.test(block.id) ? block.id : null);
+    if (!name) return null;
+    sh.bm = (sh.bm || 900000) + 1;
+    return { id: sh.bm, name };
+  }
+
+  /** A table of contents as Word keeps it: a TOC field in a Table of Contents content control, its title first, each
+   *  entry a TOC 1–6 paragraph linking to its heading's bookmark, the page number a PAGEREF field after a right tab. */
+  function tocXml(toc, ctx, o, title) {
+    const T = App.toc, opts = T.optsOf(toc);
+    const entries = Array.from(toc.querySelectorAll('.toc-e')) as HTMLElement[];
+    const begin = `<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> TOC \\o "1-${opts.levels}" \\h \\z \\u${opts.pages ? '' : ' \\n'} </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>`;
+    const end = '<w:r><w:fldChar w:fldCharType="end"/></w:r>';
+    const g = App.layout.g, cw = tw(U.pxToPt(g ? g.CW : 602));
+    const bidi = App.doc.settings.dir !== 'ltr' ? '<w:bidi/>' : '';
+    let xml = title ? paraXml(title, ctx, Object.assign({}, o, { styleSource: title })) : '';
+    if (!entries.length) xml += `<w:p>${begin}<w:r><w:t>${esc(App.t('toc.none'))}</w:t></w:r>${end}</w:p>`;
+    entries.forEach((e, i) => {
+      const lvl = Math.max(1, Math.min(6, +e.getAttribute('data-level') || 1));
+      const h = T.headingOf(e), name = h && ctx.shared.tocNames ? ctx.shared.tocNames.get(h) : null;
+      const te = e.querySelector('.toc-t'), pg = e.querySelector('.toc-pg');
+      const text = scriptRuns((te ? te.textContent : e.textContent) || '').map((sg) => textRun(sg, {}, false)).join('');
+      let page = '';
+      if (pg) {
+        page = opts.right ? '<w:r><w:tab/></w:r>' : '<w:r><w:t xml:space="preserve"> </w:t></w:r>';
+        page += name ? `<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGEREF ${name} \\h </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>${esc(pg.textContent)}</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>`
+          : `<w:r><w:t>${esc(pg.textContent)}</w:t></w:r>`;
+      }
+      const tabs = pg && opts.right ? `<w:tabs><w:tab w:val="right"${opts.leader ? ` w:leader="${opts.leader}"` : ''} w:pos="${cw}"/></w:tabs>` : '';
+      const inner = name ? `<w:hyperlink w:anchor="${esc(name)}" w:history="1">${text}${page}</w:hyperlink>` : text + page;
+      xml += `<w:p><w:pPr><w:pStyle w:val="TOC${lvl}"/>${tabs}${bidi}</w:pPr>${i === 0 ? begin : ''}${inner}${i === entries.length - 1 ? end : ''}</w:p>`;
+    });
+    return `<w:sdt><w:sdtPr><w:docPartObj><w:docPartGallery w:val="Table of Contents"/><w:docPartUnique/></w:docPartObj></w:sdtPr><w:sdtContent>${xml}</w:sdtContent></w:sdt>`;
   }
 
   function newNum(ctx) {
@@ -600,6 +640,8 @@ namespace App {
       if (n.nodeType === 3) { inline.push(n); continue; }
       if (n.nodeType !== 1) continue;
       if (n.classList.contains('pg-spacer') || n.classList.contains('q-mark') || n.classList.contains('q-endnotes')) continue;
+      if (n.classList.contains('st-tocheading') && n.nextElementSibling && n.nextElementSibling.classList.contains('toc')) continue; // goes into the table's content control
+      if (n.classList.contains('toc') && App.toc) { flush(); const prev = n.previousElementSibling; xml += tocXml(n, ctx, o, prev && prev.classList.contains('st-tocheading') ? prev : null); continue; }
       const tag = n.tagName;
       if (n.classList.contains('page-break')) {
         flush();
@@ -714,6 +756,9 @@ namespace App {
       `<w:style w:type="character" w:default="1" w:styleId="DefaultParagraphFont"><w:name w:val="Default Paragraph Font"/><w:uiPriority w:val="1"/><w:semiHidden/><w:unhideWhenUsed/></w:style>` +
       `<w:style w:type="paragraph" w:styleId="CommentText"><w:name w:val="annotation text"/><w:basedOn w:val="Normal"/><w:uiPriority w:val="99"/><w:unhideWhenUsed/><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><w:rPr><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr></w:style>` +
       `<w:style w:type="character" w:styleId="CommentReference"><w:name w:val="annotation reference"/><w:basedOn w:val="DefaultParagraphFont"/><w:uiPriority w:val="99"/><w:semiHidden/><w:unhideWhenUsed/><w:rPr><w:sz w:val="16"/><w:szCs w:val="16"/></w:rPr></w:style>` +
+      // a table of contents: its title (TOC Heading: Heading 1's look, no outline level) and entries (TOC 1–6)
+      `<w:style w:type="paragraph" w:styleId="TOCHeading"><w:name w:val="TOC Heading"/><w:basedOn w:val="Heading1"/><w:next w:val="Normal"/><w:uiPriority w:val="39"/><w:unhideWhenUsed/><w:qFormat/><w:pPr><w:outlineLvl w:val="9"/></w:pPr></w:style>` +
+      [1, 2, 3, 4, 5, 6].map((n) => `<w:style w:type="paragraph" w:styleId="TOC${n}"><w:name w:val="toc ${n}"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:autoRedefine/><w:uiPriority w:val="39"/><w:unhideWhenUsed/><w:pPr><w:spacing w:after="100"/>${n > 1 ? `<w:ind w:left="${(n - 1) * 220}"/>` : ''}</w:pPr></w:style>`).join('') +
       // footnotes and endnotes: their text a size smaller than the body (Word: 10 pt beside 12 pt), their marks raised
       ['Footnote', 'Endnote'].map((k) => `<w:style w:type="paragraph" w:styleId="${k}Text"><w:name w:val="${k.toLowerCase()} text"/><w:basedOn w:val="Normal"/><w:uiPriority w:val="99"/><w:unhideWhenUsed/><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><w:rPr><w:sz w:val="${fnHp}"/><w:szCs w:val="${fnHp}"/></w:rPr></w:style>` +
         `<w:style w:type="character" w:styleId="${k}Reference"><w:name w:val="${k.toLowerCase()} reference"/><w:basedOn w:val="DefaultParagraphFont"/><w:uiPriority w:val="99"/><w:unhideWhenUsed/><w:rPr><w:vertAlign w:val="superscript"/></w:rPr></w:style>`).join('') +
@@ -763,7 +808,14 @@ namespace App {
       document.body.appendChild(tmpHost);
       ['header', 'footer'].forEach((k) => { if (doc[k] && !hfEls[k]) { const d = U.el('div', { html: doc[k] }); tmpHost.appendChild(d); hfEls[k] = d; } });
     }
-    const shared: { media: any[]; images: Map<any, any>; nums: any[]; docPr: number; cmts?: Map<any, any>; tstyles: Set<string>; notes?: Map<Element, number> } = { media: [], images: new Map(), nums: [], docPr: 0, tstyles: new Set() };
+    const shared: { media: any[]; images: Map<any, any>; nums: any[]; docPr: number; cmts?: Map<any, any>; tstyles: Set<string>; notes?: Map<Element, number>; tocNames?: Map<Element, string>; bm?: number } = { media: [], images: new Map(), nums: [], docPr: 0, tstyles: new Set(), bm: 900000 };
+    // tables of contents: the headings they list get bookmarks (_Toc…) for their entries' links and page numbers
+    const tocNames = new Map<Element, string>();
+    if (App.toc) App.toc.blocks().forEach((tc) => tc.querySelectorAll('.toc-e').forEach((e) => {
+      const h = App.toc.headingOf(e);
+      if (h && !tocNames.has(h)) tocNames.set(h, h.id && BM_RE.test(h.id) ? h.id : '_Toc' + (100000001 + tocNames.size));
+    }));
+    shared.tocNames = tocNames;
     // comments: ids for each thread (replies get their own w:comment anchored to the same text)
     const comments = doc.comments || {}, cmts = new Map(), clist = [], pid = paraIds();
     let cn = 0;
@@ -1501,11 +1553,20 @@ namespace App {
     let lists = [];
     const close = () => { lists = []; };
     let drop = null; // a drop cap waiting for the paragraph it starts
+    let tocDepth = 0; // inside a table of contents' field: how many fields are open (its entries are left out)
     const flushDrop = () => { if (!drop) return; const p0 = document.createElement('p'); p0.appendChild(drop); frag.appendChild(p0); drop = null; };
     const walk = async (parent) => {
       for (const node of Array.from(parent.children)) {
         const name = node.localName;
         if (name === 'p') {
+          if (tocDepth > 0) { tocDepth = Math.max(0, tocDepth + fieldDelta(node)); continue; } // an entry of a table of contents
+          const tocInstr = Array.from(node.getElementsByTagNameNS(W, 'instrText')).map((x: Element) => x.textContent).join('');
+          if (/^\s*TOC\b/i.test(tocInstr) && !/\\[acf]\b/i.test(tocInstr)) { // a table of contents (not a table of figures: \c, \a, \f)
+            close(); flushDrop();
+            frag.appendChild(tocBlock(node, ctx));
+            tocDepth = Math.max(0, fieldDelta(node));
+            continue;
+          }
           const info = paraInfo(node, ctx);
           if (info.pageBreakBefore && container.localName === 'body' && !frag.firstChild) info.pageBreakBefore = false; // no blank first page
           const els = await convertParagraph(node, info, ctx);
@@ -1573,12 +1634,33 @@ namespace App {
     return frag.innerHTML;
   }
 
+  /** Fields opened minus fields closed in a paragraph. */
+  const fieldDelta = (p) => Array.from(p.getElementsByTagNameNS(W, 'fldChar')).reduce((d: number, f: Element) => d + (at(f, 'fldCharType') === 'begin' ? 1 : at(f, 'fldCharType') === 'end' ? -1 : 0), 0);
+  /** A Word TOC field as a Qalam table of contents: its levels (\o "1-3"), page numbers (\n: none) and the right tab stop
+   *  and leader of its first entry. */
+  function tocBlock(p, ctx) {
+    const instr = Array.from(p.getElementsByTagNameNS(W, 'instrText')).map((x: Element) => x.textContent).join('');
+    const o = Object.assign({}, App.toc.DEF);
+    const lv = /\\o\s+"?\s*(\d)\s*-\s*(\d)/.exec(instr);
+    if (lv) o.levels = Math.max(1, Math.min(6, +lv[2]));
+    if (/\\n(?!\s*"?\s*\d)/.test(instr)) o.pages = false;
+    const pPr = kid(p, 'pPr');
+    const right = tabsOf(ctx, at(kid(pPr, 'pStyle'), 'val'), pPr).filter((st) => st.type === 'right').pop();
+    if (o.pages) { o.right = !!right; o.leader = right && ['dot', 'hyphen', 'underscore'].includes(right.leader) ? right.leader as any : right ? '' : 'dot'; }
+    const d = document.createElement('div');
+    d.className = 'toc';
+    d.setAttribute('contenteditable', 'false');
+    d.setAttribute('data-toc', App.toc.serialize(o));
+    return d;
+  }
+
   function styleTag(styleId, ctx) {
     let id = styleId;
     for (let i = 0; i < 8 && id; i++) {
       const st = ctx.styles[id];
       const name = st ? st.name : String(id).toLowerCase();
-      if (st && st.outline != null && st.outline >= 9) return { tag: 'P' }; // body-text level (e.g. TOC Heading): not a heading
+      if (name === 'toc heading') return { tag: 'P', cls: 'st-tocheading' }; // a table of contents' title
+      if (st && st.outline != null && st.outline >= 9) return { tag: 'P' }; // body-text level: not a heading
       let m = /^heading\s*([1-6])$/.exec(name) || /^heading([1-6])$/.exec(String(id).toLowerCase());
       if (m) return { tag: 'H' + m[1] };
       if (name === 'title') return { tag: 'P', cls: 'st-title' };

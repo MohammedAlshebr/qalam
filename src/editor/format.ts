@@ -53,7 +53,8 @@ namespace App {
     { id: 'subtitle', tag: 'P', cls: 'st-subtitle', docx: 'Subtitle' },
     { id: 'quote', tag: 'P', cls: 'st-quote', docx: 'Quote' },
     { id: 'intense', tag: 'P', cls: 'st-intense', docx: 'IntenseQuote' },
-    { id: 'code', tag: 'P', cls: 'st-code', docx: 'Code' },
+    { id: 'code', tag: 'P', cls: 'st-code', docx: 'Code', gallery: false },
+    { id: 'tocheading', tag: 'P', cls: 'st-tocheading', docx: 'TOCHeading', gallery: false }, // a table of contents' title
   ];
   const ST_CLASSES = STYLES.map((s) => s.cls).filter(Boolean);
   const LH_BASE = 1.15; // CSS line-height for Word "single" spacing

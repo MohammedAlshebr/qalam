@@ -55,6 +55,12 @@ namespace App {
     { label: t('border.none'), icon: 'borderNone', action: () => App.commands.exec('borders', 'none') },
     { type: 'sep' }, it('hr'),
   ];
+  const tocMenu = () => [
+    { label: t('toc.auto1'), icon: 'toc', action: () => App.commands.exec('insertToc', 1) },
+    { label: t('toc.auto2'), icon: 'toc', action: () => App.commands.exec('insertToc', 2) },
+    { type: 'sep' }, it('tocDialog'), it('removeToc'),
+  ];
+  const addTextMenu = () => { const cur = App.toc.level(); return [0, 1, 2, 3].map((n) => ({ label: n ? t('toc.level', { n }) : t('toc.notShown'), checked: cur === n, action: () => App.commands.exec('tocAddText', n) })); };
   const headerMenu = (kind) => () => [it(kind === 'header' ? 'editHeader' : 'editFooter'), it(kind === 'header' ? 'removeHeader' : 'removeFooter')];
   const pageNumberMenu = () => {
     const side = (where) => ['right', 'center', 'left'].map((a) => ({ label: t('pn.' + a), action: () => App.commands.exec('pageNumber', where + '-' + a) }));
@@ -148,7 +154,7 @@ namespace App {
   const styleMenu = () => {
     const el = App.util.el, cur = App.commands.get('style').value(App.state || ({} as EditorState));
     const box = el('div', { class: 'mini-styles' });
-    App.format.STYLES.filter((s) => s.id !== 'code').forEach((s) => {
+    App.format.STYLES.filter((s) => s.gallery !== false).forEach((s) => {
       const name = t('style.' + s.id);
       const item = el('button', { class: 'gal-item' + (s.id === cur ? ' on' : ''), 'data-style': s.id, title: name },
         el('div', { class: 'gal-prev doc' }, el(s.tag.toLowerCase(), { class: s.cls || null, text: ar() ? 'أبجد هـ' : 'AaBbCc' })), el('div', { class: 'gal-name', text: name }));
@@ -222,6 +228,10 @@ namespace App {
     ] },
 
     { id: 'references', label: 'tab.references', groups: [
+      { id: 'toc', label: 'grp.toc', items: [
+        { cmd: 'tableOfContents', size: 'big', menu: tocMenu },
+        { type: 'col', items: [{ cmd: 'tocAddText', label: true, menu: addTextMenu }, { cmd: 'updateToc', label: true }] },
+      ] },
       { id: 'footnotes', label: 'grp.footnotes', launcher: 'notesDialog', items: [
         { cmd: 'insertFootnote', size: 'big' },
         { type: 'col', items: [

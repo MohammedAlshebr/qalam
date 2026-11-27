@@ -268,7 +268,7 @@ namespace App {
       const wrap = el('div', { class: 'rgallery' });
       const list = el('div', { class: 'gal-list' });
       const sample = App.i18n.lang === 'ar' ? 'أبجد هـ' : 'AaBbCc';
-      App.format.STYLES.filter((s) => s.id !== 'code').forEach((s) => {
+      App.format.STYLES.filter((s) => s.gallery !== false).forEach((s) => {
         const prev = el(s.tag.toLowerCase(), { class: s.cls || null, text: sample });
         const name = t('style.' + s.id);
         const item = el('button', { class: 'gal-item', 'data-style': s.id }, el('div', { class: 'gal-prev doc' }, prev), el('div', { class: 'gal-name', text: name }));

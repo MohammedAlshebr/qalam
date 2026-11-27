@@ -12,7 +12,7 @@ namespace App {
     'text-indent', 'line-height', 'width', 'height', 'list-style-type', 'border', 'border-top', 'border-bottom', 'letter-spacing', 'text-transform',
     'padding-top', 'padding-bottom'];
 
-  const KEEP_CLASS = /^(st-(title|subtitle|quote|intense|nospace|code)|tbl-(grid|plain|allb|header|total|firstcol|lastcol|bandrows|bandcols)|page-break|fld-pages?)$/;
+  const KEEP_CLASS = /^(st-(title|subtitle|quote|intense|nospace|code|tocheading)|tbl-(grid|plain|allb|header|total|firstcol|lastcol|bandrows|bandcols)|page-break|fld-pages?)$/;
   const TC_ATTRS = ['data-tc', 'data-tca', 'data-tcd'];
   const copyTC = (src, dst) => TC_ATTRS.forEach((a) => { const v = src.getAttribute(a); if (v) dst.setAttribute(a, v.slice(0, 200)); });
 
@@ -64,6 +64,7 @@ namespace App {
       }
     }
     if (/^(P|H[1-6]|LI)$/.test(out.tagName) && /^(low|medium|high)$/.test(src.getAttribute('data-kashida') || '')) out.setAttribute('data-kashida', src.getAttribute('data-kashida'));
+    if (/^H[1-6]$/.test(out.tagName) && src.hasAttribute('data-notoc')) out.setAttribute('data-notoc', '1'); // left out of tables of contents
     if (/^(P|H[1-6]|LI)$/.test(out.tagName) && App.tabStops && App.tabStops.valid(src.getAttribute('data-tabs'))) out.setAttribute('data-tabs', src.getAttribute('data-tabs')); // tab stops
   }
 
@@ -194,6 +195,15 @@ namespace App {
       if (/mso-list:\s*Ignore/i.test(style) || /display:\s*none/i.test(style)) continue; // Word bullet glyphs, hidden text
       const klass = n.getAttribute('class') || '';
       if (/(^|\s)(q-notes|q-endnotes)(\s|$)/.test(klass)) continue; // notes as drawn or listed (they live in their marks)
+      if (tag === 'DIV' && /(^|\s)toc(\s|$)/.test(klass) && App.toc) { // a table of contents: its settings (the entries are built again)
+        if (ctx.inNote) continue;
+        const tc = document.createElement('div');
+        tc.className = 'toc';
+        tc.setAttribute('contenteditable', 'false');
+        tc.setAttribute('data-toc', App.toc.serialize(App.toc.parse(n.getAttribute('data-toc'))));
+        dst.appendChild(tc);
+        continue;
+      }
       if (tag === 'SUP' && /(^|\s)note-ref(\s|$)/.test(klass) && n.hasAttribute('data-note')) {
         // a footnote or endnote mark: its note's text, cleaned the same way (no notes inside notes)
         if (ctx.inNote) continue;

@@ -68,6 +68,10 @@ namespace App {
     printLayout: '<rect x="4.5" y="2.5" width="11" height="15" rx="1"/><path d="M7 6h6M7 8.5h6M7 11h6M7 13.5h4"/>',
     webLayout: '<circle cx="10" cy="10" r="7"/><ellipse cx="10" cy="10" rx="3" ry="7"/><path d="M3 10h14"/>',
     focus: '<path d="M3 7.5V3h4.5M12.5 3H17v4.5M17 12.5V17h-4.5M7.5 17H3v-4.5"/>',
+    // table of contents (References tab)
+    toc: '<path d="M2.5 4.5h7M2.5 9h6M4.5 13.5h5M4.5 17.5h4"/><path class="a" stroke-dasharray="1 1.8" d="M10.5 4.5h4M9.5 9h5M10.5 13.5h4M9.5 17.5h5"/><path d="M16 4.5h1.5M16 9h1.5M16 13.5h1.5M16 17.5h1.5"/>',
+    tocAddText: '<path d="M3 5h8.5M3 9h8.5M3 13h5"/><path class="a" stroke-width="1.7" d="M14.5 11v7M11 14.5h7"/>',
+    tocUpdate: '<path d="M3 4.5h9M3 8.5h6M3 12.5h4.5"/><path class="a" d="M17.4 13.4a3.6 3.6 0 1 1-1.1-2.7"/><path class="a" d="M16.6 8.6v2.3h-2.3"/>',
     // footnotes and endnotes (References tab)
     footnote: T(2, 9.5, 9, 'ab', sans) + T(12.4, 6.5, 6.5, '1', 'class="at" ' + sans) + '<path d="M3 13h5"/><path class="a" d="M3 15.8h14M3 18.3h9"/>',
     endnote: T(2, 9.5, 9, 'ab', sans) + T(13, 6.5, 6.5, 'i', 'class="at" ' + sans) + '<path d="M3 12.8h14"/><path class="a" d="M3 15.6h5"/><path d="M3 18.3h11"/>',

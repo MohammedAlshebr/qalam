@@ -421,6 +421,8 @@ namespace App {
         items.push({ label: t('ctx.acceptChange'), icon: 'accept', action: () => { pick(); App.commands.exec('acceptThis'); } },
           { label: t('ctx.rejectChange'), icon: 'reject', action: () => { pick(); App.commands.exec('rejectThis'); } }, { type: 'sep' });
       }
+      const tocEl = target && target.closest && root.contains(target) ? target.closest('.toc') : null;
+      if (tocEl && App.toc) items.push(it('updateToc'), it('tocDialog'), it('removeToc'), { type: 'sep' }); // a table of contents, as in Word
       const nref = target && target.closest && root.contains(target) ? target.closest('sup.note-ref') : null;
       if (nref && App.notes && !nref.closest('.q-endnotes')) { // a footnote's or endnote's mark, as in Word
         const foot = App.notes.kindOf(nref) === 'foot';

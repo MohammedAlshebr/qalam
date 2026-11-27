@@ -103,7 +103,7 @@ namespace App {
     },
     refresh() {
       if (!this.visible || !this.list) return;
-      const hs = Array.from(App.editor.el.querySelectorAll('h1,h2,h3,h4,.st-title'));
+      const hs = Array.from(App.editor.el.querySelectorAll('h1,h2,h3,h4,.st-title')).filter((h: Element) => !h.hasAttribute('data-notoc') && !h.closest('.toc, .q-endnotes'));
       this.list.innerHTML = '';
       if (!hs.length) { this.list.appendChild(el('div', { class: 'np-empty', text: t('nav.empty') })); return; }
       const nums = App.format.headingNumbers(App.editor.el); // numbered headings show their numbers, as in Word

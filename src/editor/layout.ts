@@ -40,6 +40,7 @@ namespace App {
     zoom: 1, pages: 1, view: 'print', g: null, floatCount: 0, _floatKey: '', _hfVersion: 0,
     /** Space kept free at the bottom of each page for its footnotes (px), from App.notes.plan. */
     noteRes: [] as number[],
+    _tocAgain: false,
 
     init() {
       workspace = $('workspace'); zoomer = $('zoomer'); docroot = $('docroot'); sheets = $('sheets');
@@ -118,6 +119,7 @@ namespace App {
     paginate() {
       if (!this.g) return;
       if (App.tableStyles) App.tableStyles.decorateAll(editor); // table styles mark their cells before the layout is measured
+      if (App.toc) App.toc.build(); // tables of contents: their entries from the headings (pages come after the layout)
       if (App.tabStops) App.tabStops.layout(editor); // tabs to their tab stops before the lines are measured
       const N = App.notes;
       if (N) { N.number(); N.placeEnd(); } // note numbers first (their widths count), endnotes after the text
@@ -171,6 +173,8 @@ namespace App {
       this.pages = pages;
       this.renderSheets();
       if (N) N.placeFoot();
+      // a table of contents' page numbers, now that the pages are known; once more if that changed its height
+      if (App.toc && App.toc.pages() && !this._tocAgain) { this._tocAgain = true; try { this.paginate(); } finally { this._tocAgain = false; } return; }
       App.emit('layout');
     },
 
@@ -297,6 +301,7 @@ namespace App {
       const c = el.cloneNode(true);
       this.stripArtifacts(c);
       if (App.notes) App.notes.strip(c); // the notes as drawn after the text (they live in their marks)
+      if (App.toc) App.toc.strip(c); // a table of contents' entries are built again from the headings
       if (App.tabStops) App.tabStops.unwrap(c); // laid-out tabs are saved as plain tabs
       if (App.tableStyles) App.tableStyles.strip(c); // the marks of table styles are worked out again, not saved
       return c.innerHTML;

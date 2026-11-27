@@ -33,7 +33,7 @@ namespace App {
       const out = [];
       const root = E().el;
       const blocks = [];
-      const w = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT, { acceptNode: (n) => ((n as Element).classList.contains('q-endnotes') ? 2 : Sel.isLeafBlock(n) ? 1 : 3) }); // the drawn endnotes are not text
+      const w = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT, { acceptNode: (n) => ((n as Element).classList.contains('q-endnotes') || (n as Element).classList.contains('toc') ? 2 : Sel.isLeafBlock(n) ? 1 : 3) }); // drawn endnotes and table of contents entries are not text
       let b;
       while ((b = w.nextNode())) blocks.push(b);
       for (const blk of blocks) {
