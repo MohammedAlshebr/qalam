@@ -65,6 +65,7 @@ namespace App {
       // tables with a table style get the classes and CSS that show it in any browser (Qalam works them out again)
       let body = App.tableStyles ? App.tableStyles.decorateHTML(doc.html) : doc.html;
       if (App.toc) body = App.toc.fillHTML(body); // tables of contents with their entries, for other programs
+      if (App.columns) body = App.columns.styleHTML(body); // sections in columns
       const tableCSS = App.tableStyles ? App.tableStyles.cssFor(body) : '';
       const html = `<!DOCTYPE html>
 <html lang="${App.i18n.textLang(s.dir)}" dir="${s.dir}">

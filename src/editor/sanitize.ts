@@ -195,6 +195,23 @@ namespace App {
       if (/mso-list:\s*Ignore/i.test(style) || /display:\s*none/i.test(style)) continue; // Word bullet glyphs, hidden text
       const klass = n.getAttribute('class') || '';
       if (/(^|\s)(q-notes|q-endnotes)(\s|$)/.test(klass)) continue; // notes as drawn or listed (they live in their marks)
+      if (tag === 'DIV' && /(^|\s)cols(\s|$)/.test(klass) && App.columns && !ctx.inNote) { // a section in columns (its settings checked)
+        const o = App.columns.parse(n);
+        if (o.n < 2) { walk(n, dst, ctx); continue; }
+        const sec = document.createElement('div');
+        sec.className = 'cols';
+        Object.entries(App.columns.attrs(o)).forEach(([k, v]) => sec.setAttribute(k, v as string));
+        walk(n, sec, ctx);
+        dst.appendChild(sec);
+        continue;
+      }
+      if (tag === 'DIV' && /(^|\s)col-break(\s|$)/.test(klass)) {
+        const cb = document.createElement('div');
+        cb.className = 'col-break';
+        cb.setAttribute('contenteditable', 'false');
+        dst.appendChild(cb);
+        continue;
+      }
       if (tag === 'DIV' && /(^|\s)toc(\s|$)/.test(klass) && App.toc) { // a table of contents: its settings (the entries are built again)
         if (ctx.inNote) continue;
         const tc = document.createElement('div');

@@ -63,6 +63,11 @@ namespace App {
     refOf(block: Element): HTMLElement {
       return block.closest<HTMLElement>('td,th') || block.closest<HTMLElement>('.shape-text') || block.closest<HTMLElement>('.hf') || App.editor.el;
     },
+    /** The edges tab stops of a block are measured from: its column in columns, else those of refOf. */
+    refBox(block: Element, rtl: boolean) {
+      const c = App.columns && block.closest('.cols') ? App.columns.columnBox(block, rtl) : null;
+      return c || TS.edges(TS.refOf(block), rtl);
+    },
     /** The start and end edges (client px) of an element's content box, and the zoom it is drawn at. */
     edges(el: Element, rtl: boolean) {
       const z = App.layout.view === 'web' ? 1 : App.layout.zoom || 1;
@@ -155,7 +160,7 @@ namespace App {
       TS.wrap(block);
       const bcs = getComputedStyle(block);
       const rtl = bcs.direction === 'rtl';
-      const ref = TS.edges(TS.refOf(block), rtl), z = ref.z;
+      const ref = TS.refBox(block, rtl), z = ref.z;
       const posOf = (x: number) => (rtl ? ref.start - x : x - ref.start) / z; // client x → CSS px from the start margin
       const own = TS.edges(block, rtl);
       const indent = posOf(own.start); // the paragraph's left (start) indent

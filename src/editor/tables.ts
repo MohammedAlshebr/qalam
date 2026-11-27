@@ -312,6 +312,7 @@ namespace App {
       div.appendChild(out);
       App.layout.stripArtifacts(div);
       if (App.notes) App.notes.strip(div);
+      if (App.columns) App.columns.merge(div);
       if (App.tabStops) App.tabStops.unwrap(div);
       const review = !!div.querySelector('ins, del, span.cmt, [data-tc]');
       if (review) App.review.cleanCopy(div); // the cells as they read with all changes accepted

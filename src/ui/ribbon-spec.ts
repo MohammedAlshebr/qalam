@@ -55,6 +55,11 @@ namespace App {
     { label: t('border.none'), icon: 'borderNone', action: () => App.commands.exec('borders', 'none') },
     { type: 'sep' }, it('hr'),
   ];
+  const columnsMenu = () => {
+    const cur = App.columns.current().n;
+    return [1, 2, 3].map((n) => ({ label: t(['', 'cols.one', 'cols.two', 'cols.three'][n]), icon: 'cols' + n, checked: cur === n, action: () => App.commands.exec('columns', n) }))
+      .concat([{ type: 'sep' } as any, it('columnsDialog')]);
+  };
   const tocMenu = () => [
     { label: t('toc.auto1'), icon: 'toc', action: () => App.commands.exec('insertToc', 1) },
     { label: t('toc.auto2'), icon: 'toc', action: () => App.commands.exec('insertToc', 2) },
@@ -220,7 +225,8 @@ namespace App {
     { id: 'layout', label: 'tab.layout', groups: [
       { id: 'pageSetup', label: 'grp.pageSetup', launcher: 'pageSetup', items: [
         { cmd: 'margins', size: 'big', menu: marginsMenu }, { cmd: 'orientation', size: 'big', menu: orientMenu },
-        { cmd: 'pageSize', size: 'big', menu: sizeMenu }, { cmd: 'breaks', size: 'big', menu: () => [it('pageBreak'), it('blankPage')] },
+        { cmd: 'pageSize', size: 'big', menu: sizeMenu }, { cmd: 'columns', size: 'big', menu: columnsMenu },
+        { cmd: 'breaks', size: 'big', menu: () => [it('pageBreak'), it('colBreak'), it('blankPage')] },
       ] },
       { id: 'indent', label: 'grp.indent', items: [{ type: 'col', items: [{ type: 'spin', cmd: 'indentStart', step: 'len' }, { type: 'spin', cmd: 'indentEnd', step: 'len' }] }] },
       { id: 'spacing', label: 'grp.spacing', items: [{ type: 'col', items: [{ type: 'spin', cmd: 'spaceBeforeValue', step: 6, unit: 'pt' }, { type: 'spin', cmd: 'spaceAfterValue', step: 6, unit: 'pt' }] }] },

@@ -145,7 +145,7 @@ namespace App {
       const blk = st.block && st.block.isConnected && (ed.el.contains(st.block) || (ed.hfActive && ed.hfActive.contains(st.block))) && !/^(TD|TH)$/.test(st.block.tagName) ? st.block : null;
       const rtl = blk ? getComputedStyle(blk).direction === 'rtl' : App.doc.settings.dir === 'rtl';
       const refEl = blk ? TS().refOf(blk) : ed.el;
-      const ref = TS().edges(refEl, rtl);
+      const ref = blk ? TS().refBox(blk, rtl) : TS().edges(refEl, rtl); // in columns: the caret's column
       const origin = X(ref.start), sign = rtl ? -1 : 1;
       const h: any = {
         z, rtl, sign, origin, end: X(ref.end), blk, refEl, inCell: !!(blk && blk.closest('td,th')),
@@ -153,6 +153,16 @@ namespace App {
         toX: (pos: number) => origin + sign * pos * z, toPos: (x: number) => ((x - origin) * sign) / z,
         width: Math.abs(ref.end - ref.start) / z, stops: [], cols: null,
       };
+      // a paragraph in columns: the gaps between the columns of its section
+      const colsEl = blk && blk.closest('.cols') as HTMLElement;
+      if (colsEl && App.columns) {
+        const o = App.columns.parse(colsEl), bx = App.columns.box(colsEl, o);
+        h.colGaps = [];
+        for (let k = 1; k < o.n; k++) {
+          const a = bx.rtl ? bx.right - k * (bx.w + bx.gap) + bx.gap : bx.left + k * (bx.w + bx.gap) - bx.gap;
+          h.colGaps.push([X(a), X(bx.rtl ? a - bx.gap : a + bx.gap)]);
+        }
+      }
       if (blk) {
         const own = TS().edges(blk, rtl), bcs = getComputedStyle(blk);
         h.L = h.toPos(X(own.start));
@@ -189,6 +199,8 @@ namespace App {
       if (d && d.kind === 'marginR') mR = d.x;
       ctx.fillStyle = page;
       ctx.fillRect(mL, 3, mR - mL, Hh - 6);
+      // in columns: the space between them is gray, as in Word
+      if (h.colGaps) { ctx.fillStyle = css('--ruler-margin', '#d6d6d6'); h.colGaps.forEach(([x1, x2]) => ctx.fillRect(Math.min(x1, x2), 3, Math.abs(x2 - x1), Hh - 6)); }
       // marks and numbers from the start margin (or the cell's text edge)
       const unit = (cm() ? 96 / 2.54 : 96) * h.z, sub = cm() ? 4 : 8;
       ctx.strokeStyle = ctx.fillStyle = ink;
@@ -413,7 +425,7 @@ namespace App {
       if (!blocks.length) return;
       E().change(() => blocks.forEach((b) => {
         const rtl = getComputedStyle(b).direction === 'rtl';
-        const ref = TS().edges(TS().refOf(b), rtl), own = TS().edges(b, rtl), z = ref.z;
+        const ref = TS().refBox(b, rtl), own = TS().edges(b, rtl), z = ref.z;
         const bcs = getComputedStyle(b);
         const Lb = (rtl ? ref.start - own.start : own.start - ref.start) / z;
         const ti = parseFloat(bcs.textIndent) || 0, Fb = Lb + ti;

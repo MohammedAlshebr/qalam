@@ -482,6 +482,7 @@ namespace App {
       mark += `<w:sz w:val="${hp}"/><w:szCs w:val="${hp}"/>`;
     }
     if (mark) x += `<w:rPr>${mark}</w:rPr>`;
+    if (o.sectPr) x += o.sectPr; // the section (columns) that ends with this paragraph
     return x ? '<w:pPr>' + x + '</w:pPr>' : '';
   }
 
@@ -629,20 +630,27 @@ namespace App {
     return x + '</w:tbl>';
   }
 
-  function blocksXml(container, ctx, o) {
+  function blocksXml(container, ctx, o, nodes?) {
     let xml = '';
     let inline = [];
+    // o.sectPrLast: a section ends with these blocks (its sectPr goes into the last paragraph, or a paragraph of its own)
+    const sectPr = o.sectPrLast;
+    if (sectPr) o = Object.assign({}, o, { sectPrLast: undefined });
+    const list = (nodes || Array.from(container.childNodes)) as any[];
+    const lastEl = sectPr ? list.filter((n) => n.nodeType === 1 && !n.classList.contains('q-endnotes') && !n.classList.contains('q-mark')).pop() : null;
+    let placed = false;
     const flush = () => {
       if (inline.some((n) => n.nodeType === 1 || n.data.trim())) xml += paraXml(null, ctx, Object.assign({}, o, { styleSource: o.styleSource || container }), inline);
       inline = [];
     };
-    for (const n of Array.from(container.childNodes)) {
+    for (const n of list) {
       if (n.nodeType === 3) { inline.push(n); continue; }
       if (n.nodeType !== 1) continue;
       if (n.classList.contains('pg-spacer') || n.classList.contains('q-mark') || n.classList.contains('q-endnotes')) continue;
       if (n.classList.contains('st-tocheading') && n.nextElementSibling && n.nextElementSibling.classList.contains('toc')) continue; // goes into the table's content control
       if (n.classList.contains('toc') && App.toc) { flush(); const prev = n.previousElementSibling; xml += tocXml(n, ctx, o, prev && prev.classList.contains('st-tocheading') ? prev : null); continue; }
       const tag = n.tagName;
+      if (n.classList.contains('col-break')) { flush(); xml += '<w:p><w:r><w:br w:type="column"/></w:r></w:p>'; continue; }
       if (n.classList.contains('page-break')) {
         flush();
         const rv = blockRev(n);
@@ -653,12 +661,26 @@ namespace App {
       if (tag === 'TABLE') { flush(); xml += tableXml(n, ctx, o); continue; }
       if (tag === 'UL' || tag === 'OL') { flush(); xml += listXml(n, ctx, o, 0, null); continue; }
       if (tag === 'HR') { flush(); xml += `<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="auto"/></w:pBdr>${markRev(blockRev(n))}</w:pPr></w:p>`; continue; }
-      if (App.sel.isLeafBlock(n)) { flush(); xml += paraXml(n, ctx, Object.assign({}, o, { styleSource: n })); continue; }
+      if (App.sel.isLeafBlock(n)) { flush(); const end = n === lastEl; xml += paraXml(n, ctx, Object.assign({}, o, { styleSource: n }, end ? { sectPr } : {})); if (end) placed = true; continue; }
       if (App.sel.isBlockLevel(n)) { flush(); xml += blocksXml(n, ctx, o); continue; }
       inline.push(n);
     }
     flush();
+    if (sectPr && !placed) xml += `<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/>${sectPr}</w:pPr></w:p>`; // a section break of its own
     return xml;
+  }
+
+  /** The document's parts as Word sections: plain text, and each column section (columns.ts) a section of its own. */
+  function segmentsOf(ed) {
+    const segs: { cols: ColOpts | null; el: Element; nodes: Node[] }[] = [];
+    let cur = null;
+    Array.from(ed.childNodes).forEach((n: any) => {
+      if (n.nodeType === 1 && n.classList.contains('q-endnotes')) return;
+      if (n.nodeType === 1 && n.classList.contains('cols') && App.columns) { cur = null; segs.push({ cols: App.columns.parse(n), el: n, nodes: Array.from(n.childNodes) }); return; }
+      if (!cur) { cur = { cols: null, el: ed, nodes: [] }; segs.push(cur); }
+      cur.nodes.push(n);
+    });
+    return segs.filter((sg) => sg.cols || sg.nodes.some((n: any) => n.nodeType === 1 || n.data.trim()));
   }
 
   function numberingXml(nums) {
@@ -857,7 +879,11 @@ namespace App {
     const dctx = makeCtx(shared);
     addRel(dctx, 'styles', 'styles.xml');
     addRel(dctx, 'settings', 'settings.xml');
-    const body = blocksXml(ed, dctx, {});
+    // columns: each column section in one piece while it is written, as a Word section of its own (continuous breaks)
+    if (App.columns) App.columns.mergeLive();
+    const segs = segmentsOf(ed);
+    let body = segs.map((sg, i) => blocksXml(sg.el, dctx, i < segs.length - 1 ? { sectPrLast: `{{SECT:${i}}}` } : {}, sg.nodes)).join('');
+    if (App.columns && ed.querySelector('.cols')) App.layout.paginate(); // back to a box per page
     const parts = [];
     const refs = [];
     ['header', 'footer'].forEach((k) => {
@@ -902,9 +928,15 @@ namespace App {
       const ep = (eo.fmt !== 'lower-roman' ? `<w:numFmt w:val="${NOTE_FMT[eo.fmt]}"/>` : '') + (eo.start !== 1 ? `<w:numStart w:val="${eo.start}"/>` : '');
       notePr = (fp ? `<w:footnotePr>${fp}</w:footnotePr>` : '') + (ep ? `<w:endnotePr>${ep}</w:endnotePr>` : '');
     }
-    const sect = `<w:sectPr>${refs.join('')}${notePr}<w:pgSz w:w="${pw}" w:h="${ph}"${s.orientation === 'landscape' ? ' w:orient="landscape"' : ''}/>` +
+    const colsXml = (c) => (c && c.n > 1 ? `<w:cols w:num="${c.n}" w:space="${tw(c.gap)}"${c.rule ? ' w:sep="1"' : ''}/>` : '<w:cols w:space="720"/>');
+    const lastSeg = segs[segs.length - 1];
+    // the sections before the last end in a paragraph's sectPr: their columns, and continuous (no new page) after the first
+    body = body.replace(/\{\{SECT:(\d+)\}\}/g, (m0, k) => `<w:sectPr>${refs.join('')}${notePr}${+k > 0 ? '<w:type w:val="continuous"/>' : ''}<w:pgSz w:w="${pw}" w:h="${ph}"${s.orientation === 'landscape' ? ' w:orient="landscape"' : ''}/>` +
       `<w:pgMar w:top="${tw(m.top)}" w:right="${tw(m.right)}" w:bottom="${tw(m.bottom)}" w:left="${tw(m.left)}" w:header="${tw(s.headerDist || 36)}" w:footer="${tw(s.footerDist || 36)}" w:gutter="0"/>` +
-      `<w:cols w:space="720"/>${s.dir !== 'ltr' ? '<w:bidi/>' : ''}<w:docGrid w:linePitch="360"/></w:sectPr>`;
+      `${colsXml(segs[+k].cols)}${s.dir !== 'ltr' ? '<w:bidi/>' : ''}<w:docGrid w:linePitch="360"/></w:sectPr>`);
+    const sect = `<w:sectPr>${refs.join('')}${notePr}${segs.length > 1 ? '<w:type w:val="continuous"/>' : ''}<w:pgSz w:w="${pw}" w:h="${ph}"${s.orientation === 'landscape' ? ' w:orient="landscape"' : ''}/>` +
+      `<w:pgMar w:top="${tw(m.top)}" w:right="${tw(m.right)}" w:bottom="${tw(m.bottom)}" w:left="${tw(m.left)}" w:header="${tw(s.headerDist || 36)}" w:footer="${tw(s.footerDist || 36)}" w:gutter="0"/>` +
+      `${colsXml(lastSeg && lastSeg.cols)}${s.dir !== 'ltr' ? '<w:bidi/>' : ''}<w:docGrid w:linePitch="360"/></w:sectPr>`;
     const now = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
     const created = doc.created ? new Date(doc.created).toISOString().replace(/\.\d+Z$/, 'Z') : now;
     const author = esc(App.prefs.get('author', '') || 'Qalam');
@@ -1416,7 +1448,7 @@ namespace App {
       const PW = px(pw), PH = px(ph), ML = px(m.l), MR = px(m.r), MT = px(m.t), MB = px(m.b);
       return { PW, PH, ML, MT, MB, CW: Math.max(48, PW - ML - MR), CH: Math.max(48, PH - MT - MB) };
     })();
-    const ctx = { z, rels, styles, numbering, base: 'word/', docDir, defFont, defSize, geo, theme, normalId, defPPr, defRPr, srun: {}, numDone: {}, notes: null as any, inNote: false };
+    const ctx = { z, rels, styles, numbering, base: 'word/', docDir, defFont, defSize, geo, theme, normalId, defPPr, defRPr, srun: {}, numDone: {}, notes: null as any, inNote: false, sects };
     ctx.notes = await loadNotes(z, rels, ctx); // footnotes and endnotes, by id: their text goes into their marks
     const cm = await loadComments(z, rels);
     const anchored = anchorComments(normalizeZ(await convertBlocks(body, ctx)), cm);
@@ -1554,12 +1586,42 @@ namespace App {
     const close = () => { lists = []; };
     let drop = null; // a drop cap waiting for the paragraph it starts
     let tocDepth = 0; // inside a table of contents' field: how many fields are open (its entries are left out)
+    // the body's sections: one with columns becomes a column section (columns.ts); one that starts on a new page (Word's
+    // Next Page break, the default) gets a page break before it
+    const isBody = container.localName === 'body' && ctx.sects;
+    let secStart = 0;
+    const endSection = (sp) => {
+      if (!isBody || !sp) return;
+      close(); flushDrop();
+      const cols = kid(sp, 'cols');
+      const n = Math.min(6, +at(cols, 'num') || (cols ? kids(cols, 'col').length : 0) || 1);
+      if (n >= 2 && frag.childNodes.length > secStart) {
+        const sec = document.createElement('div');
+        sec.className = 'cols';
+        sec.setAttribute('data-cols', String(n));
+        const space = at(cols, 'space');
+        sec.setAttribute('data-gap', String(U.round((space != null && !isNaN(+space) ? +space : 720) / 20, 2)));
+        if (on(cols) && /^(1|true|on)$/i.test(at(cols, 'sep') || '')) sec.setAttribute('data-rule', '1');
+        const nodes = Array.from(frag.childNodes).slice(secStart);
+        frag.insertBefore(sec, nodes[0]);
+        nodes.forEach((x) => sec.appendChild(x));
+      }
+      const next = ctx.sects[ctx.sects.indexOf(sp) + 1];
+      if (next && /^(nextPage|oddPage|evenPage)$/.test(at(kid(next, 'type'), 'val') || 'nextPage') && frag.childNodes.length && !(frag.lastElementChild && frag.lastElementChild.classList.contains('page-break'))) frag.appendChild(pageBreakEl());
+      secStart = frag.childNodes.length;
+    };
     const flushDrop = () => { if (!drop) return; const p0 = document.createElement('p'); p0.appendChild(drop); frag.appendChild(p0); drop = null; };
     const walk = async (parent) => {
       for (const node of Array.from(parent.children)) {
         const name = node.localName;
         if (name === 'p') {
           if (tocDepth > 0) { tocDepth = Math.max(0, tocDepth + fieldDelta(node)); continue; } // an entry of a table of contents
+          // a paragraph that only holds a section break (as Qalam writes one: empty, a hairline high): the break, no line
+          const ownSect = isBody && kid(kid(node, 'pPr'), 'sectPr');
+          if (ownSect && !node.getElementsByTagNameNS(W, 'r').length) {
+            const sp0 = kid(kid(node, 'pPr'), 'spacing');
+            if (at(sp0, 'lineRule') === 'exact' && +at(sp0, 'line') <= 40) { if (ctx.sects.includes(ownSect)) endSection(ownSect); continue; }
+          }
           const tocInstr = Array.from(node.getElementsByTagNameNS(W, 'instrText')).map((x: Element) => x.textContent).join('');
           if (/^\s*TOC\b/i.test(tocInstr) && !/\\[acf]\b/i.test(tocInstr)) { // a table of contents (not a table of figures: \c, \a, \f)
             close(); flushDrop();
@@ -1569,6 +1631,7 @@ namespace App {
           }
           const info = paraInfo(node, ctx);
           if (info.pageBreakBefore && container.localName === 'body' && !frag.firstChild) info.pageBreakBefore = false; // no blank first page
+          if (info.pageBreakBefore && frag.lastElementChild && frag.lastElementChild.classList.contains('page-break')) info.pageBreakBefore = false; // already on a new page (a section break)
           const els = await convertParagraph(node, info, ctx);
           if (info.dropCap && els.length && /^(P|H[1-6])$/.test(els[els.length - 1].tagName)) {
             flushDrop();
@@ -1622,6 +1685,8 @@ namespace App {
             close();
             els.forEach((e) => frag.appendChild(e));
           }
+          const sp = kid(kid(node, 'pPr'), 'sectPr');
+          if (sp && isBody && ctx.sects.includes(sp)) endSection(sp);
         } else if (name === 'tbl') { close(); flushDrop(); frag.appendChild(await convertTable(node, ctx)); }
         else if (name === 'sdt') { const c = kid(node, 'sdtContent'); if (c) await walk(c); }
         else if (name === 'customXml' || name === 'ins' || name === 'smartTag' || name === 'txbxContent') await walk(node);
@@ -1631,6 +1696,7 @@ namespace App {
     };
     await walk(container);
     flushDrop();
+    if (isBody) endSection(kid(container, 'sectPr') || ctx.sects[ctx.sects.length - 1]); // the last section
     return frag.innerHTML;
   }
 
@@ -1822,6 +1888,7 @@ namespace App {
     if (info.pageBreakBefore) blocks.push(pageBreakEl());
     const field = { phase: 0, instr: '', custom: null as HTMLElement }; // 0 none, 1 instruction, 2 result; custom: a note mark whose own text follows
     const breakPage = () => { if (cur.firstChild) blocks.push(cur); blocks.push(pageBreakEl()); cur = makeBlock(info); };
+    const breakColumn = () => { if (cur.firstChild) blocks.push(cur); const cb = document.createElement('div'); cb.className = 'col-break'; cb.setAttribute('contenteditable', 'false'); blocks.push(cb); cur = makeBlock(info); };
 
     const runNode = async (r, target) => {
       const rPr = kid(r, 'rPr');
@@ -1888,7 +1955,7 @@ namespace App {
           }
         }
         else if (n === 'tab' || n === 'ptab') appendText(target, '\t', fmt);
-        else if (n === 'br' || n === 'cr') { if (at(c, 'type') === 'page') { breakPage(); target = cur; } else target.appendChild(document.createElement('br')); }
+        else if (n === 'br' || n === 'cr') { if (at(c, 'type') === 'page') { breakPage(); target = cur; } else if (at(c, 'type') === 'column') { breakColumn(); target = cur; } else target.appendChild(document.createElement('br')); }
         else if (n === 'noBreakHyphen') appendText(target, '‑', fmt);
         else if (n === 'sym') { // Insert › Symbol in a symbol font: its Unicode character (else the code, in that font)
           const ch = at(c, 'char'), font = at(c, 'font');
@@ -1948,6 +2015,9 @@ namespace App {
     ctx.paraRTL = outerRTL;
     ctx.ownLook = outerOwn;
     ctx.pRun = outerRun;
+    // nothing after a page or column break: the paragraph mark sits on the break's line in Word, not on a line of its own
+    const lastBlock = blocks[blocks.length - 1];
+    if (!cur.firstChild && lastBlock && lastBlock.classList && (lastBlock.classList.contains('page-break') || lastBlock.classList.contains('col-break')) && !info.tc) return blocks;
     if (!cur.firstChild) cur.appendChild(document.createElement('br'));
     if (info.tc) setTC(cur, info.tc);
     blocks.push(cur);

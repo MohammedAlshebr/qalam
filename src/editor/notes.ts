@@ -610,7 +610,7 @@ namespace App {
   export const notes = N;
 
   // what cannot go into a note: notes, breaks, headers, comments and floating objects (Word allows none of them there either)
-  const NOT_IN_NOTES = new Set(['insertFootnote', 'insertEndnote', 'pageBreak', 'blankPage', 'breaks', 'newComment', 'editHeader', 'editFooter', 'header', 'footer', 'pageNumber', 'textBox', 'shapes', 'picture']);
+  const NOT_IN_NOTES = new Set(['insertFootnote', 'insertEndnote', 'pageBreak', 'blankPage', 'breaks', 'colBreak', 'columns', 'columnsDialog', 'newComment', 'editHeader', 'editFooter', 'header', 'footer', 'pageNumber', 'textBox', 'shapes', 'picture']);
   App.commands.guard((id, s) => !(s && s.note && NOT_IN_NOTES.has(id)));
   const inBody = (s: EditorState) => !s.hf && !s.note && !s.shapeText;
   App.commands.registerAll({

@@ -68,6 +68,11 @@ namespace App {
     printLayout: '<rect x="4.5" y="2.5" width="11" height="15" rx="1"/><path d="M7 6h6M7 8.5h6M7 11h6M7 13.5h4"/>',
     webLayout: '<circle cx="10" cy="10" r="7"/><ellipse cx="10" cy="10" rx="3" ry="7"/><path d="M3 10h14"/>',
     focus: '<path d="M3 7.5V3h4.5M12.5 3H17v4.5M17 12.5V17h-4.5M7.5 17H3v-4.5"/>',
+    // columns (Layout tab)
+    cols1: '<rect x="4" y="2.5" width="12" height="15" rx="1"/><path d="M6.5 5.5h7M6.5 8h7M6.5 10.5h7M6.5 13h7M6.5 15.5h4"/>',
+    cols2: '<rect x="2.5" y="2.5" width="15" height="15" rx="1"/><path d="M4.8 5.5h4.4M4.8 8h4.4M4.8 10.5h4.4M4.8 13h4.4M10.8 5.5h4.4M10.8 8h4.4M10.8 10.5h4.4M10.8 13h2.5"/><path class="a" d="M10 4v12"/>',
+    cols3: '<rect x="2" y="2.5" width="16" height="15" rx="1"/><path d="M3.8 5.5h3M3.8 8h3M3.8 10.5h3M3.8 13h3M8.5 5.5h3M8.5 8h3M8.5 10.5h3M8.5 13h3M13.2 5.5h3M13.2 8h3M13.2 10.5h2"/><path class="a" d="M7.6 4v12M12.3 4v12"/>',
+    colBreak: '<path d="M3 3.5h5.5M3 6.5h5.5M3 9.5h5.5M11.5 10.5h5.5M11.5 13.5h5.5M11.5 16.5h5.5"/><path class="a" d="M7 12.5h3.5v-7.5M9 7l1.5-2 1.5 2"/>',
     // table of contents (References tab)
     toc: '<path d="M2.5 4.5h7M2.5 9h6M4.5 13.5h5M4.5 17.5h4"/><path class="a" stroke-dasharray="1 1.8" d="M10.5 4.5h4M9.5 9h5M10.5 13.5h4M9.5 17.5h5"/><path d="M16 4.5h1.5M16 9h1.5M16 13.5h1.5M16 17.5h1.5"/>',
     tocAddText: '<path d="M3 5h8.5M3 9h8.5M3 13h5"/><path class="a" stroke-width="1.7" d="M14.5 11v7M11 14.5h7"/>',

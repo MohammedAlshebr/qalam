@@ -94,6 +94,7 @@ namespace App {
       let res;
       try {
         if (opts.focus !== false) this.focus();
+        if (App.columns) App.columns.mergeLive(); // columns: commands see whole paragraphs (laid out over the pages again after)
         App.history.before();
         App.layout.clearArtifacts();
         res = fn();
@@ -147,6 +148,7 @@ namespace App {
       this._dirKey = null;
       if (App.shapes && App.shapes.handleKey(e)) return;
       if (App.images && App.images.handleKey(e)) return;
+      if (App.columns) App.columns.onKey(e); // at a page edge in columns: the paragraph whole again first
       if (e.key === 'Tab' && !mod && !e.altKey) return this.onTab(e);
       if (e.key === 'Enter' && !e.shiftKey && !mod && !e.altKey) return this.onEnter(e);
       if (e.key === 'Backspace' && !mod && !e.altKey && !e.shiftKey) return this.onBackspace(e);
@@ -301,6 +303,7 @@ namespace App {
       div.appendChild(frag);
       App.layout.stripArtifacts(div);
       if (App.notes) App.notes.strip(div); // notes go along inside their marks
+      if (App.columns) App.columns.merge(div); // columns: the copied part whole
       if (App.tabStops) App.tabStops.unwrap(div); // laid-out tabs are copied as plain tabs
       const review = !!div.querySelector('ins, del, span.cmt, [data-tc]');
       if (review) App.review.cleanCopy(div); // copy the text as it reads with all changes accepted
@@ -576,7 +579,7 @@ namespace App {
           last = last.previousElementSibling;
           if (!last) { root.insertBefore(document.createElement('p'), root.firstChild).appendChild(document.createElement('br')); last = null; }
         }
-        if (last && (last.tagName === 'TABLE' || last.tagName === 'HR' || last.classList.contains('page-break'))) {
+        if (last && (last.tagName === 'TABLE' || last.tagName === 'HR' || last.classList.contains('page-break') || last.classList.contains('col-break'))) {
           const p = document.createElement('p');
           p.appendChild(document.createElement('br'));
           last.after(p);
@@ -588,7 +591,7 @@ namespace App {
     /** Paragraphs must not contain block content. WebKit (Safari) creates lists inside the current
      *  paragraph (<p><ul>…</ul></p>); hoist such blocks out so pagination and export stay correct. */
     fixNesting(root) {
-      const SEL = ':scope :is(p,h1,h2,h3,h4,h5,h6,div:not(.page-break)):not(.q-endnotes, .q-endnotes *, .toc, .toc *) > :is(ul,ol,table,p,div,blockquote,hr,h1,h2,h3,h4,h5,h6,pre)';
+      const SEL = ':scope :is(p,h1,h2,h3,h4,h5,h6,div:not(.page-break)):not(.q-endnotes, .q-endnotes *, .toc, .toc *, .cols) > :is(ul,ol,table,p,div,blockquote,hr,h1,h2,h3,h4,h5,h6,pre)';
       for (let guard = 0; guard < 200; guard++) {
         const c = root.querySelector(SEL);
         if (!c) break;

@@ -43,6 +43,10 @@ namespace App {
 .doc pre { font-family: Menlo, Consolas, "Courier New", monospace; font-size: 0.8em; margin: 0 0 8pt; white-space: pre-wrap; }
 .doc sub, .doc sup { font-size: 0.65em; line-height: 0; }
 .doc .page-break { height: 0; margin: 0; padding: 0; position: relative; user-select: none; -webkit-user-select: none; }
+.doc .col-break { height: 0; margin: 0; padding: 0; position: relative; user-select: none; -webkit-user-select: none; break-after: column; -webkit-column-break-after: always; }
+.doc .cols { margin: 0; } /* columns (columns.ts): a section, laid out one box per page; a paragraph split at a page edge goes on without its first-line indent */
+.doc .cols [data-cont] { margin-top: 0 !important; text-indent: 0 !important; }
+.doc .cols li[data-cont] { list-style: none; }
 .doc .fld-page, .doc .fld-pages { white-space: nowrap; }
 .doc ins { text-decoration: underline; color: var(--tc, #c42b1c); }
 .doc del { text-decoration: line-through; color: var(--tc, #c42b1c); }
@@ -137,6 +141,8 @@ namespace App {
 .show-marks .doc p:has(> br:only-child)::before, .show-marks .doc li:has(> br:only-child)::before { content: '¶'; color: #4a7fcb; }
 .show-marks .doc ol[style*="list-style-type: legal"] li:has(> br:only-child)::before { content: counters(qlg, ".") "."; color: inherit; }
 .show-marks .doc [data-hidden] { display: inline; text-decoration: underline dotted #4a7fcb; }
+.show-marks .doc .col-break::before { content: var(--cb-label, "Column Break"); position: absolute; inset-inline: 0; top: 2px;
+  border-top: 1px dotted #4a7fcb; color: #4a7fcb; font: 9pt -apple-system, sans-serif; text-align: center; line-height: 1; padding-top: 2px; }
 .show-marks .doc .page-break::before { content: var(--pb-label, "Page Break"); position: absolute; inset-inline: 0; top: 2px;
   border-top: 1px dotted #4a7fcb; color: #4a7fcb; font: 9pt -apple-system, sans-serif; text-align: center; line-height: 1; padding-top: 2px; }
 .doc .fld-page, .doc .fld-pages { background: rgba(0,0,0,.06); border-radius: 2px; }

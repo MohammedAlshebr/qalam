@@ -6,6 +6,7 @@
  * Lines of text cannot overlap the full-width floats, so the browser itself pushes each line that
  * doesn't fit onto the next page — real line-by-line pagination with no DOM surgery.
  * Tables (which avoid floats as a whole) and page breaks get a little extra help in paginate().
+ * Columns (columns.ts) are boxes the flow treats like tables, one per page.
  * Footnotes: a page's gap float starts higher by the room its footnotes need (noteRes, from App.notes.plan), so its
  * text ends above them; the notes themselves are drawn on the sheet (App.notes.placeFoot).
  * Text wrapping (pictures/shapes with Square, Tight, Through or Top and Bottom wrapping) uses the same trick:
@@ -61,7 +62,7 @@ namespace App {
       docroot.addEventListener('mousedown', (e) => this.onMouseDown(e));
       App.on('selection', U.rafThrottle(() => this.drawRuler()));
       App.on('lang', () => {
-        docroot.style.setProperty('--pb-label', JSON.stringify(t('cmd.pageBreak')));
+        docroot.style.setProperty('--pb-label', JSON.stringify(t('cmd.pageBreak'))); docroot.style.setProperty('--cb-label', JSON.stringify(t('cmd.colBreak')));
         editor.setAttribute('lang', App.i18n.textLang(App.doc.settings.dir === 'ltr' ? 'ltr' : 'rtl'));   // left-to-right text follows the interface (German or English)
         this._hfVersion++;
         this.renderSheets();
@@ -93,7 +94,7 @@ namespace App {
       editor.style.fontFamily = fontStack(s.font || 'Arial');
       editor.style.fontSize = (s.fontSize || 14) + 'pt';
       editor.style.tabSize = s.tabStop > 0 ? s.tabStop + 'pt' : ''; // a Word file's default tab stops (else every 0.5 inch)
-      docroot.style.setProperty('--pb-label', JSON.stringify(t('cmd.pageBreak')));
+      docroot.style.setProperty('--pb-label', JSON.stringify(t('cmd.pageBreak'))); docroot.style.setProperty('--cb-label', JSON.stringify(t('cmd.colBreak')));
       const g = (this.g = this.geom());
       if (this.view === 'web') {
         const mw = this.markupWidth(), left = mw && App.comments.side() === 'left';
@@ -124,6 +125,7 @@ namespace App {
       const N = App.notes;
       if (N) { N.number(); N.placeEnd(); } // note numbers first (their widths count), endnotes after the text
       if (this.view === 'web') {
+        if (App.columns) App.columns.flatten(); // Web Layout: one column, as in Word
         this.clearArtifacts();
         floats.innerHTML = ''; this._floatKey = '';
         sheets.innerHTML = '';
@@ -152,8 +154,9 @@ namespace App {
           const kids = editor.children;
           for (let i = 0; i < kids.length; i++) {
             const el = kids[i];
-            if (el.classList.contains('page-break')) this.layoutBreak(el, g);
+            if (el.classList.contains('page-break') || el.classList.contains('col-break')) this.layoutBreak(el, g); // a column break outside columns: the next page
             else if (el.tagName === 'TABLE') this.layoutTable(el, g, suppressed);
+            else if (App.columns && el.classList.contains('cols') && !el.classList.contains('q-colfrag')) App.columns.layout(el, g, (k) => (this.noteRes && this.noteRes[k]) || 0); // columns: a box per page
           }
           const h = editor.offsetHeight;
           pages = Math.max(1, Math.floor(Math.max(0, h - 1) / g.STEP) + 1);
@@ -287,7 +290,7 @@ namespace App {
     stripArtifacts(c) {
       c.querySelectorAll('tr.pg-spacer').forEach((n) => n.remove());
       c.querySelectorAll('[data-pg]').forEach((n) => { n.style.removeProperty('margin-top'); n.removeAttribute('data-pg'); if (!n.getAttribute('style')) n.removeAttribute('style'); });
-      c.querySelectorAll('.page-break').forEach((n) => { n.style.removeProperty('height'); if (!n.getAttribute('style')) n.removeAttribute('style'); });
+      c.querySelectorAll('.page-break, .col-break').forEach((n) => { n.style.removeProperty('height'); if (!n.getAttribute('style')) n.removeAttribute('style'); });
       c.querySelectorAll('.q-mark').forEach((n) => n.remove());
       c.querySelectorAll('.q-selected').forEach((n) => { n.classList.remove('q-selected'); if (!n.className) n.removeAttribute('class'); });
       c.querySelectorAll('.cmt-on').forEach((n) => n.classList.remove('cmt-on'));
@@ -302,6 +305,7 @@ namespace App {
       this.stripArtifacts(c);
       if (App.notes) App.notes.strip(c); // the notes as drawn after the text (they live in their marks)
       if (App.toc) App.toc.strip(c); // a table of contents' entries are built again from the headings
+      if (App.columns) App.columns.merge(c); // columns: each section whole, as it is saved
       if (App.tabStops) App.tabStops.unwrap(c); // laid-out tabs are saved as plain tabs
       if (App.tableStyles) App.tableStyles.strip(c); // the marks of table styles are worked out again, not saved
       return c.innerHTML;

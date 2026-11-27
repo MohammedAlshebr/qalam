@@ -185,6 +185,19 @@ on it and after a decimal tab lines up on its decimal point; after a paragraph's
 right-to-left paragraph all of this is mirrored, measured from the right margin. Tab stops are saved to and read from
 Word files (those of the paragraph styles too, as in a table of contents or Word's Header and Footer styles).
 
+**Columns:** Layout › Columns sets text in One, Two or Three columns, as in Word: with nothing selected for the whole
+document (or for the section the caret is in), with paragraphs selected for just those (Word's continuous section
+breaks: the text before and after stays in one column, and the columns of the section's last page are balanced). More
+Columns sets up to six columns, the spacing between them, a line between, and what they apply to (whole document, this
+point forward, selected text, this section), with a preview. Text fills each column to the foot of the page and goes on
+at the top of the next column, then the next page; a paragraph or list item that crosses the foot of a page's last
+column is split there and keeps two lines together at the foot, as Word's widow/orphan control does. Layout › Breaks ›
+Column (Ctrl+Shift+Enter, ⌘⇧↩) starts the next column (outside columns, the next page). Right-to-left text runs its
+columns from the right; footnotes, tab stops and the ruler (which shows the caret's column and the space between
+columns) work inside columns. Word files keep columns as sections with w:cols (number, spacing, line between) and
+continuous section breaks, column breaks as w:br column breaks; a Word file's sections with columns open as columns, and
+its sections that start on a new page get a page break there. Web Layout shows the text in one column, as Word does.
+
 **Table of contents:** References › Table of Contents puts Automatic Table 1 (titled Contents) or Automatic Table 2
 (Table of Contents) at the caret, in the document's language (المحتويات and جدول المحتويات in a right-to-left document);
 choosing one again replaces the table that is there, as in Word. It lists Heading 1–3, numbered headings with their
@@ -318,6 +331,7 @@ src/                      TypeScript sources (compiled to app/js/ — that folde
                           ruler.ts (the rulers: indents, margins, tab stops, table columns) · tabstops.ts (tab stops: layout, leaders)
                           notes.ts (footnotes and endnotes: marks, numbering, the room on each page, editing, the dialog)
                           toc.ts (tables of contents: entries from the headings, page numbers, Add Text, the dialog)
+                          columns.ts (column sections: a multi-column box per page, split paragraphs, the dialog)
                           table-styles.ts (★ the table style library, Table Style Options, gallery thumbnails and preview)
                           track.ts (Track Changes, accept/reject, current user) · comments.ts (comments + side column)
                           tashkeel.ts (harakat palette, remove diacritics)
@@ -461,7 +475,7 @@ Tight and Through wrap around the object's box (no Edit Wrap Points) · objects 
 pictures in headers/footers are in line only · Remove Background, Artistic Effects, Compress Pictures and Crop to Shape ·
 grouping shapes · Ink to Math, Drawing Canvas, pen pressure, and Word's own ink (InkML), which opens as a picture · gradient fills and 3-D effects · LibreOffice draws an oval or rounded picture that is
 also cropped or recolored as a plain shape (Word shows it correctly) ·
-columns · index, citations and captions (References) · tab stops in a table cell's own text (cells hold no paragraphs) · Find & Replace and
+unequal column widths (Word's Left and Right presets) · index, citations and captions (References) · tab stops in a table cell's own text (cells hold no paragraphs) · Find & Replace and
 Word Count leave footnotes and endnotes out, and a footnote too long for its page moves on whole instead of being split ·
 equations · Track Changes for formatting (bold, styles…) and table rows/columns (whole inserted tables are tracked) ·
 moves are tracked as a deletion plus an insertion · comments are not printed and cannot be added in headers/footers ·
