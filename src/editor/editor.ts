@@ -68,6 +68,8 @@ namespace App {
       host.addEventListener('copy', (e) => this.onCopy(e, false));
       host.addEventListener('cut', (e) => this.onCopy(e, true));
       host.addEventListener('contextmenu', (e) => this.onContextMenu(e));
+      host.addEventListener('compositionstart', () => { if (App.format) App.format.setComposing(true); });
+      host.addEventListener('compositionend', () => { if (App.format) App.format.setComposing(false); });
       el.addEventListener('dragstart', () => { this._dragInternal = true; });
       el.addEventListener('dragend', () => { this._dragInternal = false; });
       el.addEventListener('drop', (e) => this.onDrop(e));
@@ -125,13 +127,18 @@ namespace App {
         case 'formatItalic': e.preventDefault(); App.commands.exec('italic'); return;
         case 'formatUnderline': e.preventDefault(); App.commands.exec('underline'); return;
       }
+      if (App.format) App.format.beforeTyping(e.inputType || ''); // formatting picked with only a caret goes to what is typed there
       if (App.tables && App.tables.onBeforeInput(e)) return; // over a selected block of table cells
-      if (App.track && App.track.beforeInput(e)) return; // Track Changes: typing becomes <ins>/<del>
+      if (App.track && App.track.beforeInput(e)) { // Track Changes: typing becomes <ins>/<del>
+        if (App.format && App.format.afterTyping()) { App.layout.schedule(); this.updateState(); App.emit('change'); }
+        return;
+      }
       if (!App.history.pending && !this._depth) App.history.before();
     },
 
     onInput(e) {
       if (this._depth) return;
+      if (App.format && !e.isComposing) App.format.afterTyping();
       if (e.inputType === 'insertFromDrop' && App.track && App.track.active()) App.track.afterDrop();
       App.history.typing();
       if (this.hfActive && this.hfActive.contains(e.target)) { App.layout.syncHF(); return; }
@@ -387,6 +394,7 @@ namespace App {
       const r = Sel.get();
       if (!r) return;
       Sel.saved = r.cloneRange();
+      if (App.format) App.format.caretMoved(r);
       const img = App.images && App.images.selected;
       if (img) {
         const p = img.parentNode;
@@ -439,6 +447,7 @@ namespace App {
       st.inTable = !!st.cell;
       st.link = Sel.closest(r.startContainer, 'a');
       st.collapsed = r.collapsed;
+      if (App.format) App.format.overlay(st, r); // formatting picked with only a caret, for the text typed there next
       return st;
     },
 
@@ -565,8 +574,10 @@ namespace App {
     /** Type text at the caret (tracked when Track Changes is on). */
     typeText(s) {
       if (App.tables) App.tables.leaveBlock();
+      if (App.format) App.format.beforeTyping('insertText'); // a symbol or a tab takes formatting waiting at the caret
       if (App.track && App.track.active()) App.track.insertText(s);
       else exec('insertText', s);
+      if (App.format) App.format.afterTyping();
     },
 
     /** Keep the document structure valid: only blocks at top level, never empty. */

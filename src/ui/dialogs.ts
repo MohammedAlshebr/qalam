@@ -488,8 +488,8 @@ namespace App {
             const F = App.format;
             if (family.value !== st.fontName) F.fontName(family.value);
             if (+size.value && +size.value !== st.fontSize) F.fontSize(+size.value);
-            const q = (c) => { try { return document.queryCommandState(c); } catch (e) { return false; } };
-            [['bold', 'bold'], ['italic', 'italic'], ['underline', 'underline'], ['strike', 'strikeThrough'], ['sup', 'superscript'], ['sub', 'subscript']].forEach(([k, c]) => { if (want[k] !== q(c)) E().exec(c); });
+            // the state now, with what waits at a caret (with only a caret these go to its word or the text typed there)
+            [['bold', 'bold'], ['italic', 'italic'], ['underline', 'underline'], ['strike', 'strikeThrough'], ['sup', 'superscript'], ['sub', 'subscript']].forEach(([k, c]) => { if (want[k] !== !!E().formatState()[k]) F.charFormat(c); });
             if (color.value.toUpperCase() !== App.prefs.get('lastColor', '#000000').toUpperCase() || color.dataset.touched) F.color(color.value.toUpperCase());
           })), 0);
         },

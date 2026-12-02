@@ -83,6 +83,104 @@ namespace App {
   const cleanAttr = (el) => { if (el.getAttribute('style') === '') el.removeAttribute('style'); if (el.getAttribute('class') === '') el.removeAttribute('class'); };
   const eachBlock = (fn) => E().change(() => Sel.blocks().forEach(fn));
 
+  /* ---------------- character formatting with only a caret, as in Word ----------------
+   * Inside a word, bold, a font, a size, a colour… format the whole word and the caret stays where it was. Anywhere else
+   * (an empty paragraph, the end of a word, between words) the formatting waits at the caret: the ribbon shows it
+   * (overlay, from App.editor.formatState) and the text typed there next gets it (beforeTyping/afterTyping, from the
+   * editor's input events). The browser's own way, execCommand at a caret, keeps a "typing style" that is lost as soon
+   * as the selection is set again, which every change does (Sel.preserve), and that the ribbon can't show. */
+  type CharCmd = [string, any];
+  interface Piece { node: Node; at: number; len: number; atom?: boolean }
+  interface Pieces { list: Piece[]; text: string }
+  /** A paragraph's own text in pieces with character offsets: its text nodes, a line break for a <br> and one object
+   *  character for a picture or a non-editable element (a field, a laid-out tab, a shape, a note's mark). Blocks inside
+   *  it (a list in a list item) and the selection's marks are left out, so its offsets stay when the pages are laid out. */
+  function pieces(block: Element): Pieces {
+    const list: Piece[] = [];
+    let text = '';
+    const walk = (n: Node) => {
+      for (let c = n.firstChild; c; c = c.nextSibling) {
+        if (c.nodeType === 3) { list.push({ node: c, at: text.length, len: (c as Text).data.length }); text += (c as Text).data; continue; }
+        if (c.nodeType !== 1) continue;
+        const e = c as HTMLElement;
+        if (Sel.isBlockLevel(e) || e.classList.contains('q-mark')) continue;
+        if (e.tagName === 'BR' || e.tagName === 'IMG' || e.getAttribute('contenteditable') === 'false') {
+          list.push({ node: e, at: text.length, len: 1, atom: true });
+          text += e.tagName === 'BR' ? '\n' : '\uFFFC';
+        } else walk(e);
+      }
+    };
+    walk(block);
+    return { list, text };
+  }
+  /** The character offset of a DOM position (one inside a non-editable element counts as before it). */
+  function offsetIn(ps: Pieces, node: Node, offset: number) {
+    const probe = document.createRange();
+    try { probe.setStart(node, offset); } catch (e) { return 0; }
+    let off = 0;
+    for (const p of ps.list) {
+      if (!p.atom && p.node === node) return p.at + Math.min(offset, p.len);
+      if (probe.comparePoint(p.node, p.atom ? p.node.childNodes.length : p.len) > 0) break; // the piece ends after it
+      off = p.at + p.len;
+    }
+    return off;
+  }
+  /** The DOM position of a character offset: upstream at the end of the piece before it (where typed text takes the
+   *  formatting of the character before it), otherwise at the start of the piece after it. */
+  function pointAt(block: Element, ps: Pieces, off: number, upstream: boolean) {
+    const edge = (n: Node, after: boolean) => ({ node: n.parentNode, offset: Array.prototype.indexOf.call(n.parentNode.childNodes, n) + (after ? 1 : 0) });
+    let found: { node: Node; offset: number } = null;
+    for (const p of ps.list) {
+      if (off < p.at) break;
+      if (off > p.at + p.len) continue;
+      found = p.atom ? edge(p.node, off > p.at) : { node: p.node, offset: off - p.at };
+      if (upstream) break;
+    }
+    return found || { node: block, offset: off ? block.childNodes.length : 0 };
+  }
+  /** Where a caret is: its paragraph, the paragraph's pieces and the caret's offset in them. */
+  function caretPlace(r: Range) {
+    if (!r || !r.collapsed) return null;
+    const block = Sel.blockOf(r.startContainer, r.startOffset);
+    if (!block) return null;
+    const ps = pieces(block);
+    return { block, ps, off: offsetIn(ps, r.startContainer, r.startOffset) };
+  }
+  const SEGMENTER = (Intl as any).Segmenter ? new (Intl as any).Segmenter(undefined, { granularity: 'word' }) : null;
+  const WORD_CH = /[\p{L}\p{M}\p{N}_]/u;
+  /** The word a caret offset is inside (not at its start or end), as [start, end], or null. */
+  function wordAround(text: string, off: number): [number, number] {
+    if (off <= 0 || off >= text.length) return null;
+    if (SEGMENTER) {
+      const s = SEGMENTER.segment(text).containing(off - 1);
+      return s && s.isWordLike && s.index + s.segment.length > off ? [s.index, s.index + s.segment.length] : null;
+    }
+    if (!WORD_CH.test(text[off - 1]) || !WORD_CH.test(text[off])) return null;
+    let a = off, z = off;
+    while (a > 0 && WORD_CH.test(text[a - 1])) a--;
+    while (z < text.length && WORD_CH.test(text[z])) z++;
+    return [a, z];
+  }
+  /** One character format on the selection, with the browser's commands. */
+  function applyChar(cmd: string, v?) {
+    switch (cmd) {
+      case 'fontName': exec('styleWithCSS', true); exec('fontName', v); exec('styleWithCSS', false); break;
+      case 'fontSize': E()._pendingSize = v; exec('styleWithCSS', false); exec('fontSize', '7'); E().convertFontTags(); break;
+      case 'foreColor': exec('styleWithCSS', true); exec('foreColor', v); exec('styleWithCSS', false); break;
+      case 'hiliteColor': exec('styleWithCSS', true); if (!exec('hiliteColor', v)) exec('backColor', v); exec('styleWithCSS', false); break;
+      case 'removeFormat': exec('removeFormat'); break;
+      default: exec('styleWithCSS', false); exec(cmd); // bold, italic, underline, strikeThrough, subscript, superscript
+    }
+  }
+  /** The formatting waiting at a caret: its paragraph, the caret's offset there and the commands, in order. */
+  let waiting: { block: Element; off: number; cmds: CharCmd[] } = null;
+  /** Text being typed with the formatting that waited: where it starts. */
+  let typed: { block: Element; off: number; cmds: CharCmd[] } = null;
+  /** Formatting going on with Enter, to wait at the start of the new line (Word keeps it). */
+  let carried: CharCmd[] = null;
+  let composing = false;
+  const waitsAt = (p) => !!(waiting && p && waiting.block === p.block && waiting.off === p.off && p.block.isConnected);
+
   const F = {
     _painterUp: undefined as () => unknown,
     SIZES, STYLES, THEME, STANDARD, HIGHLIGHT, LH_BASE, ptOf, bulletChar, bulletStyle,
@@ -179,10 +277,106 @@ namespace App {
     },
 
     /* ---- inline formatting ---- */
-    inline(cmd) { E().change(() => { exec('styleWithCSS', false); exec(cmd); }); },
+    /** A character format (cmd: bold, italic, underline, strikeThrough, subscript, superscript, fontName, fontSize,
+     *  foreColor, hiliteColor or removeFormat) on the selection or, with only a caret, as in Word (see above): on the
+     *  word the caret is in, or on the text typed at the caret next. */
+    charFormat(cmd: string, v?) {
+      E().change(() => {
+        const r = Sel.range();
+        if (!r) return;
+        const p = caretPlace(r);
+        if (!p) { applyChar(cmd, v); return; }
+        const w = wordAround(p.ps.text, p.off);
+        if (w) {
+          const a = pointAt(p.block, p.ps, w[0], false), z = pointAt(p.block, p.ps, w[1], true);
+          const wr = document.createRange();
+          wr.setStart(a.node, a.offset);
+          wr.setEnd(z.node, z.offset);
+          Sel.select(wr);
+          applyChar(cmd, v);
+          if (!p.block.isConnected) return;
+          const c = pointAt(p.block, pieces(p.block), p.off, true); // the same text, newly formatted: the caret goes back
+          Sel.caret(c.node, c.offset);
+          return;
+        }
+        if (!waitsAt(p)) waiting = { block: p.block, off: p.off, cmds: [] };
+        waiting.cmds.push([cmd, v]);
+      });
+    },
+    /** The formatting waiting at the caret, put into the state the ribbon shows (App.editor.formatState calls it). */
+    overlay(st: EditorState, r: Range) {
+      if (!waiting || !waitsAt(caretPlace(r))) return;
+      for (const [cmd, v] of waiting.cmds) {
+        if (cmd === 'bold') st.bold = !st.bold;
+        else if (cmd === 'italic') st.italic = !st.italic;
+        else if (cmd === 'underline') st.underline = !st.underline;
+        else if (cmd === 'strikeThrough') st.strike = !st.strike;
+        else if (cmd === 'subscript') { st.sub = !st.sub; if (st.sub) st.sup = false; }
+        else if (cmd === 'superscript') { st.sup = !st.sup; if (st.sup) st.sub = false; }
+        else if (cmd === 'fontName') st.fontName = v;
+        else if (cmd === 'fontSize') st.fontSize = v;
+        else if (cmd === 'removeFormat') { // the paragraph's own font
+          const cs = getComputedStyle(waiting.block);
+          st.bold = st.italic = st.underline = st.strike = st.sub = st.sup = false;
+          st.fontName = cs.fontFamily.split(',')[0].replace(/["']/g, '').trim();
+          st.fontSize = Math.round(parseFloat(cs.fontSize) * 0.75 * 2) / 2;
+        }
+      }
+    },
+    /** The caret moved (the editor's selectionchange): formatting waiting somewhere else is dropped, as in Word. */
+    caretMoved(r: Range) {
+      if (waiting && !waitsAt(caretPlace(r))) waiting = null;
+    },
+    /** Before an input (the editor's beforeinput, or text inserted by a command): text typed at the caret takes the
+     *  formatting waiting there, Enter takes it to the new line. */
+    beforeTyping(type: string) {
+      if (composing && typed) return; // the same composition (an input method) goes on
+      typed = carried = null;
+      if (!waiting) return;
+      const p = caretPlace(Sel.get());
+      if (!waitsAt(p)) { waiting = null; return; }
+      if (/^insert(Text|CompositionText|FromComposition)$/.test(type)) typed = { block: p.block, off: p.off, cmds: waiting.cmds };
+      else if (type === 'insertParagraph' || type === 'insertLineBreak') carried = waiting.cmds;
+      else return;
+      waiting = null;
+    },
+    /** After the input: formats the text typed since beforeTyping and leaves the caret at its end, inside the new
+     *  formatting, so that typing goes on in it. Returns true when the document changed. */
+    afterTyping() {
+      if (carried) {
+        const cmds = carried, p = caretPlace(Sel.get());
+        carried = null;
+        if (p) waiting = { block: p.block, off: p.off, cmds };
+        return false;
+      }
+      if (!typed || composing) return false;
+      const t0 = typed;
+      typed = null;
+      const q = caretPlace(Sel.get());
+      if (!q || q.block !== t0.block || q.off <= t0.off) return false;
+      const a = pointAt(q.block, q.ps, t0.off, false), z = pointAt(q.block, q.ps, q.off, true);
+      const r = document.createRange();
+      try { r.setStart(a.node, a.offset); r.setEnd(z.node, z.offset); } catch (e) { return false; }
+      const ed = E();
+      ed._depth++; // the commands' own input events are not typing
+      try {
+        Sel.select(r);
+        t0.cmds.forEach(([cmd, v]) => applyChar(cmd, v));
+        const c = pointAt(q.block, pieces(q.block), q.off, true);
+        Sel.caret(c.node, c.offset);
+      } finally { ed._depth--; }
+      return true;
+    },
+    /** An input method's composition starts or ends (its text is formatted once it is done). */
+    setComposing(on: boolean) {
+      composing = on;
+      if (!on) setTimeout(() => { if (F.afterTyping()) { E().normalize(); App.layout.schedule(); E().updateState(); App.emit('change'); } }, 0);
+    },
+
+    inline(cmd) { F.charFormat(cmd); },
     fontName(name) {
       if (!name) return;
-      E().change(() => { exec('styleWithCSS', true); exec('fontName', name); exec('styleWithCSS', false); });
+      F.charFormat('fontName', name);
       const rec = F.recentFonts().filter((f) => f !== name);
       rec.unshift(name);
       App.prefs.set('recentFonts', rec.slice(0, 6));
@@ -190,23 +384,18 @@ namespace App {
     fontSize(pt) {
       pt = parseFloat(pt);
       if (!(pt > 0) || pt > 1638) return;
-      E().change(() => {
-        E()._pendingSize = pt;
-        exec('styleWithCSS', false);
-        exec('fontSize', '7');
-        E().convertFontTags();
-      });
+      F.charFormat('fontSize', pt);
     },
     growFont(dir) {
-      const cur = (App.state && App.state.fontSize) || 11;
+      const cur = E().formatState().fontSize || 11; // now, with a size waiting at the caret (App.state follows a frame later)
       let next;
       if (dir > 0) next = SIZES.find((s) => s > cur) || cur + 10;
       else next = SIZES.slice().reverse().find((s) => s < cur) || Math.max(1, cur - 1);
       F.fontSize(next);
     },
-    color(c) { E().change(() => { exec('styleWithCSS', true); exec('foreColor', c || '#000000'); exec('styleWithCSS', false); }); App.prefs.set('lastColor', c); },
+    color(c) { F.charFormat('foreColor', c || '#000000'); App.prefs.set('lastColor', c); },
     highlight(c) {
-      E().change(() => { exec('styleWithCSS', true); if (!exec('hiliteColor', c || 'transparent')) exec('backColor', c || 'transparent'); exec('styleWithCSS', false); });
+      F.charFormat('hiliteColor', c || 'transparent');
       if (c) App.prefs.set('lastHighlight', c);
     },
 
@@ -246,7 +435,7 @@ namespace App {
 
     clearFormat() {
       E().change(() => {
-        exec('removeFormat');
+        F.charFormat('removeFormat');
         F.setStyle('normal');
         Sel.blocks().forEach((b) => { const d = b.getAttribute('dir'); b.removeAttribute('style'); if (d) b.setAttribute('dir', d); });
       });
