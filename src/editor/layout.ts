@@ -37,6 +37,7 @@ namespace App {
     rulerVisible: undefined as boolean,
     _gz: undefined as number,   // zoom when a pinch gesture started
     _excl: undefined as any[],   // text-wrap exclusions of the last pagination
+    _typedAt: 0,                 // when the text was last typed in (performance.now())
     PAPERS, MARGINS, GAP, fontStack,
     zoom: 1, pages: 1, view: 'print', g: null, floatCount: 0, _floatKey: '', _hfVersion: 0,
     /** Space kept free at the bottom of each page for its footnotes (px), from App.notes.plan. */
@@ -55,6 +56,7 @@ namespace App {
       if (window.ResizeObserver) new ResizeObserver(() => this.schedule()).observe(editor);
       window.addEventListener('resize', U.rafThrottle(() => { if (this.view === 'web') this.applySettings(); this.drawRuler(); }));
       workspace.addEventListener('scroll', U.rafThrottle(() => { this.drawRuler(); App.emit('scroll'); }));
+      editor.addEventListener('input', () => { this._typedAt = performance.now(); }); // for keepCaretInView
       workspace.addEventListener('wheel', (e) => this.onWheel(e), { passive: false });
       workspace.addEventListener('gesturestart', (e) => { e.preventDefault(); this._gz = this.zoom; });
       workspace.addEventListener('gesturechange', (e) => { e.preventDefault(); this.setZoom(this._gz * e.scale); });
@@ -140,6 +142,7 @@ namespace App {
         this.clearArtifacts();
         floats.innerHTML = ''; this._floatKey = '';
         sheets.innerHTML = '';
+        flow.style.height = ''; // as tall as the text (Print Layout sets it to the pages)
         this.pages = 1;
         const h = Math.max(workspace.clientHeight - 48, editor.offsetHeight + 72);
         docroot.style.height = h + 'px';
@@ -149,10 +152,13 @@ namespace App {
         App.emit('layout');
         return;
       }
-      const g = this.g;
+      const g = this.g, pagesBefore = this.pages;
       const secs = App.sections ? App.sections.list() : null; // section breaks: a new page, a blank one for an even or odd page
       this.clearArtifacts();
-      let count = Math.max(this.floatCount, Math.ceil(editor.offsetHeight / g.CH) + 3, 4);
+      // floats for the text's pages and a few more; kept while the text shrinks a little (not rebuilt for every line),
+      // fewer when far fewer are needed (a long document emptied, another document opened)
+      const need = Math.max(Math.ceil(editor.offsetHeight / g.CH) + 3, 4);
+      let count = this.floatCount >= need && this.floatCount <= need + 8 ? this.floatCount : need;
       let excl = this._excl || [], pages = this.pages;
       // footnotes: each page keeps room at its bottom for the notes of the marks on it (App.notes.plan), which moves
       // lines and so marks: lay the pages out again until the rooms settle
@@ -191,6 +197,7 @@ namespace App {
       this.pages = pages;
       if (secs) { this.secs = secs; this.pageInfo = App.sections.pages(pages, g, secs); } // each page's header, footer and number
       this.renderSheets();
+      if (pages > pagesBefore && performance.now() - this._typedAt < 1500) this.keepCaretInView();
       if (N) N.placeFoot();
       // a table of contents' page numbers and cross-references to pages, now that the pages are known; once more if that
       // changed them (a table's height, a line's width)
@@ -353,6 +360,9 @@ namespace App {
         this.renderHF(sh, i, n);
       }
       docroot.style.height = n * g.STEP - GAP + 'px';
+      // the text column ends with the last page: grown to hold the page floats past it, it made the window scroll on
+      // into nothing (what reaches past it doesn't count for scrolling: ui.css #flow, contain: layout)
+      flow.style.height = Math.max(0, n * g.STEP - GAP - g.MT) + 'px';
       this.applyZoom();
     },
 
@@ -630,6 +640,14 @@ namespace App {
       const z = this.view === 'web' ? 1 : this.zoom;
       workspace.scrollTop = zoomer.offsetTop + y * z - 60;
       if (select !== false && App.editor.el.contains(el)) { App.editor.el.focus({ preventScroll: true }); Sel.caretStart(el); }
+    },
+    /** Typing at the end of the text started a new page, before the window could scroll that far (what is past the last
+     *  page doesn't count for scrolling, ui.css #flow): now that the page is there, the caret comes into view. */
+    keepCaretInView() {
+      const r = Sel.get();
+      if (!r || !r.collapsed || document.activeElement !== editor) return;
+      const rect = Sel.rectOf(r), w = workspace.getBoundingClientRect();
+      if (rect.bottom > w.bottom - 8) workspace.scrollTop += rect.bottom - w.bottom + 32;
     },
     /** Keep a range visible (used by Find). */
     reveal(r) {

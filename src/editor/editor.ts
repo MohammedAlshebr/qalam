@@ -537,7 +537,10 @@ namespace App {
       } else {
         caret = { node: after, offset: 0 };
       }
-      if (blockEmpty && block !== last && block.isConnected) block.remove();
+      // an emptied paragraph goes, except in front of a page, column or section break at the start of the document (or
+      // of its container): the first page keeps a line to type on, as Word keeps the paragraph mark before the break
+      const breakFirst = nodes[0] && nodes[0].nodeType === 1 && (nodes[0] as Element).matches('.page-break, .col-break, .sect-break');
+      if (blockEmpty && block !== last && block.isConnected && !(breakFirst && !block.previousElementSibling)) block.remove();
       // a split can leave a paragraph holding only an empty text node: give it a line break so it keeps its height
       [block, last, after].forEach((b) => {
         if (!b.isConnected || !/^(P|H[1-6]|LI|TD|TH|PRE|BLOCKQUOTE)$/.test(b.tagName)) return;

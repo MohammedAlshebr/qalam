@@ -236,7 +236,10 @@ html[lang="ar"] .rbtn { font-size: 12.5px; }
 #docroot.hf-editing .hf-footer[contenteditable][data-same]::after { bottom: -24px; }
 .pgnum-at { display: flex; align-items: center; gap: 8px; } .pgnum-at .inp { width: 90px; }
 #docroot.hf-editing #flow { opacity: .45; pointer-events: none; }
-#flow { position: absolute; display: flow-root; z-index: 1; }
+/* contain: layout: what reaches past the text column's height (Print Layout: the last page, layout.renderSheets) is
+   still drawn, but doesn't make the window scrollable: the page floats run on a few pages past the text, ready for more
+   of it, and the window scrolled on into nothing (a picture in a margin isn't cut off, as it would be with a clip) */
+#flow { position: absolute; display: flow-root; z-index: 1; contain: layout; }
 /* footnotes on their page (App.notes): above the text layer, so a click lands on them */
 .sheet > .notes { position: absolute; z-index: 2; color: #000; outline: none; cursor: text; }
 .sheet > .notes[hidden] { display: none; }

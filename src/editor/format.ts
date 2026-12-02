@@ -703,6 +703,35 @@ namespace App {
         cleanAttr(b);
       });
     },
+    /** Insert › Blank Page, as in Word: a page break, the blank page's empty paragraph with the caret in it, and a second
+     *  break that moves what follows the caret on to the page after it. At the end of the document nothing follows, and
+     *  that second break would only add another empty page. */
+    blankPage() {
+      E().change(() => {
+        const r = Sel.range();
+        if (!r) return;
+        const root = E().el;
+        /** Nothing but spaces and empty lines from the caret (or the selection's end) to where `to` ends the range. */
+        const emptyTo = (to: (x: Range) => void) => {
+          const x = document.createRange();
+          try { x.setStart(r.endContainer, r.endOffset); to(x); } catch (e) { return false; }
+          return !x.toString().replace(/[\s\u200B]/g, '') && !x.cloneContents().querySelector('img, table, hr, .shape, [contenteditable="false"]');
+        };
+        const block = Sel.blockOf(r.endContainer, r.endOffset, true);
+        const endsBlock = !!block && emptyTo((x) => x.setEnd(block, block.childNodes.length));
+        const notes = root.lastElementChild && root.lastElementChild.classList.contains('q-endnotes') ? root.lastElementChild : null; // drawn after the text
+        const atEnd = root.contains(r.endContainer) && emptyTo((x) => (notes ? x.setEndBefore(notes) : x.setEnd(root, root.childNodes.length)));
+        const PB = '<div class="page-break" contenteditable="false"></div>';
+        E().insertHTML(PB + '<p data-q-blank=""><br></p>' + (atEnd ? '' : PB));
+        const p = root.querySelector('p[data-q-blank]');
+        if (!p) return; // a list item or a cell takes no page breaks
+        p.removeAttribute('data-q-blank');
+        // the caret ended its paragraph: the empty rest of it would start the next page with an empty line
+        const pb = p.nextElementSibling, rest = pb && pb.classList.contains('page-break') ? pb.nextElementSibling : null;
+        if (endsBlock && rest && rest.nextElementSibling && Sel.isLeafBlock(rest) && E().isEmptyBlock(rest)) rest.remove();
+        Sel.caret(p, 0);
+      });
+    },
     sort(desc) {
       E().change(() => {
         const blocks = Sel.blocks();
@@ -801,7 +830,7 @@ namespace App {
     },
     blankPage: {
       label: 'cmd.blankPage', icon: 'blankPage',
-      run: () => E().change(() => E().insertHTML('<div class="page-break" contenteditable="false"></div><p><br></p><div class="page-break" contenteditable="false"></div>')),
+      run: () => F.blankPage(),
       enabled: (s) => !s.hf && !s.inTable,
     },
     insertSymbol: { label: 'cmd.symbol', icon: 'symbol', run: (ch) => { if (ch) { E().insertText(ch); const rec = App.prefs.get('recentSymbols', []).filter((c) => c !== ch); rec.unshift(ch); App.prefs.set('recentSymbols', rec.slice(0, 20)); } } },
