@@ -13,7 +13,7 @@ namespace App {
   const RT = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/';
   const WPS = 'http://schemas.microsoft.com/office/word/2010/wordprocessingShape';
   const A_NS = 'http://schemas.openxmlformats.org/drawingml/2006/main';
-  const NS = `xmlns:w="${W}" xmlns:r="${R}" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="${A_NS}" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture" xmlns:wps="${WPS}" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"`;
+  const NS = `xmlns:w="${W}" xmlns:r="${R}" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="${A_NS}" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture" xmlns:wps="${WPS}" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"`;
   const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
   const tw = (pt) => Math.round(pt * 20); // points → twips
@@ -174,6 +174,16 @@ namespace App {
     return x ? '<w:rPr>' + x + '</w:rPr>' : '';
   }
 
+  /** The text formatting of an equation's runs: Word's math font, and the equation's size, colour and highlight. */
+  function mathRPr(p: RunProps) {
+    let x = '<w:rFonts w:ascii="Cambria Math" w:hAnsi="Cambria Math"/>';
+    if (p.color) x += `<w:color w:val="${p.color}"/>`;
+    if (p.size) { const hp = Math.max(2, Math.round(p.size * 2)); x += `<w:sz w:val="${hp}"/><w:szCs w:val="${hp}"/>`; }
+    if (p.bg && HL[p.bg]) x += `<w:highlight w:val="${HL[p.bg]}"/>`;
+    else if (p.bg) x += `<w:shd w:val="clear" w:color="auto" w:fill="${p.bg}"/>`;
+    return `<w:rPr>${x}</w:rPr>`;
+  }
+
   function textRun(seg, p, deleted) {
     let body = '';
     const tt = deleted ? 'w:delText' : 'w:t';
@@ -252,6 +262,7 @@ namespace App {
         return x;
       }
       if (tag === 'SPAN' && n.classList.contains('fld-ref') && App.captions) return withRev(refXml(n, ctx, block), revOf(n, block, o)); // REF, PAGEREF, NOTEREF
+      if (tag === 'SPAN' && n.classList.contains('eq') && App.eqOmml) return App.eqOmml.xml(n, mathRPr(runProps(n, block))); // an equation: OMML (eq-omml.ts)
       if (tag === 'SPAN' && n.classList.contains('shape')) return withRev(n.dataset.shape === 'picture' ? pictureXml(n, ctx) : n.dataset.shape === 'ink' ? inkXml(n, ctx) : shapeXml(n, ctx), revOf(n, block, o));
       if (tag === 'SPAN' && n.classList.contains('cmt')) {
         // comment anchor: range markers around the first/last piece, then the reference mark
@@ -925,7 +936,7 @@ namespace App {
       const html = sec.props.hf[kind];
       if (html == null) return;
       const d = U.el('div', { class: 'doc', dir: s0.dir || 'rtl', html, style: { width: (g0 ? g0.CW : 600) + 'px', fontFamily: App.layout.fontStack(s0.font || 'Arial'), fontSize: (s0.fontSize || 14) + 'pt' } });
-      if (k === 0 && !d.textContent.trim() && !d.querySelector('img,table,.fld-page,.fld-pages,.shape')) return;
+      if (k === 0 && !d.textContent.trim() && !d.querySelector('img,table,.fld-page,.fld-pages,.shape,.eq')) return;
       hfHost.appendChild(d);
       if (App.tableStyles) App.tableStyles.decorateAll(d);
       hfDefs.push({ sec: k, kind, el: d });
@@ -2183,10 +2194,31 @@ namespace App {
         }
       }
     };
+    /** A Word equation as an equation object, with the size and colour Word gives its runs. */
+    const mathSpan = (om: Element, display: boolean, jc: string | null) => {
+      const sp = App.equations.make(App.eqOmml.read(om), display);
+      if (jc && display) sp.setAttribute('data-jc', jc);
+      const rpr = App.eqOmml.firstRunPr(om);
+      if (rpr) {
+        const f = runFmt(rpr, ctx, false); // maths runs left to right, in Arabic paragraphs too
+        if (f.size) sp.style.fontSize = f.size + 'pt';
+        if (f.color && f.color !== '#000000') sp.style.color = f.color;
+        if (f.bg) sp.style.backgroundColor = f.bg;
+      }
+      return sp;
+    };
     const walk = async (parent, target) => {
       for (const n of Array.from(parent.children)) {
         const name = n.localName;
         if (name === 'r') await runNode(n, target === null ? cur : target);
+        else if (name === 'oMath' && App.eqOmml) (target || cur).appendChild(mathSpan(n, false, null)); // an equation in the text
+        else if (name === 'oMathPara' && App.eqOmml) { // display equations: each on a line (a paragraph) of its own
+          const jc = App.eqOmml.paraJc(n);
+          Array.from(n.children).filter((c) => c.localName === 'oMath').forEach((om, i) => {
+            if (i && !target) { blocks.push(cur); cur = makeBlock(info); }
+            (target || cur).appendChild(mathSpan(om, !target, jc));
+          });
+        }
         else if (name === 'hyperlink') {
           const a = document.createElement('a');
           const rid = n.getAttributeNS(R, 'id');
