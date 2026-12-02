@@ -325,6 +325,7 @@ namespace App {
       if (!live) {
         c.querySelectorAll('.shape.sel, .shape.editing').forEach((n) => n.classList.remove('sel', 'editing'));
         c.querySelectorAll('.shape-text[contenteditable]').forEach((n) => n.removeAttribute('contenteditable'));
+        c.querySelectorAll('.eq.eq-on').forEach((n) => n.classList.remove('eq-on')); // the equation being edited
       }
       c.querySelectorAll('ins[title], del[title], a[title]').forEach((n) => n.removeAttribute('title')); // hover tooltips
     },
@@ -457,7 +458,7 @@ namespace App {
       el.removeAttribute('contenteditable');
       ed.hfActive = null;
       docroot.classList.remove('hf-editing');
-      if (!el.textContent.trim() && !el.querySelector('img,.fld-page,.fld-pages,table,.shape')) { // nothing in it: empty, not an empty paragraph
+      if (!el.textContent.trim() && !el.querySelector('img,.fld-page,.fld-pages,table,.shape,.eq')) { // nothing in it: empty, not an empty paragraph
         if (App.sections && el.dataset.var) App.sections.setHF(+el.dataset.src || 0, el.dataset.var, '');
         else App.doc[el.dataset.kind] = '';
       }
@@ -735,6 +736,7 @@ namespace App {
         root.appendChild(page);
       }
       root.querySelectorAll('.q-cellsel, .q-cellsel-on').forEach((n) => n.classList.remove('q-cellsel', 'q-cellsel-on')); // a selected block of table cells
+      root.querySelectorAll('.eq.eq-on').forEach((n) => n.classList.remove('eq-on')); // the equation being edited
       root.querySelectorAll('.notes [contenteditable], .q-endnotes [contenteditable]').forEach((n) => n.removeAttribute('contenteditable')); // a note being edited
       return root;
     },

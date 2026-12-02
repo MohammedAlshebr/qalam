@@ -279,6 +279,12 @@ namespace App {
         continue;
       }
 
+      if (tag === 'SPAN' && /(^|\s)eq(\s|$)/.test(klass) && n.hasAttribute('data-eq') && App.equations) { // an equation: made again from its checked data
+        const eq = App.equations.rebuild(n);
+        dst.appendChild(eq || document.createTextNode(n.textContent));
+        continue;
+      }
+
       let out = null;
       const cls = (n.getAttribute('class') || '').split(/\s+/).filter((c) => KEEP_CLASS.test(c));
       if (tag === 'DIV' && cls.includes('page-break')) {

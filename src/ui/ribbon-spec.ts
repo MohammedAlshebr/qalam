@@ -104,6 +104,8 @@ namespace App {
     return [{ type: 'custom', el: box }, { type: 'sep' }, it('symbol', null, { label: t('cmd.moreSymbols') })];
   };
   // Tashkeel: the harakat palette (each puts its mark on the letter before the caret) and the remove-diacritics commands
+  /** Insert › Equation's arrow: Word's built-in equations and Insert New Equation. */
+  const equationMenu = () => [{ type: 'head', label: t('eq.builtIn') }, { type: 'custom', el: App.equations.builtInGallery() }, { type: 'sep' }, it('insertEquation')];
   const tashkeelMenu = () => {
     const box = App.util.el('div', { class: 'sym-grid tash-grid' });
     App.HARAKAT.forEach(([m, name]) => box.appendChild(App.util.el('button', {
@@ -208,7 +210,7 @@ namespace App {
         { cmd: 'pageNumber', size: 'big', menu: pageNumberMenu },
       ] },
       { id: 'text', label: 'grp.text', items: [{ cmd: 'textBox', size: 'big' }, { type: 'col', items: [{ cmd: 'dateTime', label: true }, { cmd: 'hr', label: true }] }] },
-      { id: 'symbols', label: 'grp.symbols', items: [{ cmd: 'symbol', size: 'big', menu: symbolMenu }, { cmd: 'tashkeel', size: 'big', menu: tashkeelMenu }] },
+      { id: 'symbols', label: 'grp.symbols', items: [{ cmd: 'equation', size: 'big', split: true, menu: equationMenu }, { cmd: 'symbol', size: 'big', menu: symbolMenu }, { cmd: 'tashkeel', size: 'big', menu: tashkeelMenu }] },
     ] },
 
     { id: 'draw', label: 'tab.draw', groups: [

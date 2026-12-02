@@ -138,6 +138,8 @@ namespace App {
 
   /* Extra on-screen-only rules (formatting marks, field shading...). */
   export const docScreenCSS = `
+.doc .eq.eq-on { background: rgba(0, 0, 0, .06); box-shadow: 0 0 0 1px rgba(0, 0, 0, .16); } /* Word's math zone, while an equation is edited */
+.doc .eq:not(.eq-on):hover { background: rgba(0, 0, 0, .035); }
 .show-marks .doc p::after, .show-marks .doc h1::after, .show-marks .doc h2::after, .show-marks .doc h3::after,
 .show-marks .doc h4::after, .show-marks .doc li::after { content: '¶'; color: #4a7fcb; font-weight: normal; font-style: normal; }
 .show-marks .doc p:has(> br:last-child)::after, .show-marks .doc li:has(> br:last-child)::after,
@@ -187,6 +189,17 @@ namespace App {
 .doc .shape.editing { cursor: text; }
 .doc .shape.editing > .shape-text { user-select: text; -webkit-user-select: text; cursor: text; }
 .doc .shape:not(.editing)::selection, .doc .shape:not(.editing) *::selection { background: transparent; }
+/* equations (eq-model.ts, equations.ts): MathML in a math font, left to right inside Arabic text too; one alone in its
+   paragraph is a display equation, centred as Word centres its math paragraphs */
+.doc .eq { display: inline-block; direction: ltr; unicode-bidi: isolate; text-indent: 0; white-space: nowrap; font-style: normal;
+  font-family: "Cambria Math", "STIX Two Math", math; line-height: normal; vertical-align: baseline; cursor: text; border-radius: 2px; }
+.doc .eq math { font-family: inherit; font-size: 1em; }
+.doc .eq .eq-b { font-weight: bold; }
+.doc .eq mspace.eq-ph { border: 1px dotted #7f7f7f; }
+.doc .eq .eq-hint::before { content: attr(data-hint); color: #7f7f7f; }
+.doc .eq .eq-box { border: 1px solid; padding: 0.12em 0.18em; }
+.doc :is(p, h1, h2, h3, h4, h5, h6, li, td, th):has(.eq[data-mode="display"]) { text-align: center !important; }
+@media print { .doc .eq .eq-hint::before { content: none; } .doc .eq mspace.eq-ph { border-color: transparent; } }
 /* a selected block of table cells (tables.ts): the cells are tinted, the text highlight in the table is hidden */
 .doc table.q-cellsel-on ::selection { background: transparent; }
 .doc td.q-cellsel, .doc th.q-cellsel { box-shadow: inset 0 0 0 100vmax rgba(0, 120, 215, .22);

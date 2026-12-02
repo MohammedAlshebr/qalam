@@ -89,6 +89,7 @@ namespace App {
       if (App.editor.hfActive) App.layout.exitHF(true);
       if (App.editor.noteActive && App.notes) App.notes.exit(true);
       if (App.shapes) { App.shapes.exitText(true); App.shapes.deselect(); }
+      if (App.equations) App.equations.exit(null, true);
       App.doc.settings = JSON.parse(s.settings);
       App.doc.header = s.header;
       App.doc.footer = s.footer;

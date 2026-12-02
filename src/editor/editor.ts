@@ -11,6 +11,8 @@ namespace App {
     cell?: HTMLElement | null; inTable?: boolean; link?: HTMLElement | null; collapsed?: boolean;
     /** the caret is in a footnote or endnote (App.notes) */
     note?: boolean;
+    /** an equation is being edited (App.equations.info()) */
+    eq?: { span: HTMLElement; linear: boolean; nor: boolean; display: boolean; sel: boolean } | null;
   }
   export let state: EditorState;   // set on every selection change (undefined until the editor starts)
   const U = App.util, Sel = App.sel;
@@ -69,7 +71,7 @@ namespace App {
       host.addEventListener('cut', (e) => this.onCopy(e, true));
       host.addEventListener('contextmenu', (e) => this.onContextMenu(e));
       host.addEventListener('compositionstart', () => { if (App.format) App.format.setComposing(true); });
-      host.addEventListener('compositionend', () => { if (App.format) App.format.setComposing(false); });
+      host.addEventListener('compositionend', (e) => { if (App.format) App.format.setComposing(false); if (App.equations) App.equations.onCompositionEnd(e); });
       el.addEventListener('dragstart', () => { this._dragInternal = true; });
       el.addEventListener('dragend', () => { this._dragInternal = false; });
       el.addEventListener('drop', (e) => this.onDrop(e));
@@ -127,6 +129,7 @@ namespace App {
         case 'formatItalic': e.preventDefault(); App.commands.exec('italic'); return;
         case 'formatUnderline': e.preventDefault(); App.commands.exec('underline'); return;
       }
+      if (App.equations && App.equations.onBeforeInput(e)) return; // typing in an equation (equations.ts)
       if (App.format) App.format.beforeTyping(e.inputType || ''); // formatting picked with only a caret goes to what is typed there
       if (App.tables && App.tables.onBeforeInput(e)) return; // over a selected block of table cells
       if (App.track && App.track.beforeInput(e)) { // Track Changes: typing becomes <ins>/<del>
@@ -154,6 +157,7 @@ namespace App {
       const mod = App.isMac ? e.metaKey : e.ctrlKey;
       if (e.key === 'Shift' && e.ctrlKey && !e.altKey && !e.metaKey) { this._dirKey = e.code; return; }
       this._dirKey = null;
+      if (App.equations && App.equations.handleKey(e)) return; // the keys in an equation being edited
       if (App.shapes && App.shapes.handleKey(e)) return;
       if (App.images && App.images.handleKey(e)) return;
       if (App.columns) App.columns.onKey(e); // at a page edge in columns: the paragraph whole again first
@@ -254,13 +258,14 @@ namespace App {
         pre.deleteContents();
         // deleting "1." leaves an empty text node (and maybe empty formatting wrappers): an empty paragraph needs its
         // <br>, or the list item collapses to nothing and what is typed next lands in the paragraph above
-        if (!b.textContent.length && !b.querySelector('br,img,.shape,.fld-page,.fld-pages,.fld-seq,.fld-ref')) { b.textContent = ''; b.appendChild(document.createElement('br')); }
+        if (!b.textContent.length && !b.querySelector('br,img,.shape,.eq,.fld-page,.fld-pages,.fld-seq,.fld-ref')) { b.textContent = ''; b.appendChild(document.createElement('br')); }
         Sel.caretStart(b);
         App.format.list(type, style);
       });
     },
 
     onPaste(e) {
+      if (App.equations && App.equations.onPaste(e)) return; // into an equation being edited
       const root = this.activeRoot();
       if (!root.contains(e.target) && e.target !== root) return;
       e.preventDefault();
@@ -285,6 +290,7 @@ namespace App {
     },
 
     onCopy(e, cut) {
+      if (App.equations && App.equations.onCopy(e, cut)) return; // part of an equation being edited
       const r = Sel.get();
       if (!r || r.collapsed) return;
       if (App.tables && App.tables.copyBlock(e, cut)) return; // a selected block of table cells: copied as a table
@@ -320,7 +326,7 @@ namespace App {
       if (review) App.review.cleanCopy(div); // copy the text as it reads with all changes accepted
       e.preventDefault();
       e.clipboardData.setData('text/html', '<meta charset="utf-8">' + App.sanitize.OWN + div.innerHTML);
-      e.clipboardData.setData('text/plain', review ? App.review.finalText(div) : window.getSelection().toString());
+      e.clipboardData.setData('text/plain', review || div.querySelector('span.eq') ? App.review.finalText(div) : window.getSelection().toString()); // equations as linear text
       if (cut) this.change(() => (App.track && App.track.active() ? App.track.deleteRange(r.cloneRange(), 'forward') : exec('delete')));
     },
 
@@ -394,6 +400,7 @@ namespace App {
       const r = Sel.get();
       if (!r) return;
       Sel.saved = r.cloneRange();
+      if (App.equations) App.equations.onSelection(r); // moved away from an equation being edited: it is left
       if (App.format) App.format.caretMoved(r);
       const img = App.images && App.images.selected;
       if (img) {
@@ -447,13 +454,14 @@ namespace App {
       st.inTable = !!st.cell;
       st.link = Sel.closest(r.startContainer, 'a');
       st.collapsed = r.collapsed;
+      st.eq = App.equations ? App.equations.info() : null;
       if (App.format) App.format.overlay(st, r); // formatting picked with only a caret, for the text typed there next
       return st;
     },
 
     /* ---------------- content helpers ---------------- */
     isEmptyBlock(b) {
-      return !b.textContent.replace(/[​\n]/g, '').length && !b.querySelector('img,hr,table,.page-break,.shape');
+      return !b.textContent.replace(/[​\n]/g, '').length && !b.querySelector('img,hr,table,.page-break,.shape,.eq');
     },
 
     /** Convert block content to inline nodes separated by <br> (used when pasting blocks into a cell/list item). */
@@ -544,7 +552,7 @@ namespace App {
       // a split can leave a paragraph holding only an empty text node: give it a line break so it keeps its height
       [block, last, after].forEach((b) => {
         if (!b.isConnected || !/^(P|H[1-6]|LI|TD|TH|PRE|BLOCKQUOTE)$/.test(b.tagName)) return;
-        if (!b.textContent.length && !b.querySelector('img,br,table,hr,ul,ol,.page-break,.fld-page,.fld-pages,.fld-seq,.fld-ref,.shape')) { b.textContent = ''; b.appendChild(document.createElement('br')); }
+        if (!b.textContent.length && !b.querySelector('img,br,table,hr,ul,ol,.page-break,.fld-page,.fld-pages,.fld-seq,.fld-ref,.shape,.eq')) { b.textContent = ''; b.appendChild(document.createElement('br')); }
       });
       Sel.caret(caret.node, caret.offset);
       if (caret.node.lastChild && caret.offset === caret.node.childNodes.length && caret.node.lastChild.nodeName === 'BR') Sel.caret(caret.node, caret.offset - 1);
@@ -599,6 +607,7 @@ namespace App {
         if (App.captions) App.captions.fixIds(root); // one id, one element (what cross-references point to)
         if (App.sections) App.sections.check(); // a deleted section break leaves its headers to the section after it
         if (App.pictures) App.pictures.adopt(root); // loose <img> → picture objects (Word-like pictures)
+        if (App.equations) { App.equations.tidy(root); if (this.activeRoot() !== root) App.equations.tidy(this.activeRoot()); } // display or inline equations
         if (App.review) App.review.tidy(root);
         if (App.comments) App.comments.gc();
         if (!root.firstChild) root.innerHTML = '<p><br></p>';
@@ -631,7 +640,7 @@ namespace App {
         b.after(c);
         c.after(after);
         if (b.getAttribute('dir') && !c.getAttribute('dir') && /^(UL|OL|TABLE)$/.test(c.tagName)) c.setAttribute('dir', b.getAttribute('dir'));
-        const empty = (x) => !x.textContent.replace(/[\u200B\s]/g, '').length && !x.querySelector('img,table,hr,ul,ol,.page-break,.shape');
+        const empty = (x) => !x.textContent.replace(/[\u200B\s]/g, '').length && !x.querySelector('img,table,hr,ul,ol,.page-break,.shape,.eq');
         if (empty(b)) b.remove();
         if (empty(after)) after.remove();
       }
@@ -664,6 +673,7 @@ namespace App {
       if (App.images) App.images.deselect();
       if (App.sections) App.sections.remember(); // the section breaks of this document (not deleted ones of the last)
       this.normalize();
+      if (App.equations) App.equations.tidy(this.el, true); // equations drawn again from their data
       if (App.tableStyles) App.tableStyles.decorateAll(this.el);
     },
     text() {
@@ -673,7 +683,7 @@ namespace App {
       const tail = notes.innerText || '', i = tail ? all.lastIndexOf(tail) : -1;
       return i >= 0 ? all.slice(0, i) : all;
     },
-    isBlank() { return !this.text().trim() && !this.el.querySelector('img,table,hr,.shape'); },
+    isBlank() { return !this.text().trim() && !this.el.querySelector('img,table,hr,.shape,.eq'); },
   };
   export const editor = Editor;
 }

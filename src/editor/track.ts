@@ -147,7 +147,7 @@ namespace App {
       before.setStart(anc, 0);
       before.setEndBefore(node);
       const fb = before.extractContents();
-      const has = (f) => f.textContent.length || f.querySelector('img,br,.fld-page,.fld-pages');
+      const has = (f) => f.textContent.length || f.querySelector('img,br,.fld-page,.fld-pages,.eq');
       if (has(fb)) { const a = anc.cloneNode(false); a.appendChild(fb); p.insertBefore(a, anc); }
       if (has(fa)) { const a = anc.cloneNode(false); a.appendChild(fa); p.insertBefore(a, anc.nextSibling); }
       R.unwrap(anc);
@@ -159,7 +159,7 @@ namespace App {
         const all = Array.from(root.querySelectorAll('ins, del, span.cmt'));
         for (const e of all) {
           if (!e.isConnected) continue;
-          if (!e.textContent.length && !e.querySelector('img,br,.fld-page,.fld-pages')) { e.remove(); continue; }
+          if (!e.textContent.length && !e.querySelector('img,br,.fld-page,.fld-pages,.eq')) { e.remove(); continue; }
           if (e.tagName !== 'SPAN' && e.querySelector('p,h1,h2,h3,h4,h5,h6,li,ul,ol,table,div,blockquote,pre,hr')) { R.unwrap(e); continue; }
           let p = e.previousSibling;
           while (p && p.nodeType === 3 && !p.data.length) { const x = p.previousSibling; p.remove(); p = x; }
@@ -185,6 +185,7 @@ namespace App {
     finalText(el) {
       const c = el.cloneNode(true);
       R.cleanCopy(c);
+      if (App.equations) App.equations.asText(c); // equations as Word's linear format
       App.layout.stripArtifacts(c);
       const host = U.el('div', { class: 'doc', style: { position: 'fixed', left: '-99999px', top: '0', width: (el.offsetWidth || 600) + 'px' } });
       host.appendChild(c);

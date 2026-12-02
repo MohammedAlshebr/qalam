@@ -40,7 +40,7 @@ namespace App {
         const map = [];
         let text = '';
         const tw = document.createTreeWalker(blk, NodeFilter.SHOW_TEXT, {
-          acceptNode: (n) => { for (let p = n.parentNode; p && p !== blk; p = p.parentNode) if (BLOCK_TAGS.has((p as HTMLElement).tagName) && Sel.isLeafBlock(p)) return 2; return 1; },
+          acceptNode: (n) => { for (let p = n.parentNode; p && p !== blk; p = p.parentNode) if ((BLOCK_TAGS.has((p as HTMLElement).tagName) && Sel.isLeafBlock(p)) || ((p as Element).classList && (p as Element).classList.contains('eq'))) return 2; return 1; }, // equations' drawing isn't text
         });
         let n;
         while ((n = tw.nextNode())) { map.push({ node: n, start: text.length }); text += n.data; }

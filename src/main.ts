@@ -12,6 +12,7 @@ namespace App {
     App.track.init();
     App.comments.init();
     App.shapes.init();
+    App.equations.init();
     App.ink.init();
     App.tableSelect.init();
     App.mobile.init(); // a phone: Word-style phone layout and Mobile View (ui/mobile.ts), before the first layout
