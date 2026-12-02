@@ -54,7 +54,7 @@ namespace App {
   /** Combining accents (as OMML stores them) → the spacing characters drawn above or below the base. */
   const ACC_DRAW: Record<string, string> = {
     '\u0300': '`', '\u0301': '´', '\u0302': 'ˆ', '\u0303': '˜', '\u0304': '¯', '\u0305': '‾', '\u0306': '˘', '\u0307': '˙', '\u0308': '¨',
-    '\u030C': 'ˇ', '\u033F': '‗', '\u20D0': '↼', '\u20D1': '⇀', '\u20D6': '←', '\u20D7': '→', '\u20DB': '\u20DB', '\u20E1': '↔', '\u0311': '⌢',
+    '\u030C': 'ˇ', '\u033F': '‾', '\u20D0': '↼', '\u20D1': '⇀', '\u20D6': '←', '\u20D7': '→', '\u20DB': '\u20DB', '\u20E1': '↔', '\u0311': '⌢',
   };
   /** Accents that stretch over a longer base. */
   const ACC_STRETCH = new Set(['\u0302', '\u0303', '\u030C', '\u0305', '\u033F', '\u20D6', '\u20D7', '\u20E1', '\u20D0', '\u20D1', '\u0304']);
@@ -216,8 +216,10 @@ namespace App {
       case 'func': return mk('mrow', { class: 'eq-func' }, R(0), mk('mo', { lspace: '0', rspace: '0.1667em' }, '\u2061'), R(1));
       case 'acc': {
         const c = o.chr || '\u0302', base = A[0], wide = base.length > 1 || (base.length === 1 && isStruct(base[0]));
-        const draw = ACC_DRAW[c] || c;
-        return mk('mover', { accent: 'true' }, R(0), mk('mo', { class: 'eq-acc', stretchy: wide && ACC_STRETCH.has(c) ? 'true' : 'false', lspace: '0', rspace: '0', 'data-acc': c }, draw));
+        const draw = ACC_DRAW[c] || c, stretch = wide && ACC_STRETCH.has(c) ? 'true' : 'false';
+        const mark = () => mk('mo', { class: 'eq-acc', stretchy: stretch, lspace: '0', rspace: '0', 'data-acc': c }, draw);
+        if (c === '\u033F') return mk('mrow', { class: 'eq-dbar' }, R(0)); // a double bar: drawn as a double line (doc-styles), which every engine places alike
+        return mk('mover', { accent: 'true' }, R(0), mark());
       }
       case 'bar': return o.pos === 'top'
         ? mk('mover', null, R(0), mk('mo', { stretchy: 'true', lspace: '0', rspace: '0' }, '‾'))

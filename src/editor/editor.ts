@@ -455,6 +455,11 @@ namespace App {
       st.link = Sel.closest(r.startContainer, 'a');
       st.collapsed = r.collapsed;
       st.eq = App.equations ? App.equations.info() : null;
+      if (st.eq) { // the equation's own size and math styles
+        st.fontSize = Math.round(parseFloat(getComputedStyle(st.eq.span).fontSize) * 0.75 * 2) / 2;
+        st.bold = App.equations.styleState('b');
+        st.italic = App.equations.styleState('i');
+      }
       if (App.format) App.format.overlay(st, r); // formatting picked with only a caret, for the text typed there next
       return st;
     },

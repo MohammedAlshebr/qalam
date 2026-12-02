@@ -288,6 +288,11 @@ body.view-web #workspace { background: var(--page-color); }
 @keyframes eq-blink { 50% { opacity: 0; } }
 #overlay .eq-sel { position: absolute; background: rgba(0, 120, 215, .28); }
 #overlay .eq-sel.ph { background: rgba(0, 120, 215, .16); }
+#overlay .eq-opt { position: absolute; width: 14px !important; min-height: 16px; padding: 0; border: 1px solid rgba(0, 0, 0, .18); border-inline-start: none; border-radius: 0 3px 3px 0;
+  background: #ececec; color: #444; pointer-events: auto; cursor: default; display: flex; align-items: center; justify-content: center; }
+#overlay .eq-opt:hover { background: #dcdcdc; }
+#overlay .eq-opt .ic { width: 11px; height: 11px; }
+body.phone #overlay .eq-opt { width: 26px !important; }
 #docroot.eq-editing [contenteditable="true"], #docroot.eq-editing [contenteditable="true"] :is(td, th) { caret-color: transparent; }
 /* Insert › Equation's gallery of built-in equations */
 .eq-gal { display: flex; flex-direction: column; gap: 2px; width: 380px; max-height: min(62vh, 560px); overflow-y: auto; padding: 2px 0; }
@@ -296,6 +301,23 @@ body.view-web #workspace { background: var(--page-color); }
 .eq-gal-name { font-size: 12px; font-weight: 600; padding: 3px 8px; background: var(--hover); border-radius: 3px 3px 0 0; }
 .eq-gal-prev { display: block; padding: 8px 10px 10px; text-align: center; font-family: "Cambria Math", "STIX Two Math", math; font-size: 16px; color: #000; background: #fff; border-radius: 0 0 3px 3px; overflow: hidden; }
 .eq-gal-prev math { font-family: inherit; }
+/* the Equation tab: the Symbols gallery in the ribbon, its More panel (Word's symbol sets), and the Structures' galleries */
+.rgallery.eqsym .gal-list { width: 340px; }
+.eqsym .gal-item.eqsym-item { width: 28px; height: 22px; padding: 0; border-radius: 3px; font: 15px "Cambria Math", "STIX Two Math", math; line-height: 1; }
+#ribbon.compact .rgallery.eqsym .gal-list { width: 252px; }
+.eq-sympanel { width: 420px; max-width: calc(96vw - 12px); padding: 0 6px 6px; }
+.eq-symhead { position: sticky; top: 0; background: var(--menu-bg); padding: 6px 2px; z-index: 1; }
+.eq-symcat { font: inherit; font-size: 13px; padding: 3px 6px; border: 1px solid var(--sep); border-radius: 4px; background: var(--ribbon-bg); color: var(--fg); }
+.eq-symgrid { display: grid; grid-template-columns: repeat(auto-fill, 32px); gap: 2px; max-height: min(52vh, 420px); overflow-y: auto; }
+.eq-sym, .eq-sitem { border: 1px solid transparent; border-radius: 4px; background: none; color: var(--fg); padding: 0; cursor: pointer; }
+.eq-sym { height: 32px; font: 18px "Cambria Math", "STIX Two Math", math; }
+.eq-sym:hover, .eq-sitem:hover, .eq-sym:focus-visible, .eq-sitem:focus-visible { background: var(--hover); border-color: var(--sep); }
+.eq-sgal { width: 436px; max-width: calc(96vw - 12px); max-height: min(70vh, 640px); overflow-y: auto; padding: 0 4px 6px; }
+.eq-sgal .mhead { position: sticky; top: 0; background: var(--menu-bg); z-index: 1; }
+.eq-sgrid { display: flex; flex-wrap: wrap; gap: 4px; padding: 2px 6px 8px; }
+.eq-sitem { min-width: 56px; min-height: 52px; padding: 4px 8px; display: flex; align-items: center; justify-content: center; font: 18px "Cambria Math", "STIX Two Math", math; }
+.eq-sitem math { font-family: inherit; }
+.eq-sitem mspace.eq-ph, .eq-gal-prev mspace.eq-ph { border: 1px dotted currentColor; }
 .img-overlay { position: absolute; outline: 1.5px solid var(--accent); pointer-events: none; }
 /* Word's table move handle at a table's top start corner: selects the table (table-select.ts) */
 .tbl-handle { position: absolute; display: none; box-sizing: border-box; border: 1px solid #8a8a8a; background: #fff; color: #3b3b3b; cursor: move; pointer-events: auto; }
@@ -784,6 +806,10 @@ body.phone #m-sheet[hidden] { display: none; }
 .m-sheet-body .gal-list::-webkit-scrollbar { display: none; }
 .m-sheet-body .gal-item { width: 96px; height: 76px; border: 1px solid var(--sep); border-radius: 12px; }
 .m-sheet-body .tgal .gal-item { width: 72px; height: 60px; }
+.m-sheet-body .eqsym .gal-item.eqsym-item { width: 48px; height: 48px; font-size: 22px; border-radius: 10px; }
+body.phone .eq-sym { height: 44px; font-size: 22px; } body.phone .eq-symgrid { grid-template-columns: repeat(auto-fill, 44px); }
+body.phone .eq-sitem { min-width: 64px; min-height: 56px; font-size: 18px; }
+body.phone .eq-sympanel, body.phone .eq-sgal, body.phone .eq-gal { width: auto; }
 .m-sheet-body .gal-nav { border: none; }
 .m-sheet-body .gal-nav .gal-scroll:not(.gal-more) { display: none; }
 .m-sheet-body .gal-more { width: 44px; border-radius: 12px; background: var(--chrome-bg); }

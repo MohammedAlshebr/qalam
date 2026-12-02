@@ -310,6 +310,19 @@ namespace App {
         { cmd: 'tableBorders', size: 'big', menu: () => [{ label: t('tb.all'), icon: 'borderAll', action: () => App.commands.exec('tableBorders', true) }, { label: t('tb.none'), icon: 'borderNone', action: () => App.commands.exec('tableBorders', false) }] },
       ] },
     ] },
+    // Word's Equation tab while an equation is edited: Tools, Symbols (Word's sets, Basic Math first) and Structures
+    { id: 'eqTab', label: 'tab.equation', contextual: (s) => !!s.eq, autoSelect: true, groups: [
+      { id: 'eqTools', label: 'grp.tools', items: [
+        { cmd: 'equation', size: 'big', split: true, menu: equationMenu },
+        { type: 'col', items: [{ cmd: 'eqProfessional', label: true }, { cmd: 'eqLinear', label: true }, { cmd: 'eqNormalText', label: true }] },
+      ] },
+      { id: 'eqSymbols', label: 'grp.symbols', items: [
+        { type: 'gallery', cmd: 'eqSymbol', cls: 'eqsym', items: () => App.equations.symbolItems(), key: () => App.prefs.get('eqSymCat', 'basic'),
+          more: () => [{ type: 'custom', el: App.equations.symbolPanel() }], moreTip: 'eq.moreSymbols' },
+      ] },
+      { id: 'eqStructures', label: 'grp.structures', items: ['fraction', 'script', 'radical', 'integral', 'largeOp', 'bracket', 'function', 'accent', 'limitLog', 'operator', 'matrix']
+        .map((id) => ({ cmd: 'eq' + id[0].toUpperCase() + id.slice(1), size: 'big', menu: () => [{ type: 'custom', el: App.equations.structGallery(id) }] })) },
+    ] },
     { id: 'tableTab', label: 'tab.tableLayout', contextual: (s) => !!s.inTable && !s.hf, groups: [
       { id: 'tableSel', label: 'grp.table', items: [{ cmd: 'tableSelect', size: 'big', menu: () => [it('selectCell'), it('selectCol'), it('selectRow'), it('selectTable')] }] },
       { id: 'rowsCols', label: 'grp.rowsCols', items: [

@@ -198,7 +198,13 @@ namespace App {
 .doc .eq mspace.eq-ph { border: 1px dotted #7f7f7f; }
 .doc .eq .eq-hint::before { content: attr(data-hint); color: #7f7f7f; }
 .doc .eq .eq-box { border: 1px solid; padding: 0.12em 0.18em; }
+.doc .eq .eq-dbar { border-top: 0.2em double; padding-top: 0.08em; }
+/* WebKit (Safari, the iPhone) puts a MathML accent too high above a letter: it comes down to it (equations.ts sets eq-wk) */
+.eq-wk .doc .eq mo.eq-acc[stretchy="false"] { margin-bottom: -0.32em; }
+.eq-wk .doc .eq mo.eq-acc[stretchy="false"]:is([data-acc="\u20D6"], [data-acc="\u20D7"], [data-acc="\u20E1"], [data-acc="\u20D0"], [data-acc="\u20D1"]) { margin-bottom: -0.12em; }
 .doc :is(p, h1, h2, h3, h4, h5, h6, li, td, th):has(.eq[data-mode="display"]) { text-align: center !important; }
+.doc :is(p, h1, h2, h3, h4, h5, h6, li, td, th):has(.eq[data-mode="display"][data-jc="left"]) { text-align: left !important; }
+.doc :is(p, h1, h2, h3, h4, h5, h6, li, td, th):has(.eq[data-mode="display"][data-jc="right"]) { text-align: right !important; }
 @media print { .doc .eq .eq-hint::before { content: none; } .doc .eq mspace.eq-ph { border-color: transparent; } }
 /* a selected block of table cells (tables.ts): the cells are tinted, the text highlight in the table is hidden */
 .doc table.q-cellsel-on ::selection { background: transparent; }

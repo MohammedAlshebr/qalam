@@ -26,7 +26,8 @@ namespace App {
   let anchor: number = null;        // the other end of a selection, in pos.arg (null: nothing selected)
   let goalX: number = null;         // where Up and Down aim (client x) while they repeat
   let nor = false;                  // Normal Text (the Equation tab): what is typed is text, not maths
-  let ui: { caret: HTMLElement; sel: HTMLElement } = null;
+  let typeStyle: string = undefined; // Bold / Italic picked with nothing selected: the math style of what is typed next
+  let ui: { caret: HTMLElement; sel: HTMLElement; opt: HTMLButtonElement } = null;
 
   const BLOCK_RE = /^(P|H[1-6]|LI|TD|TH|BLOCKQUOTE|PRE|DIV|DD|DT|CAPTION|FIGCAPTION)$/;
   /** The paragraph (or cell, or text of a shape) an equation is in. */
@@ -89,8 +90,13 @@ namespace App {
   function ensureUI() {
     if (ui) return ui;
     const ov = document.getElementById('overlay');
-    ui = { sel: el('div', { class: 'eq-sel', hidden: true }), caret: el('div', { class: 'eq-caret', hidden: true }) };
-    ov.append(ui.sel, ui.caret);
+    // Word's handle at the end of the equation being edited: its options (Professional, Linear, inline or display…)
+    const opt = el('button', { class: 'eq-opt', hidden: true, html: App.icon('chevDown'), 'aria-label': t('eq.options') }) as HTMLButtonElement;
+    opt.dataset.tip = t('eq.options');
+    opt.addEventListener('mousedown', (e) => { e.preventDefault(); e.stopPropagation(); });
+    opt.addEventListener('click', (e) => { e.stopPropagation(); if (here()) App.ui.menu(Q.optionsMenu(), opt); });
+    ui = { sel: el('div', { class: 'eq-sel', hidden: true }), caret: el('div', { class: 'eq-caret', hidden: true }), opt };
+    ov.append(ui.sel, ui.caret, opt);
     return ui;
   }
   const docBox = (r: { left: number; top: number; right: number; bottom: number }) => {
@@ -176,7 +182,11 @@ namespace App {
   /** Draw the caret and the selection over the page (or the placeholder the caret is in, highlighted as in Word). */
   function paint() {
     const u = ensureUI();
-    if (!span || !span.isConnected || !view || !pos) { u.caret.hidden = u.sel.hidden = true; return; }
+    if (!span || !span.isConnected || !view || !pos) { u.caret.hidden = u.sel.hidden = u.opt.hidden = true; return; }
+    const zr = span.getBoundingClientRect();
+    Object.assign(u.opt.style, docBox({ left: zr.right + 1, top: zr.top - 1, right: zr.right + 1, bottom: zr.bottom + 1 }));
+    u.opt.style.width = '';
+    u.opt.hidden = false;
     const s = selRange(), row = view.rows.get(pos.arg);
     let box: { left: number; top: number; right: number; bottom: number } = null;
     if (s && row) {
@@ -256,6 +266,35 @@ namespace App {
     anchor = null;
   }
 
+  /** The places a position lies in, from the equation's own argument down to it: each argument with the index there
+   *  (of the structure the position is in, or the position itself at the end). */
+  function chainOf(p: Pos): { arg: EqArg; i: number }[] {
+    const out = [{ arg: p.arg, i: p.i }];
+    for (let a = p.arg, par = parents.get(a); par; a = par.pa, par = parents.get(a)) out.unshift({ arg: par.pa, i: par.pi });
+    return out;
+  }
+  /** A selection from one place to another, as a drag makes it: in the innermost argument holding both, with a structure
+   *  that either end is inside of taken whole. */
+  function selectBetween(p0: Pos, p1: Pos) {
+    const c0 = chainOf(p0), c1 = chainOf(p1);
+    let L = 0;
+    while (L + 1 < c0.length && L + 1 < c1.length && c0[L + 1].arg === c1[L + 1].arg) L++;
+    const arg = c0[L].arg, deep0 = L < c0.length - 1, deep1 = L < c1.length - 1;
+    let a = c0[L].i, b = c1[L].i;
+    if (deep0 && deep1 && a === b) b = a + 1; // two arguments of the same structure: all of it
+    else if (b >= a) { if (deep1) b += 1; } else if (deep0) a += 1;
+    anchor = a === b ? null : a;
+    pos = { arg, i: b };
+  }
+  /** The first empty argument in atoms, in reading order (where the caret goes after a structure is put in). */
+  function firstEmpty(atoms: EqArg): EqArg | null {
+    for (const a of atoms) {
+      if (!isS(a)) continue;
+      for (const k of navArgs(a)) { const x = a.a[k]; if (!x.length) return x; const y = firstEmpty(x); if (y) return y; }
+    }
+    return null;
+  }
+
   /* ---------------- changes ---------------- */
   /** Make a change to the equation: an undo step (typing is grouped into one), drawn again, the page laid out again. */
   function edit(fn: () => void, typing = false) {
@@ -300,7 +339,7 @@ namespace App {
       else if (c === "'") c = '′';
       const cc = c, ends = !/[\p{L}\\]/u.test(cc); // a character that ends a \name
       if (!linear && L.buildsAfter(cc)) edit(() => { delSel(); if (ends) L.autoCorrect(pos); L.buildUp(pos, 'op'); });
-      edit(() => { delSel(); if (ends) L.autoCorrect(pos); put([EM.ch(cc)]); L.autoCorrectPair(pos); }, true);
+      edit(() => { delSel(); if (ends) L.autoCorrect(pos); put([EM.ch(cc, typeStyle)]); L.autoCorrectPair(pos); }, true);
     }
   }
   /** Backspace: the character before the caret goes; a structure is selected first and goes with the next Backspace, as
@@ -406,10 +445,13 @@ namespace App {
     host.setAttribute('autocapitalize', 'off');
   }
 
+  let holding = false; // a command works on the whole equation: the selection around it doesn't end the editing
+
   /** Is the equation still being edited? The document's selection may have moved before its selectionchange event came
    *  (a script, a command, a phone), so this checks it now; the selection away from the equation ends the editing. */
   function here(): boolean {
     if (!span) return false;
+    if (holding) return true;
     if (!span.isConnected || !view) { Q.exit(null, true); return false; }
     const r = Sel.get();
     if (r && !beside(r)) { Q.exit(null, true); return false; }
@@ -458,6 +500,11 @@ namespace App {
       if (!arg) return null;
       const sp = Q.make(arg, src.getAttribute('data-mode') === 'display');
       if (src.hasAttribute('data-linear')) sp.setAttribute('data-linear', '1');
+      const st = document.createElement('span'); // its size, colour and highlight (Home tab), checked
+      st.style.cssText = src.getAttribute('style') || '';
+      ['font-size', 'color', 'background-color'].forEach((k) => { const v = st.style.getPropertyValue(k); if (v) sp.style.setProperty(k, v); });
+      const jc = src.getAttribute('data-jc');
+      if (sp.getAttribute('data-mode') === 'display' && /^(left|right|center)$/.test(jc || '')) sp.setAttribute('data-jc', jc);
       return sp;
     },
     /** After every change (App.editor.normalize): a display equation that got text beside it becomes inline, as in Word;
@@ -465,7 +512,7 @@ namespace App {
     tidy(rootEl: Element, all?: boolean) {
       rootEl.querySelectorAll<HTMLElement>('span.eq').forEach((sp) => {
         let again = all || !sp.firstElementChild;
-        if (sp.getAttribute('data-mode') === 'display' && !alone(sp)) { sp.removeAttribute('data-mode'); again = true; }
+        if (sp.getAttribute('data-mode') === 'display' && !alone(sp)) { sp.removeAttribute('data-mode'); sp.removeAttribute('data-jc'); again = true; }
         if (!again) return;
         if (sp === span) { redraw(); paintSoon(); } else Q.draw(sp);
       });
@@ -498,12 +545,12 @@ namespace App {
     exit(where?: 'before' | 'after' | null, silent?: boolean) {
       const sp = span;
       if (!sp) return;
-      span = root = view = pos = null; anchor = goalX = null; nor = false;
+      span = root = view = pos = null; anchor = goalX = null; nor = false; typeStyle = undefined;
       parents.clear();
       sp.classList.remove('eq-on');
       document.getElementById('docroot').classList.remove('eq-editing');
       typingAid(true);
-      if (ui) ui.caret.hidden = ui.sel.hidden = true;
+      if (ui) ui.caret.hidden = ui.sel.hidden = ui.opt.hidden = true;
       if (where && sp.isConnected) {
         const r = document.createRange();
         if (where === 'before') r.setStartBefore(sp); else r.setStartAfter(sp);
@@ -514,7 +561,7 @@ namespace App {
     },
     /** The document's selection moved: away from the equation, editing it ends. */
     onSelection(r: Range) {
-      if (!span) return;
+      if (!span || holding) return;
       if (!span.isConnected) { Q.exit(null, true); return; }
       if (!beside(r)) Q.exit();
     },
@@ -674,11 +721,23 @@ namespace App {
     onMouseDown(e: MouseEvent) {
       if (e.button !== 0) return;
       const t0 = e.target as Element;
+      if (t0 && t0.closest && t0.closest('.eq-opt')) return; // the equation's handle
       const sp = t0 && t0.closest ? (t0.closest('span.eq') as HTMLElement) : null;
       if (!sp || !E().activeRoot().contains(sp) || (sp.closest('.shape') && !sp.closest('.shape.editing'))) { if (span) Q.exit(null); return; }
       e.preventDefault();
       e.stopPropagation();
       Q.enter(sp, { x: e.clientX, y: e.clientY });
+      if (e.shiftKey && pos) return;
+      // dragging selects, as in Word: from where the button went down to where the pointer is
+      const p0 = { arg: pos.arg, i: pos.i };
+      const move = (ev: MouseEvent) => {
+        if (!span || !view) return;
+        selectBetween(p0, hitArg(root, ev.clientX, ev.clientY));
+        paint();
+      };
+      const up = () => { document.removeEventListener('mousemove', move, true); document.removeEventListener('mouseup', up, true); E().updateState(); };
+      document.addEventListener('mousemove', move, true);
+      document.addEventListener('mouseup', up, true);
     },
 
     /* ---- inserting ---- */
@@ -699,6 +758,145 @@ namespace App {
       });
       if (sp && sp.isConnected) Q.enter(sp, 'end');
     },
+    /** A structure (or anything from a gallery) at the caret, as in Word: a selection goes into its main argument (the
+     *  numerator, the base, what is under the root…), and the caret into its first empty one. Outside an equation, a new
+     *  equation holding it. */
+    insertAtoms(atoms: EqArg) {
+      if (!here()) {
+        Q.insertNew(atoms);
+        if (!here()) return;
+        const x = firstEmpty(root);
+        if (x) { pos = { arg: x, i: 0 }; anchor = null; paint(); E().updateState(); }
+        return;
+      }
+      if (span.hasAttribute('data-linear')) { edit(() => put(EM.chars(App.eqLinear.toLinear(atoms)))); return; } // Linear: its linear text
+      edit(() => {
+        const s = selRange();
+        if (s && atoms.length === 1 && isS(atoms[0])) {
+          const st = atoms[0] as EqStruct, k = EM.MAIN[st.k];
+          if (k != null && st.a[k] && !st.a[k].length) st.a[k] = pos.arg.slice(s.a, s.b);
+        }
+        put(atoms);
+        const x = firstEmpty(atoms);
+        if (x) pos = { arg: x, i: 0 };
+      });
+    },
+    insertTemplate(id: string) {
+      for (const c of App.eqData.STRUCTS) for (const sec of c.sections) { const tp = sec.items.find((x) => x.id === id); if (tp) { Q.insertAtoms(tp.eq()); return; } }
+    },
+    insertSymbol(c: string) {
+      if (!c) return;
+      if (!here()) { Q.insertNew(EM.chars(c)); return; }
+      edit(() => put([EM.ch(c, nor ? 'n' : undefined)]), true);
+    },
+    /** A gallery of Word's structures (the Equation tab's Fraction, Script, Radical… buttons): sections of templates,
+     *  each drawn as it will look. */
+    structGallery(id: string): HTMLElement {
+      const cat = App.eqData.STRUCTS.find((x) => x.id === id);
+      const box = el('div', { class: 'eq-sgal' });
+      const lang = App.i18n.lang;
+      if (!cat) return box;
+      cat.sections.forEach((sec) => {
+        box.appendChild(el('div', { class: 'mhead', text: sec.name[lang] || sec.name.en }));
+        const grid = el('div', { class: 'eq-sgrid' });
+        sec.items.forEach((tp) => {
+          const name = tp.name[lang] || tp.name.en;
+          const b = el('button', { class: 'eq-sitem', title: name, 'aria-label': name, dir: 'ltr', onmousedown: prevent, onclick: () => { App.ui.closeAll(); App.commands.exec('eqStruct', tp.id); } });
+          b.appendChild(EM.render(tp.eq(), { display: true }).math);
+          grid.appendChild(b);
+        });
+        box.appendChild(grid);
+      });
+      return box;
+    },
+    /** The Symbols gallery's buttons (the category picked last, Word's Basic Math at first). */
+    symbolItems(): HTMLElement[] {
+      const cat = App.eqData.SYMBOLS.find((x) => x.id === App.prefs.get('eqSymCat', 'basic')) || App.eqData.SYMBOLS[0];
+      return Array.from(cat.chars).map((c) => el('button', { class: 'gal-item eqsym-item', text: c, title: c, 'aria-label': c, onmousedown: prevent, onclick: () => App.commands.exec('eqSymbol', c) }));
+    },
+    /** All of a category's symbols, with Word's list of categories at the top (the gallery's More button). */
+    symbolPanel(): HTMLElement {
+      const lang = App.i18n.lang, grid = el('div', { class: 'eq-symgrid' });
+      const pick = el('select', { class: 'eq-symcat', 'aria-label': t('eq.symbolSet') }) as HTMLSelectElement;
+      App.eqData.SYMBOLS.forEach((c) => pick.appendChild(el('option', { value: c.id, text: c.name[lang] || c.name.en })));
+      const fill = () => {
+        const cat = App.eqData.SYMBOLS.find((x) => x.id === pick.value) || App.eqData.SYMBOLS[0];
+        grid.replaceChildren(...Array.from(cat.chars).map((c) => el('button', { class: 'eq-sym', text: c, title: c, 'aria-label': c, onmousedown: prevent, onclick: () => { App.ui.closeAll(); App.commands.exec('eqSymbol', c); } })));
+      };
+      pick.value = App.prefs.get('eqSymCat', 'basic');
+      if (!pick.value) pick.value = 'basic';
+      pick.addEventListener('change', () => { App.prefs.set('eqSymCat', pick.value); fill(); App.ribbon.update(true); });
+      fill();
+      return el('div', { class: 'eq-sympanel' }, el('div', { class: 'eq-symhead' }, pick), grid);
+    },
+    /** The handle's menu, as Word's: Professional or Linear, Change to Inline or Display, and a display equation's
+     *  Justification. */
+    optionsMenu(): MenuItem[] {
+      const linear = span.hasAttribute('data-linear'), display = span.getAttribute('data-mode') === 'display';
+      const jc = span.getAttribute('data-jc') || 'centerGroup';
+      const items: MenuItem[] = [
+        { label: t('eq.professional'), icon: 'eqProfessional', checked: !linear, action: () => Q.professional() },
+        { label: t('eq.linear'), icon: 'eqLinear', checked: linear, action: () => Q.toLinear() },
+        { type: 'sep' },
+        { label: t(display ? 'eq.toInline' : 'eq.toDisplay'), action: () => Q.setDisplay(!display) },
+      ];
+      if (display) items.push({ label: t('eq.justification'), submenu: () => ['left', 'right', 'center', 'centerGroup'].map((k) => ({ label: t('eq.jc.' + k), checked: jc === k, action: () => Q.setJustification(k) })) });
+      return items;
+    },
+    /** Change to Display (the equation moves to a paragraph of its own, as in Word) or Change to Inline. */
+    setDisplay(on: boolean) {
+      if (!here()) return;
+      const sp = span;
+      E().change(() => {
+        if (!on) { sp.removeAttribute('data-mode'); sp.removeAttribute('data-jc'); return; }
+        const b = blockOf(sp);
+        if (b && !alone(sp)) {
+          const tail = document.createRange();
+          tail.setStartAfter(sp);
+          tail.setEnd(b, b.childNodes.length);
+          const after = b.cloneNode(false) as HTMLElement, mid = b.cloneNode(false) as HTMLElement;
+          after.removeAttribute('id'); mid.removeAttribute('id');
+          after.appendChild(tail.extractContents());
+          mid.appendChild(sp);
+          b.after(mid);
+          mid.after(after);
+          [b, after].forEach((x) => { if (E().isEmptyBlock(x)) x.remove(); });
+        }
+        sp.setAttribute('data-mode', 'display');
+      });
+      if (sp.isConnected) { redraw(); Q.enter(sp, 'end'); }
+    },
+    /** A display equation's Justification (Word's math paragraph: centred as a group unless set). */
+    setJustification(k: string) {
+      if (!here()) return;
+      const sp = span;
+      E().change(() => { if (k === 'centerGroup') sp.removeAttribute('data-jc'); else sp.setAttribute('data-jc', k); });
+      if (sp.isConnected) Q.enter(sp, 'end');
+    },
+    /** Bold and Italic in an equation: the selected maths (or what is typed next) bold or upright, as Word's math styles. */
+    toggleStyle(which: 'b' | 'i') {
+      const flags = (s?: string) => ({ b: s === 'b' || s === 'bi', i: s !== 'p' && s !== 'b' });
+      const styleOf = (f: { b: boolean; i: boolean }) => (f.b ? (f.i ? 'bi' : 'b') : f.i ? undefined : 'p');
+      const sel = selRange();
+      if (!sel) {
+        const f = flags(typeStyle);
+        f[which] = !f[which];
+        typeStyle = styleOf(f);
+        E().updateState();
+        return;
+      }
+      const chars = pos.arg.slice(sel.a, sel.b).filter((a) => !isS(a) && (a as EqChar).s !== 'n') as EqChar[];
+      if (!chars.length) return;
+      const on = !flags(chars[0].s)[which];
+      edit(() => chars.forEach((c) => { const f = flags(c.s); f[which] = on; const st = styleOf(f); if (st) c.s = st; else delete c.s; }));
+    },
+    /** Is the equation's selection (or what is typed next) bold, or italic? */
+    styleState(which: 'b' | 'i'): boolean {
+      const sel = selRange();
+      const c = sel ? (pos.arg.slice(sel.a, sel.b).find((a) => !isS(a) && (a as EqChar).s !== 'n') as EqChar) : null;
+      const s = c ? c.s : typeStyle;
+      return which === 'b' ? s === 'b' || s === 'bi' : s !== 'p' && s !== 'b';
+    },
     insertBuiltIn(id: string) {
       const b = App.eqData.BUILT_IN.find((x) => x.id === id);
       if (b) Q.insertNew(b.eq());
@@ -718,12 +916,25 @@ namespace App {
   };
   export const equations = Q;
 
+  // WebKit draws MathML accents too high above their letters: doc-styles brings them down (not needed in Chrome or Firefox)
+  if (/AppleWebKit/.test(navigator.userAgent) && !/(Chrome|Chromium|Edg|OPR)\//.test(navigator.userAgent)) document.documentElement.classList.add('eq-wk');
   const serif = 'font-family="\'STIX Two Math\', \'Cambria Math\', Georgia, serif"';
   Object.assign(App.icons, {
     equation: `<text x="10" y="15.6" font-size="16" text-anchor="middle" ${serif}>π</text>`,
     eqProfessional: `<text x="10" y="8" font-size="8" text-anchor="middle" font-style="italic" ${serif}>a</text><path d="M5.5 10.2h9"/><text x="10" y="17.6" font-size="8" text-anchor="middle" font-style="italic" ${serif}>b</text>`,
     eqLinear: `<text x="10" y="14.2" font-size="10.5" text-anchor="middle" font-style="italic" ${serif}>a/b</text>`,
     eqNormalText: '<text x="10" y="13.8" font-size="9" text-anchor="middle" font-family="Arial, sans-serif">abc</text>',
+    eqFraction: `<text x="10" y="8.3" font-size="8.5" text-anchor="middle" font-style="italic" ${serif}>x</text><path d="M5 10.4h10"/><text x="10" y="18.2" font-size="8.5" text-anchor="middle" font-style="italic" ${serif}>y</text>`,
+    eqScript: `<text x="3" y="16" font-size="12" font-style="italic" ${serif}>e</text><text x="11" y="9" font-size="8" font-style="italic" class="at" ${serif}>x</text>`,
+    eqRadical: `<path d="M2.5 11.5l2-1 2.6 5.5L11 3.5h7"/><text x="10.6" y="15.5" font-size="9" font-style="italic" ${serif}>x</text>`,
+    eqIntegral: `<text x="5.5" y="16.5" font-size="15" ${serif}>∫</text><text x="12" y="7" font-size="5.5" class="at" ${serif}>b</text><text x="10.5" y="18.5" font-size="5.5" class="at" ${serif}>a</text>`,
+    eqLargeOp: `<text x="10" y="14.6" font-size="12" text-anchor="middle" ${serif}>∑</text><text x="10" y="4.6" font-size="4.6" text-anchor="middle" class="at" ${serif}>n</text><text x="10" y="19.6" font-size="4.6" text-anchor="middle" class="at" ${serif}>i=0</text>`,
+    eqBracket: `<text x="10" y="14.6" font-size="12" text-anchor="middle" ${serif}>{()}</text>`,
+    eqFunction: `<text x="10" y="13.6" font-size="8.5" text-anchor="middle" ${serif}>sin<tspan font-style="italic">θ</tspan></text>`,
+    eqAccent: `<text x="10" y="16.5" font-size="14" text-anchor="middle" font-style="italic" ${serif}>a</text><circle class="f" cx="8" cy="5.4" r="1.1"/><circle class="f" cx="12" cy="5.4" r="1.1"/>`,
+    eqLimitLog: `<text x="10" y="10.8" font-size="8.2" text-anchor="middle" ${serif}>lim</text><text x="10" y="17.6" font-size="5" text-anchor="middle" font-style="italic" class="at" ${serif}>n→∞</text>`,
+    eqOperator: `<text x="10" y="15.5" font-size="14" text-anchor="middle" ${serif}>≜</text>`,
+    eqMatrix: `<path d="M5 3H3.5v14H5M15 3h1.5v14H15"/><text x="10" y="9" font-size="6" text-anchor="middle" ${serif}>1  0</text><text x="10" y="16" font-size="6" text-anchor="middle" ${serif}>0  1</text>`,
   });
 
   App.commands.registerAll({
@@ -735,5 +946,35 @@ namespace App {
     eqProfessional: { label: 'eq.professional', tip: 'tip.eqProfessional', icon: 'eqProfessional', enabled: () => Q.active(), active: (s) => !!s && !!s.eq && !s.eq.linear, run: () => Q.professional() },
     eqLinear: { label: 'eq.linear', tip: 'tip.eqLinear', icon: 'eqLinear', enabled: () => Q.active(), active: (s) => !!s && !!s.eq && s.eq.linear, run: () => Q.toLinear() },
     eqNormalText: { label: 'eq.normalText', tip: 'tip.eqNormalText', icon: 'eqNormalText', enabled: () => Q.active(), active: () => Q.isNormalText(), run: () => Q.normalText() },
+    eqStruct: { label: 'cmd.equation', icon: 'equation', run: (id) => Q.insertTemplate(id) },
+    eqSymbol: { label: 'eq.symbols', icon: 'symbol', run: (c) => Q.insertSymbol(c), value: () => null },
+  });
+  // the Equation tab's Structures: each button opens Word's gallery (its own command, from the search box, puts in the first)
+  App.eqData.STRUCTS.forEach((c) => {
+    const id = 'eq' + c.id[0].toUpperCase() + c.id.slice(1);
+    App.commands.register(id, { label: 'cmd.' + id, tip: 'tip.' + id, icon: id, run: () => Q.insertAtoms(c.sections[0].items[0].eq()) });
+  });
+  /** Bold and Italic in an equation are its math styles; size, colour and highlight go on the whole equation (its own
+   *  style, saved with it); the math font stays. */
+  const WHOLE = new Set(['fontSize', 'growFont', 'shrinkFont', 'fontColor', 'highlight']);
+  App.commands.around((id, c, arg) => {
+    if (!here()) return false;
+    if (id === 'bold' || id === 'italic') { Q.toggleStyle(id === 'bold' ? 'b' : 'i'); return true; }
+    if (id === 'fontName') return true; // an equation keeps its math font, as in Word
+    if (!WHOLE.has(id)) return false;
+    const sp = span, at = { arg: pos.arg, i: pos.i }, an = anchor;
+    E().change(() => {
+      const pt = parseFloat(getComputedStyle(sp).fontSize) * 0.75, sizes = App.format.SIZES;
+      if (id === 'fontSize') { const v = parseFloat(arg); if (v > 0 && v <= 1638) sp.style.fontSize = v + 'pt'; }
+      else if (id === 'growFont') sp.style.fontSize = (sizes.find((x) => x > pt + 0.1) || Math.round(pt + 10)) + 'pt';
+      else if (id === 'shrinkFont') sp.style.fontSize = ([...sizes].reverse().find((x) => x < pt - 0.1) || Math.max(1, Math.round(pt - 1))) + 'pt';
+      else if (id === 'fontColor') { const v = arg === undefined ? App.prefs.get('lastColor', '#C00000') : arg; if (v) sp.style.color = v; else sp.style.removeProperty('color'); }
+      else if (id === 'highlight') { const v = arg === undefined ? App.prefs.get('lastHighlight', '#FFFF00') : arg; if (v && v !== 'transparent') sp.style.backgroundColor = v; else sp.style.removeProperty('background-color'); }
+      if (!sp.getAttribute('style')) sp.removeAttribute('style');
+    });
+    if (sp.isConnected) { Q.enter(sp); pos = at; anchor = an; paint(); E().updateState(); }
+    return true;
+  });
+  App.commands.registerAll({
   });
 }
