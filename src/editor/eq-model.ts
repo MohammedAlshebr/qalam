@@ -176,6 +176,28 @@ namespace App {
     return row;
   }
 
+  /** A row of an equation array split at its & into cells (the & stays at the end of its cell, as a zero-width mark). */
+  function alignedRow(arg: EqArg, ctx: Ctx): Element {
+    const tr = mk('mtr'), els: Element[] = [];
+    let cell = mk('mrow'), col = 0, ph: Element = null;
+    const flush = () => {
+      const side = col % 2 ? 'left' : 'right';
+      tr.appendChild(mk('mtd', { columnalign: side, class: 'eq-al-' + side }, cell));
+      col++;
+      cell = mk('mrow');
+    };
+    if (!arg.length) { ph = placeholder(); cell.appendChild(ph); }
+    arg.forEach((a, i) => {
+      const e = isStruct(a) ? structEl(a, ctx) : charEl(arg, i);
+      els.push(e);
+      cell.appendChild(e);
+      if (!isStruct(a) && a.c === '&') flush();
+    });
+    flush();
+    ctx.rows.set(arg, { row: tr, els, ph });
+    return tr;
+  }
+
   function structEl(st: EqStruct, ctx: Ctx): Element {
     const o = st.o || {}, A = st.a, R = (i: number, hidden?: boolean) => rowEl(A[i], ctx, hidden);
     switch (st.k) {
@@ -233,7 +255,11 @@ namespace App {
       case 'borderBox': return mk('mrow', { class: 'eq-box' }, R(0));
       case 'box': return mk('mrow', null, R(0));
       case 'phant': return o.show === false ? mk('mphantom', null, R(0)) : mk('mrow', null, R(0));
-      case 'eqArr': return mk('mtable', { class: 'eq-arr' }, ...A.map((x, i) => mk('mtr', null, mk('mtd', null, R(i)))));
+      case 'eqArr': {
+        // rows with & are aligned there, as Word aligns an equation array: right- and left-aligned columns in turn
+        if (A.some((row) => row.some((a) => !isStruct(a) && a.c === '&'))) return mk('mtable', { class: 'eq-arr eq-al' }, ...A.map((x) => alignedRow(x, ctx)));
+        return mk('mtable', { class: 'eq-arr' }, ...A.map((x, i) => mk('mtr', null, mk('mtd', null, R(i)))));
+      }
       case 'm': {
         const c = o.c || 1, rows: Element[] = [];
         for (let r = 0; r * c < A.length; r++) rows.push(mk('mtr', null, ...A.slice(r * c, r * c + c).map((x, j) => mk('mtd', null, R(r * c + j)))));
@@ -243,8 +269,116 @@ namespace App {
     return mk('mrow');
   }
 
+  /* ---------------- MathML from elsewhere (pasted from a web page) ---------------- */
+  const NARY_OPS = '∑∏∐∫∬∭∮∯∰∱∲∳⋀⋁⋂⋃⨀⨁⨂⨄⨆';
+  const OPEN_B = '([{⟨⌊⌈⟦|‖', CLOSE_B = ')]}⟩⌋⌉⟧|‖';
+  const ACC_FROM: Record<string, string> = {};
+  Object.keys(ACC_DRAW).forEach((k) => { if (!ACC_FROM[ACC_DRAW[k]]) ACC_FROM[ACC_DRAW[k]] = k; });
+  Object.assign(ACC_FROM, { '^': '\u0302', '~': '\u0303', '.': '\u0307', '¨': '\u0308', '→': '\u20D7', '←': '\u20D6', '↔': '\u20E1', '¯': '\u0305', '‾': '\u0305', 'ˇ': '\u030C', '˘': '\u0306', '´': '\u0301', '`': '\u0300' });
+  const tag = (e: Element) => (e.localName || '').toLowerCase().replace(/^m:/, '');
+  const elems = (e: Element) => Array.from(e.children).filter((c) => !/^(annotation|annotation-xml|none)$/.test(tag(c)));
+  /** The single character an element holds (an operator, a letter), or ''. */
+  const charOf = (e: Element | null) => { if (!e) return ''; const t = (e.textContent || '').trim(); return Array.from(t).length === 1 ? t : ''; };
+  /** A MathML element as atoms (the presentation elements; whatever else, its text). */
+  function fromML(e: Element): EqArg {
+    const k = tag(e), K = elems(e), A = (i: number) => (K[i] ? fromML(K[i]) : []);
+    switch (k) {
+      case 'math': case 'mrow': case 'mstyle': case 'mpadded': case 'merror': case 'maction': case 'mtd': return rowML(K);
+      case 'semantics': return K[0] ? fromML(K[0]) : [];
+      case 'mphantom': return [struct('phant', [rowML(K)], { show: false })];
+      case 'mi': case 'mn': case 'mo': case 'ms': {
+        const text = (e.textContent || '').replace(/\s+/g, ' ').trim();
+        const chars = Array.from(text);
+        const upright = k === 'mi' && (chars.length > 1 || e.getAttribute('mathvariant') === 'normal');
+        return chars.map((c) => ch(c === '-' ? '−' : c, upright && /\p{L}/u.test(c) ? 'p' : undefined));
+      }
+      case 'mtext': return Array.from((e.textContent || '').replace(/\s+/g, ' ')).map((c) => ch(c, 'n'));
+      case 'mspace': return [];
+      case 'mfrac': {
+        const lt = e.getAttribute('linethickness'), o: Record<string, any> = {};
+        if (lt != null && /^0(\.0*)?([a-z%]*)$/.test(lt.trim())) o.t = 'noBar';
+        else if (e.getAttribute('bevelled') === 'true') o.t = 'skw';
+        return [struct('f', [A(0), A(1)], o)];
+      }
+      case 'msqrt': return [struct('rad', [[], rowML(K)], { dh: true })];
+      case 'mroot': return [struct('rad', [A(1), A(0)])];
+      case 'msub': case 'msup': case 'msubsup': case 'munder': case 'mover': case 'munderover': {
+        const base = K[0], bc = charOf(base);
+        const under = k === 'munder' || k === 'munderover', script = k[1] === 's';
+        if (bc && NARY_OPS.includes(bc) && tag(base) === 'mo') { // a big operator: its limits (what it applies to follows it)
+          const sub = k === 'msup' || k === 'mover' ? null : A(1), sup = k === 'msub' || k === 'munder' ? null : A(k === 'msubsup' || k === 'munderover' ? 2 : 1);
+          const o: Record<string, any> = { chr: bc, ll: script ? 'subSup' : 'undOvr' };
+          if (!sub) o.sh = true;
+          if (!sup) o.ph = true;
+          return [struct('nary', [sub || [], sup || [], []], o)];
+        }
+        if (k === 'msub') return [struct('sSub', [A(0), A(1)])];
+        if (k === 'msup') return [struct('sSup', [A(0), A(1)])];
+        if (k === 'msubsup') return [struct('sSubSup', [A(0), A(1), A(2)])];
+        const sc = charOf(K[1]);
+        if (k === 'mover' && sc && tag(K[1]) === 'mo') { // an accent, a bar or a brace above
+          if (sc === '⏞' || sc === '⎴') return [struct('groupChr', [A(0)], { chr: '⏞', pos: 'top', vj: 'bot' })];
+          if ((sc === '‾' || sc === '¯' || sc === '_') && e.getAttribute('accent') !== 'true') return [struct('bar', [A(0)], { pos: 'top' })];
+          if (ACC_FROM[sc]) return [struct('acc', [A(0)], ACC_FROM[sc] === '\u0302' ? null : { chr: ACC_FROM[sc] })];
+        }
+        if (k === 'munder' && sc && tag(K[1]) === 'mo') {
+          if (sc === '⏟' || sc === '⎵') return [struct('groupChr', [A(0)], { chr: '⏟' })];
+          if (sc === '_' || sc === '‾' || sc === '¯') return [struct('bar', [A(0)])];
+        }
+        if (k === 'munder') return [struct('limLow', [A(0), A(1)])];
+        if (k === 'mover') return [struct('limUpp', [A(0), A(1)])];
+        return [struct('limUpp', [[struct('limLow', [A(0), A(1)])], A(2)])];
+      }
+      case 'mmultiscripts': {
+        const at = K.findIndex((c) => tag(c) === 'mprescripts');
+        if (at < 0) return K[2] ? [struct('sSubSup', [A(0), A(1), A(2)])] : rowML(K);
+        const pre = K.slice(at + 1);
+        return [struct('sPre', [pre[0] ? fromML(pre[0]) : [], pre[1] ? fromML(pre[1]) : [], A(0)])];
+      }
+      case 'mtable': {
+        const rows = K.filter((r) => /^m(labeled)?tr$/.test(tag(r))).map((r) => elems(r).filter((c) => tag(c) === 'mtd').map((c) => fromML(c)));
+        const cols = Math.max(1, ...rows.map((r) => r.length));
+        if (cols === 1) return [struct('eqArr', rows.length ? rows.map((r) => r[0] || []) : [[]])];
+        const cells: EqArg[] = [];
+        rows.forEach((r) => { for (let j = 0; j < cols; j++) cells.push(r[j] || []); });
+        return [struct('m', cells.length ? cells : [[]], { c: cols })];
+      }
+      case 'menclose': return [struct(/box|roundedbox|circle/.test(e.getAttribute('notation') || 'longdiv') ? 'borderBox' : 'box', [rowML(K)])];
+      case 'mfenced': {
+        const o: Record<string, any> = {}, b = e.getAttribute('open'), c = e.getAttribute('close'), sep = e.getAttribute('separators');
+        if (b != null && b !== '(') o.b = b;
+        if (c != null && c !== ')') o.e = c;
+        if (sep != null && sep.trim() && sep.trim()[0] !== '|') o.s = sep.trim()[0];
+        return [struct('d', K.length ? K.map((x) => fromML(x)) : [[]], o)];
+      }
+    }
+    return Array.from((e.textContent || '').replace(/\s+/g, '')).map((c) => ch(c));
+  }
+  /** A row of MathML elements: a big operator with limits takes the element after it as what it applies to, and brackets around
+   *  the whole row (fences) become a bracket structure that grows. */
+  function rowML(K: Element[]): EqArg {
+    const first = K[0], last = K[K.length - 1], b = charOf(first), e = charOf(last);
+    if (K.length >= 2 && tag(first) === 'mo' && tag(last) === 'mo' && OPEN_B.includes(b) && CLOSE_B.includes(e) && (first.getAttribute('fence') === 'true' || first.getAttribute('stretchy') !== 'false')) {
+      const o: Record<string, any> = {};
+      if (b !== '(') o.b = b;
+      if (e !== ')') o.e = e;
+      return [struct('d', [rowML(K.slice(1, -1))], o)];
+    }
+    const out: EqArg = [];
+    for (let i = 0; i < K.length; i++) {
+      const atoms = fromML(K[i]);
+      const op = atoms.length === 1 && isStruct(atoms[0]) && atoms[0].k === 'nary' ? atoms[0] : null;
+      if (op && !op.a[2].length && K[i + 1]) op.a[2] = fromML(K[++i]);
+      out.push(...atoms);
+    }
+    return out;
+  }
+  function struct(k: string, a: EqArg[], o?: Record<string, any> | null): EqStruct { const st: EqStruct = { k, a }; if (o && Object.keys(o).length) st.o = o; return st; }
+
   const EM = {
     MML, KINDS, MAIN, INTEGRALS, ACC_DRAW,
+    /** A pasted <math> element (MathML from a web page) as an equation. */
+    fromMathML: (math: Element): EqArg => EM.parse(EM.stringify(fromML(math))) || [],
     isStruct,
     ch,
     /** The equation in data-eq (an argument), or null when it can't be read. */

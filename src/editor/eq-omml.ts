@@ -173,8 +173,51 @@ namespace App {
     return out;
   }
 
+  /* ---------------- Word's clipboard ---------------- */
+  /** OMML element names as Word's HTML clipboard writes them (the HTML parser lowercases them) → their real names;
+   *  null: left out. */
+  const NAMES: Record<string, string | null> = {};
+  ['oMath', 'oMathPara', 'oMathParaPr', 'jc', 'r', 'rPr', 'sty', 'nor', 'scr', 'f', 'fPr', 'type', 'num', 'den', 'sSup', 'sSub', 'sSubSup', 'sPre', 'e',
+    'sup', 'sub', 'rad', 'radPr', 'degHide', 'deg', 'nary', 'naryPr', 'chr', 'limLoc', 'subHide', 'supHide', 'd', 'dPr', 'begChr', 'endChr', 'sepChr',
+    'func', 'fName', 'acc', 'accPr', 'bar', 'barPr', 'pos', 'groupChr', 'groupChrPr', 'vertJc', 'limLow', 'limUpp', 'lim', 'borderBox', 'box', 'phant',
+    'phantPr', 'show', 'eqArr', 'm', 'mPr', 'mcs', 'mc', 'mcPr', 'count', 'mcJc', 'mr'].forEach((n) => { NAMES[n.toLowerCase()] = n; });
+  NAMES.ctrlpr = null; NAMES.argpr = null;
+  /** Word's HTML OMML (HTML formatting around the runs, the text right in m:r) written as real OMML. */
+  function rebuild(node: Node): string {
+    if (node.nodeType !== 1) return '';
+    const el = node as Element, ln = (el.localName || '').toLowerCase(), inner = () => Array.from(el.childNodes).map(rebuild).join('');
+    if (!ln.startsWith('m:')) return inner(); // <i>, <span style=…> around maths
+    const name = NAMES[ln.slice(2)];
+    if (name === null) return '';
+    if (name === undefined) return inner();
+    if (name === 'r') {
+      const pr = Array.from(el.children).find((c) => c.localName.toLowerCase() === 'm:rpr');
+      let text = '';
+      el.childNodes.forEach((c) => { if (c !== pr) text += c.textContent || ''; });
+      return `<m:r>${pr ? rebuild(pr) : ''}<m:t xml:space="preserve">${esc(text)}</m:t></m:r>`;
+    }
+    const v = el.getAttribute('m:val');
+    return `<m:${name}${v != null ? ` m:val="${esc(v)}"` : ''}>${inner()}</m:${name}>`;
+  }
+
   export const eqOmml = {
     NS: M,
+    /** The equations in a piece of Word's HTML clipboard (the OMML in its conditional comment): each with whether it is
+     *  a display equation. */
+    fromWordHTML(html: string): { atoms: EqArg; display: boolean }[] {
+      const body = new DOMParser().parseFromString('<body>' + html + '</body>', 'text/html').body;
+      const out: { atoms: EqArg; display: boolean }[] = [];
+      const read = (el: Element, display: boolean) => {
+        const xml = new DOMParser().parseFromString(`<m:oMath xmlns:m="${M}">${Array.from(el.childNodes).map(rebuild).join('')}</m:oMath>`, 'application/xml');
+        if (!xml.querySelector('parsererror')) out.push({ atoms: eqOmml.read(xml.documentElement), display });
+      };
+      body.querySelectorAll('*').forEach((el) => {
+        const ln = el.localName.toLowerCase();
+        if (ln === 'm:omath' && !(el.parentElement && el.parentElement.localName.toLowerCase() === 'm:omathpara')) read(el, false);
+        else if (ln === 'm:omathpara') Array.from(el.children).filter((c) => c.localName.toLowerCase() === 'm:omath').forEach((c) => read(c, true));
+      });
+      return out;
+    },
     /** An equation object as OMML: m:oMath, in an m:oMathPara (with its justification) for a display equation. wrPr is
      *  the text formatting (w:rPr) of its runs. */
     xml(sp: Element, wrPr: string): string {

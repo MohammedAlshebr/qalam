@@ -193,14 +193,29 @@ namespace App {
       }
       if (n.nodeType !== 1) continue;
       const tag = n.tagName.toUpperCase();
+      if (tag === 'MATH' && App.eqModel) { // maths from a web page: an equation
+        const eq = pastedEq(App.eqModel.fromMathML(n), n.getAttribute('display') === 'block');
+        if (eq) dst.appendChild(eq);
+        continue;
+      }
       if (DROP.has(tag) || tag.includes(':')) {
         if (tag === 'O:P') continue;
         if (tag.includes(':') && !DROP.has(tag)) walk(n, dst, ctx); // unknown namespaced inline: keep children
         continue;
       }
       const style = n.getAttribute('style') || '';
-      if (/mso-list:\s*Ignore/i.test(style) || /display:\s*none/i.test(style)) continue; // Word bullet glyphs, hidden text
       const klass = n.getAttribute('class') || '';
+      if (/display:\s*none/i.test(style) && n.querySelector('math') && App.eqModel) { // Wikipedia keeps its MathML hidden (beside a picture of it)
+        n.querySelectorAll('math').forEach((m) => { const eq = pastedEq(App.eqModel.fromMathML(m), m.getAttribute('display') === 'block'); if (eq) dst.appendChild(eq); });
+        continue;
+      }
+      if (/mso-list:\s*Ignore/i.test(style) || /display:\s*none/i.test(style)) continue; // Word bullet glyphs, hidden text
+      if (/(^|\s)(mwe-math-fallback|katex-html)/.test(klass)) continue; // the pictures and drawings beside pasted maths (Wikipedia, KaTeX)
+      if (tag === 'SPAN' && n.hasAttribute('data-qomml') && App.eqOmml) { // an equation from Word's clipboard
+        const x = wordMaths[+n.getAttribute('data-qomml')];
+        (x ? App.eqOmml.fromWordHTML(x) : []).forEach((q) => { const eq = pastedEq(q.atoms, q.display); if (eq) dst.appendChild(eq); });
+        continue;
+      }
       if (/(^|\s)(q-notes|q-endnotes)(\s|$)/.test(klass)) continue; // notes as drawn or listed (they live in their marks)
       if (tag === 'DIV' && /(^|\s)cols(\s|$)/.test(klass) && App.columns && !ctx.inNote) { // a section in columns (its settings checked)
         const o = App.columns.parse(n);
@@ -409,6 +424,11 @@ namespace App {
     }
   }
 
+  /** Word's clipboard equations of the HTML being pasted (their OMML, taken out of its conditional comments). */
+  let wordMaths: string[] = [];
+  /** An equation object from pasted maths (a <math> element, or Word's OMML), or null. */
+  const pastedEq = (atoms: EqArg, display: boolean) => (App.equations && atoms.length ? App.equations.make(atoms, display) : null);
+
   /** Make sure block-level content isn't mixed with loose inline nodes, and empty blocks are editable. */
   function structure(frag) {
     const BLK = App.sel.isBlockLevel;
@@ -443,6 +463,9 @@ namespace App {
       html = String(html || '');
       const m = /<!--StartFragment-->([\s\S]*)<!--EndFragment-->/i.exec(html);
       if (m) html = m[1];
+      wordMaths = []; // Word's equations: their OMML is kept (its picture for older programs goes)
+      html = html.replace(/<!--\[if gte msEquation 12\]>([\s\S]*?)<!\[endif\]-->/gi, (m, x) => `<span data-qomml="${wordMaths.push(x) - 1}"></span>`)
+        .replace(/<!\[if !msEquation\]>[\s\S]*?<!\[endif\]>/gi, '');
       html = html.replace(/<!--\[if[\s\S]*?<!\[endif\]-->/gi, '').replace(/<!--[\s\S]*?-->/g, '');
       const doc = new DOMParser().parseFromString(html, 'text/html');
       if (/mso-list/i.test(html)) wordLists(doc.body); // lists from Word's HTML

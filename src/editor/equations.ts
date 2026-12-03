@@ -106,6 +106,7 @@ namespace App {
   /** Where the baseline of a drawn row is (client y): a zero-size probe put in it for a moment. */
   function baseline(row: Element): number {
     if (!(row.namespaceURI === EM.MML)) { const r = row.getBoundingClientRect(); return r.bottom - r.height * 0.22; }
+    if (row.localName === 'mtr') row = row.querySelector('mrow') || row; // a row of an aligned equation array: its first cell
     const probe = document.createElementNS(EM.MML, 'mspace');
     probe.setAttribute('width', '0'); probe.setAttribute('height', '0'); probe.setAttribute('depth', '0');
     row.insertBefore(probe, row.firstChild);

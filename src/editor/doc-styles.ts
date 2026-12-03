@@ -199,6 +199,10 @@ namespace App {
 .doc .eq .eq-hint::before { content: attr(data-hint); color: #7f7f7f; }
 .doc .eq .eq-box { border: 1px solid; padding: 0.12em 0.18em; }
 .doc .eq .eq-dbar { border-top: 0.2em double; padding-top: 0.08em; }
+/* an equation array aligned at its & (eq-model.ts): WebKit follows columnalign; Chrome lays a cell's row out as a block,
+   so the right-aligned cells push it to their end */
+.doc .eq .eq-al mtd { padding-left: 0; padding-right: 0; } .doc .eq .eq-al mtd.eq-al-left { text-align: left; padding-left: 0.25em; }
+:root:not(.eq-wk) .doc .eq .eq-al mtd.eq-al-right { display: flex; justify-content: flex-end; }
 /* WebKit (Safari, the iPhone) puts a MathML accent too high above a letter: it comes down to it (equations.ts sets eq-wk) */
 .eq-wk .doc .eq mo.eq-acc[stretchy="false"] { margin-bottom: -0.32em; }
 .eq-wk .doc .eq mo.eq-acc[stretchy="false"]:is([data-acc="\u20D6"], [data-acc="\u20D7"], [data-acc="\u20E1"], [data-acc="\u20D0"], [data-acc="\u20D1"]) { margin-bottom: -0.12em; }

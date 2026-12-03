@@ -66,6 +66,7 @@ python3 -m http.server 8765 --directory app
 | **التنسيق** | شريط الأدوات المصغر مثل Word (الخط والحجم وغامق ومائل وتسطير ولون الخط والتمييز ونسخ التنسيق والتعداد النقطي والأنماط وتعليق جديد) فوق القائمة المختصرة، ويظهر باهتاً عند تحديد نص بالفأرة (يمكن إيقافه من ملف ← خيارات) · الخط والحجم واللون والتمييز · غامق/مائل/تسطير/يتوسطه خط/مرتفع/منخفض · تغيير حالة الأحرف · نسخ التنسيق · مسح التنسيق · المحاذاة · التباعد · المسافة البادئة · التظليل والحدود · قوائم نقطية ومرقمة متعددة المستويات، وترقيم 1. و1.1. و1.1.1.، وتبدأ القائمة بكتابة «1.» أو «*» ثم مسافة · تباعد الأسطر «على الأقل» و«بالضبط» · علامات الجدولة كل 1.27 سم كما في Word |
 | **الأنماط** | عادي، بلا تباعد، العنوان، عنوان فرعي، عنوان 1–4، اقتباس، اقتباس مكثف · عناوين مرقّمة 1. و1.1. و1.1.1. كما في Word (الترقيم على عنوان يبقيه عنواناً، وTab وShift+Tab في أوله يغيّران مستواه) |
 | **الإدراج** | جداول (منتقي الشبكة؛ ومن تبويب «تصميم الجدول» كما في Word: معرض «أنماط الجداول» بأنماط Word المضمّنة الـ105 (جداول عادية، وجداول الشبكة والقوائم بالأسود وألوان التمييز الستة) تُعاين على الجدول بمجرد مرور المؤشر فوقها، و«خيارات نمط الجدول» (صف الرأس، صف الإجمالي، صفوف ذات نطاقات، العمود الأول، العمود الأخير، أعمدة ذات نطاقات)، والتظليل والحدود؛ وتُحفظ الأنماط في ملفات Word وتُقرأ منها بأسمائها؛ ومن تبويب «تخطيط الجدول»: إدراج الصفوف والأعمدة وحذفها، دمج الخلايا وتقسيمها؛ والسحب عبر الخلايا يحددها ككتلة مثل Word فيُطبَّق التنسيق والحذف والكتابة والنسخ على الخلايا كاملة؛ وتحديد أجزاء الجدول كما في Word: نقرة على الحافة الداخلية لبداية الخلية تحدد الخلية ونقرتان تحددان صفها، ونقرة بجانب الصف في الهامش تحدد الصف، ونقرة فوق الحد العلوي للعمود تحدد العمود، والمقبض في زاوية الجدول يحدده كله، والمربع الصغير في زاويته السفلى يغيّر حجم الجدول كله بالسحب (Shift يحافظ على النسب)؛ وBackspace يحذف الصفوف أو الأعمدة المحددة أو الجدول، ولغيرها يفتح «حذف خلايا»)، صور (من الملف أو بالسحب والإفلات أو اللصق)، ارتباطات، رموز، تاريخ ووقت، خط أفقي، صفحة فارغة |
+| **المعادلات** | إدراج ← معادلة (π) أو `⌃=` (`Alt+=` في ويندوز): معادلة جديدة «اكتب المعادلة هنا.» أو إحدى معادلات Word المضمّنة (مساحة الدائرة، نظرية ذات الحدين، الصيغة التربيعية، متسلسلة فورييه…) · تُحرَّر في مكانها كما في Word: نقرة تضع المؤشر فيها، والأسهم تتنقل بين أجزائها، وتبقى من اليسار لليمين داخل النص العربي · الكتابة بالصيغة الخطية مثل Word (`x^2` و`a/b` و`\sqrt(x)` و`\alpha` و`\int_0^1`…) تُبنى عند المسافة · تبويب «معادلة»: احترافي وخطي ونص عادي، والرموز بمجموعات Word الثماني، والتراكيب الإحدى عشرة (كسر، مرتفع ومنخفض، جذر، تكامل، عامل كبير، قوس، دالة، علامة، النهاية واللوغاريتم، عامل، مصفوفة) بقوالبها · معادلة وحدها في فقرتها معادلة عرض في الوسط · تُحفظ في ملفات Word معادلات حقيقية (OMML) وتُقرأ منها، واللصق من Word ومن صفحات الويب (MathML) يعطي معادلات |
 | **الصور** | تبويب «تنسيق الصورة» مثل Word: تصحيحات (السطوع والتباين)، اللون (التشبع وإعادة التلوين: تدرّج رمادي، بني داكن، باهت، أبيض وأسود)، الشفافية، تغيير الصورة، إعادة تعيين الصورة · أنماط الصور (12 نمطاً: إطارات، ظلال، زوايا مستديرة، بيضاوي، انعكاس، حواف ناعمة) وحد الصورة وتأثيراتها · اقتصاص بسحب المقابض السوداء · **التفاف النص** كما في Word: على السطر مع النص، مربع، ضيق، خلال، أعلى وأسفل، خلف النص، أمام النص — من زر «خيارات التخطيط» بجانب الصورة أو من الشريط أو القائمة المختصرة أو قائمة «تنسيق» في شريط قوائم الماك؛ يلتف النص على الجانب الأعرض وتتحرك الصورة مع فقرتها · الموضع (على السطر أو 9 مواضع في الصفحة) · إحضار للأمام/إرسال للخلف، محاذاة، تدوير وقلب، الارتفاع والعرض مع الحفاظ على النسبة · نص بديل · كل ذلك يُحفظ في ملفات Word ويُقرأ منها |
 | **الأشكال** | إدراج ← الأشكال: أكثر من 140 شكلاً بتصنيفات Word (خطوط وموصلات وأسهم، مستطيلات، أشكال أساسية، أسهم كتلية، أشكال المعادلات، مخطط انسيابي، نجوم وشعارات، وسائل شرح) ومربع نص · ارسم بالسحب (مع Shift لشكل متناسق) أو بنقرة واحدة · تحريك وتغيير الحجم وتدوير ومقابض صفراء لتعديل الشكل · كتابة نص داخل أي شكل · تبويب «تنسيق الشكل»: أنماط سريعة، تعبئة، مخطط، وزن، خطوط متقطعة، أسهم، ظل، محاذاة النص · التفاف النص بخياراته السبعة كما في الصور · إحضار للأمام/إرسال للخلف، محاذاة، قلب وتدوير، الارتفاع والعرض · يُحفظ في ملفات Word ويُقرأ منها |
 | **المراجعة** | تعقب التغييرات (⇧⌘E): الإضافات تظهر بخط تحتها والمحذوفات يتوسطها خط، بلون لكل مؤلف مع اسمه وتاريخ التغيير، وأشرطة تغيير في الهامش · قبول/رفض (هذا التغيير، أو الكل، أو الانتقال إلى التالي) · التغيير السابق/التالي · طرق العرض: علامات بسيطة، كافة العلامات، بلا علامات، الأصلي · تعليقات (⌥⌘A) في عمود بجانب الصفحة مع الردود وحل سلسلة المحادثة وإعادة فتحها وحذفها · كل ذلك يُحفظ في ملفات Word ويُقرأ منها |
@@ -76,7 +77,7 @@ python3 -m http.server 8765 --directory app
 ### اختصارات مفيدة
 `⌘S` حفظ · `⌘O` فتح · `⌘P` طباعة · `⌘Z / ⇧⌘Z` تراجع/إعادة · `⌘B ⌘I ⌘U` غامق/مائل/تسطير · `⌘F` بحث · `⌘H` استبدال ·
 `⌘K` ارتباط · `⌘↩` فاصل صفحات · `⌘⌥1/2/3` عنوان 1/2/3 · `⌘⇧N` عادي · `⌘] ⌘[` تكبير/تصغير الخط · `Tab / ⇧Tab` مستوى القائمة ·
-`⇧⌘E` تعقب التغييرات · `⌥⌘A` تعليق جديد (و`⌘↩` داخل التعليق لنشره) · `⌥⌘R` طي الشريط أو تثبيته (`Ctrl+F1` في ويندوز) ·
+`⌃=` معادلة جديدة (`Alt+=` في ويندوز) · `⇧⌘E` تعقب التغييرات · `⌥⌘A` تعليق جديد (و`⌘↩` داخل التعليق لنشره) · `⌥⌘R` طي الشريط أو تثبيته (`Ctrl+F1` في ويندوز) ·
 `Ctrl + Shift الأيمن/الأيسر` اتجاه الفقرة. القائمة الكاملة: تعليمات ← اختصارات لوحة المفاتيح.
 
 ---
@@ -261,6 +262,23 @@ endnotes or the other way. Right-to-left notes, Web Layout (all notes after the 
 footnotes and endnotes are saved to and read from Word files (Footnote Text and Footnote Reference styles, custom marks
 and numbering options included).
 
+**Equations:** Insert › Equation (π; ⌃= on the Mac, Alt+= on Windows, as in Word) puts a new equation at the caret ("Type
+equation here."), and its arrow has Word's built-in equations (Area of Circle, Binomial Theorem, Expansion of a Sum,
+Fourier Series, Pythagorean Theorem, Quadratic Formula, Taylor Expansion, two trig identities). An equation is an object
+in the text: inline in a line, or alone in its paragraph as a centred display equation (it becomes inline when text is
+typed beside it, and its handle offers Change to Inline/Display and Justification). It is edited in place: a click puts a
+caret in it, the arrows move through fractions, scripts and roots (Up and Down between them) and out at its ends,
+Backspace selects a structure before deleting it, Escape leaves, and it stays left to right inside Arabic text. Typing is
+Word's linear format: x^2, a_i, a/b, (a+b)/c, \sqrt(x), √(n&x), \int_0^1, \sum_(k=0)^n, sin x, lim_(n→∞), brackets,
+accents, ■(a&b@c&d) build up on a space, Enter or an operator, and Math AutoCorrect turns \alpha into α and <= into ≤.
+The contextual Equation tab has Professional, Linear and Normal Text, the Symbols gallery with Word's eight sets, and the
+eleven Structures (Fraction, Script, Radical, Integral, Large Operator, Bracket, Function, Accent, Limit and Log,
+Operator, Matrix) with Word's templates; one picked over a selection puts the selection inside it. Bold and Italic change
+the math style; size, colour and highlight apply to the whole equation. Equations are saved to Word files as OMML
+(m:oMath, m:oMathPara), so Word and LibreOffice open them as real equations, and Word's equations open as editable ones;
+pasting from Word, or MathML from a web page (Wikipedia, MathJax, KaTeX), gives equations, and copied equations carry
+their linear text as plain text.
+
 **Captions and cross-references:** References › Insert Caption (also on the right-click menu of a picture, a shape or a
 table) adds a numbered caption in the Caption style, as in Word: Figure 1, Table 1, Equation 1 (شكل، جدول، معادلة in a
 right-to-left document, Abbildung, Tabelle, Formel in German) or a label of your own (New Label, kept for every
@@ -404,6 +422,10 @@ src/                      TypeScript sources (compiled to app/js/ — that folde
                           shape-defs.ts (★ the shape library) · shapes.ts (drawing, handles, shape text, Shape Format,
                           wrapping, stacking order) · pictures.ts (Picture Format: crop, corrections, styles, position)
                           ink.ts (the Draw tab: pens, eraser, lasso, Ink to Shape, Ink Replay)
+                          eq-model.ts (equations: the model, its MathML drawing, MathML read back) · eq-data.ts (★ Word's
+                          built-in equations, structure templates and symbol sets) · eq-linear.ts (Word's linear format,
+                          Math AutoCorrect) · eq-omml.ts (OMML for Word files and Word's clipboard) · equations.ts (editing
+                          equations in place, the Equation tab, Insert › Equation)
                           selection.ts · sanitize.ts (paste cleanup) · doc-styles.ts (document CSS)
   io/                     zip.ts · docx.ts (Word import/export) · files.ts (formats registry, open/save, autosave)
   ui/                     ribbon-spec.ts (★ the ribbon and mini toolbar definitions) · ribbon.ts · mini-toolbar.ts
@@ -534,6 +556,17 @@ once per cell through `App.commands.around`. A single cell is a block only when 
 bar, row beside the table, column above it, the move and resize handles), draws Word's pointers and turns presses and
 drags into picked blocks, or into a new size for the table (`App.tables.resize`: a width in px, row heights as minimums).
 
+### How equations are stored
+An equation is `<span class="eq" contenteditable="false" data-eq="…">` in the text, with `data-mode="display"` when it is
+alone in its paragraph (Word's math paragraph; `data-jc` its justification), `data-linear` while it is shown as linear text,
+and its size and colour in its own style. `data-eq` is the equation as JSON, modelled on OMML: an argument is an array of
+atoms, a character (`"x"`, or `{"c": "x", "s": "p"}` with a style: p upright, b bold, bi bold italic, n normal text) or a
+structure `{"k": "f", "a": [[…], […]], "o": {"t": "skw"}}` (the kinds are listed at the top of eq-model.ts: f, sSup, sSub,
+sSubSup, sPre, rad, nary, d, func, acc, bar, groupChr, limLow, limUpp, borderBox, box, phant, eqArr, m). The MathML inside
+the span is only its drawing: it is made again from `data-eq` whenever a document loads or something is pasted. While an
+equation is edited the document's own caret waits just after it and what is typed there goes into the equation; its caret
+and selection are drawn in `#overlay`. Word export writes `m:oMath` / `m:oMathPara` (eq-omml.ts).
+
 ### Version control
 The project is a git repository (branch `main`). `Qalam.app` and `dist/` are build output and are not committed — run
 `./build-mac.sh` or `./build-web.sh`.
@@ -545,7 +578,7 @@ grouping shapes · Ink to Math, Drawing Canvas, pen pressure, and Word's own ink
 also cropped or recolored as a plain shape (Word shows it correctly) ·
 unequal column widths (Word's Left and Right presets) · index and citations (References) · AutoCaption, captions inside headers, footers and notes, and cross-references to numbered paragraphs and bookmarks (one in a Word file keeps its text) · tab stops in a table cell's own text (cells hold no paragraphs) · Find & Replace and
 Word Count leave footnotes and endnotes out, and a footnote too long for its page moves on whole instead of being split ·
-equations · Track Changes for formatting (bold, styles…) and table rows/columns (whole inserted tables are tracked) ·
+Ink Equation, LaTeX input and Save as New Equation, and Track Changes inside an equation · Track Changes for formatting (bold, styles…) and table rows/columns (whole inserted tables are tracked) ·
 moves are tracked as a deletion plus an insertion · comments are not printed and cannot be added in headers/footers ·
 Word-level `.docx` fidelity for every feature (current export/import covers paragraph styles, character formatting, lists,
 tables, pictures and shapes with their wrapping, links, page breaks, header/footer with page numbers, page setup, tracked
