@@ -741,7 +741,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     @objc func jsCommand(_ sender: NSMenuItem) {
         guard let parts = sender.representedObject as? [Any], let name = parts.first as? String else { return }
-        key?.command(name, parts.count > 1 ? parts[1] : nil)
+        var arg: Any? = parts.count > 1 ? parts[1] : nil
+        if name == "equation", NSApp.currentEvent?.type == .keyDown { arg = "key" } // ⌃= inside an equation leaves it, as in Word
+        key?.command(name, arg)
     }
     @objc func openRecent(_ sender: NSMenuItem) { if let u = sender.representedObject as? URL { open(u) } }
     @objc func clearRecent(_ sender: Any?) { NSDocumentController.shared.clearRecentDocuments(nil) }

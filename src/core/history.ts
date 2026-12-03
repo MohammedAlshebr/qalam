@@ -19,6 +19,7 @@ namespace App {
         settings: JSON.stringify(App.doc.settings),
         comments: JSON.stringify(App.doc.comments || {}),
         sel: App.sel.serialize(),
+        eq: App.equations ? App.equations.mark() : null, // the caret in an equation being edited
       };
     },
 
@@ -40,7 +41,7 @@ namespace App {
     before() {
       if (H.pending) H.commit();
       const cur = H.stack[H.index];
-      if (cur) cur.sel = App.sel.serialize() || cur.sel;
+      if (cur) { cur.sel = App.sel.serialize() || cur.sel; cur.eq = App.equations ? App.equations.mark() : null; }
     },
 
     /** Call after a change. Returns true when a new undo step was created. */
@@ -49,7 +50,7 @@ namespace App {
       H.pending = false;
       const snap = H.snapshot();
       const cur = H.stack[H.index];
-      if (H.same(cur, snap)) { cur.sel = snap.sel || cur.sel; App.emit('dirty'); return false; }
+      if (H.same(cur, snap)) { cur.sel = snap.sel || cur.sel; cur.eq = snap.eq; App.emit('dirty'); return false; }
       H.stack.length = H.index + 1;
       H.stack.push(snap);
       if (H.stack.length > H.limit) { H.stack.shift(); H.savedIndex--; }
@@ -98,6 +99,7 @@ namespace App {
       App.layout.applySettings();
       App.editor.focus(false);
       App.sel.deserialize(s.sel);
+      if (App.equations && s.eq) App.equations.restoreMark(s.eq); // back into the equation, as in Word
       App.editor.updateState();
       App.emit('history');
       App.emit('dirty');

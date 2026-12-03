@@ -139,7 +139,7 @@ namespace App {
   /* Extra on-screen-only rules (formatting marks, field shading...). */
   export const docScreenCSS = `
 .doc .eq.eq-on { background: rgba(0, 0, 0, .06); box-shadow: 0 0 0 1px rgba(0, 0, 0, .16); } /* Word's math zone, while an equation is edited */
-.doc .eq:not(.eq-on):hover { background: rgba(0, 0, 0, .035); }
+@media (hover: hover) { .doc .eq:not(.eq-on):hover { background: rgba(0, 0, 0, .035); } } /* not by touch: a phone keeps the last tapped object "hovered" */
 .show-marks .doc p::after, .show-marks .doc h1::after, .show-marks .doc h2::after, .show-marks .doc h3::after,
 .show-marks .doc h4::after, .show-marks .doc li::after { content: '¶'; color: #4a7fcb; font-weight: normal; font-style: normal; }
 .show-marks .doc p:has(> br:last-child)::after, .show-marks .doc li:has(> br:last-child)::after,

@@ -348,6 +348,7 @@ namespace App {
    *  the very start of the equation, where Backspace goes on before it. */
   function backspace(fwd: boolean): boolean {
     if (selRange()) { edit(() => delSel()); return true; }
+    if (!root.length) { removeEmpty(); return true; } // an empty equation goes, as in Word
     anchor = null;
     const { arg, i } = pos;
     const j = fwd ? i : i - 1;
@@ -365,6 +366,21 @@ namespace App {
     paint();
     E().updateState();
     return true;
+  }
+
+  /** Delete the (empty) equation being edited; the caret goes where it was. */
+  function removeEmpty() {
+    const sp = span;
+    E().change(() => { // the undo step starts inside the equation, so Undo brings it back with the caret in it
+      Q.exit(null, true);
+      const b = blockOf(sp);
+      const r = document.createRange();
+      r.setStartBefore(sp);
+      r.collapse(true);
+      sp.remove();
+      Sel.select(r);
+      if (b && b.isConnected && E().isEmptyBlock(b)) { b.textContent = ''; b.appendChild(document.createElement('br')); Sel.caret(b, 0); }
+    });
   }
 
   /* ---------------- the document's caret ---------------- */
@@ -602,10 +618,9 @@ namespace App {
           if (backspace(k === 'Delete')) { e.preventDefault(); return true; }
           Q.exit(k === 'Delete' ? 'after' : 'before'); // at the edge: Backspace/Delete goes on outside, on the text
           return false;
-        case 'Enter':
-          if (!span.hasAttribute('data-linear')) { const before = span.getAttribute('data-eq'); edit(() => { delSel(); App.eqLinear.buildUp(pos, 'space'); }); if (span.getAttribute('data-eq') !== before) { e.preventDefault(); return true; } }
-          Q.exit('after'); // a new paragraph after the equation
-          return false;
+        case 'Enter': // as in Word: what was typed is built up, and the paragraph ends after the equation (one Enter)
+          Q.leave();
+          return false; // the editor's own Enter, after the equation
         case 'Escape': e.preventDefault(); Q.exit('after'); return true;
         case 'Tab': nextArg(e.shiftKey ? -1 : 1); return done();
         case ' ': return true; // typed (beforeinput), not the editor's AutoFormat
@@ -637,7 +652,7 @@ namespace App {
         typeText(data);
       } else if (/^delete.*Backward$/.test(tp) || tp === 'deleteContent') { if (!backspace(false)) { Q.exit('before'); E().change(() => E().exec('delete')); } }
       else if (/^delete.*Forward$/.test(tp)) { if (!backspace(true)) { Q.exit('after'); E().change(() => E().exec('forwardDelete')); } }
-      else if (tp === 'insertParagraph' || tp === 'insertLineBreak') { Q.exit('after'); E().change(() => E().exec(tp)); }
+      else if (tp === 'insertParagraph' || tp === 'insertLineBreak') { Q.leave(); E().change(() => E().exec(tp)); }
       return true;
     },
     /** Text an input method composed beside the equation (it couldn't be stopped) is taken out and typed in it. */
@@ -677,6 +692,36 @@ namespace App {
       if (!atoms && text) atoms = nor ? EM.chars(text.replace(/\s+/g, ' '), 'n') : Q.fromText(text);
       if (atoms && atoms.length) edit(() => put(atoms));
       return true;
+    },
+    /** Leave the equation as Word does with Enter or Alt+=: what was typed is built up and the caret goes on after the
+     *  equation, in the text. */
+    leave() {
+      if (!here()) return;
+      if (!span.hasAttribute('data-linear')) edit(() => { delSel(); App.eqLinear.buildUp(pos, 'space'); });
+      Q.exit('after');
+    },
+    /** Where the caret is in the equation being edited, for undo and redo (history.ts): which equation, and the way down
+     *  to its argument. null when no equation is edited. */
+    mark(): { n: number; path: number[][]; i: number } | null {
+      if (!span || !span.isConnected || !pos) return null;
+      const n = Array.from(E().el.querySelectorAll('span.eq')).indexOf(span);
+      if (n < 0) return null;
+      const path: number[][] = [];
+      for (let a = pos.arg, par = parents.get(a); par; a = par.pa, par = parents.get(a)) path.unshift([par.pi, par.k]);
+      return { n, path, i: pos.i };
+    },
+    /** After undo or redo: back into the equation, with the caret where it was (Word keeps you in the equation). */
+    restoreMark(m: { n: number; path: number[][]; i: number } | null) {
+      if (!m) return;
+      const sp = E().el.querySelectorAll('span.eq')[m.n] as HTMLElement;
+      if (!sp) return;
+      Q.enter(sp, 'end');
+      let arg = root;
+      for (const [pi, k] of m.path) {
+        const st = arg && arg[pi];
+        arg = st && isS(st) && st.a[k] ? st.a[k] : null;
+      }
+      if (arg) { pos = { arg, i: Math.min(m.i, arg.length) }; anchor = null; paint(); E().updateState(); }
     },
     /** An equation in Word's linear format (its plain text). */
     linear: (arg: EqArg): string => App.eqLinear.toLinear(arg),
@@ -939,7 +984,7 @@ namespace App {
   });
 
   App.commands.registerAll({
-    equation: { label: 'cmd.equation', tip: 'tip.equation', icon: 'equation', shortcut: App.isMac ? 'Ctrl+=' : 'Alt+=', run: () => Q.insertNew() },
+    equation: { label: 'cmd.equation', tip: 'tip.equation', icon: 'equation', run: (arg) => (arg === 'key' && here() ? Q.leave() : Q.insertNew()) },
     // ⌥= on the Mac too (as on Windows), but not inside an equation, where it types ≠
     equationKey: { icon: 'equation', shortcut: App.isMac ? 'Alt+=' : [], enabled: () => !Q.active(), run: () => Q.insertNew() },
     insertEquation: { label: 'eq.insertNew', icon: 'equation', run: () => Q.insertNew() },
@@ -955,6 +1000,11 @@ namespace App {
     const id = 'eq' + c.id[0].toUpperCase() + c.id.slice(1);
     App.commands.register(id, { label: 'cmd.' + id, tip: 'tip.' + id, icon: id, run: () => Q.insertAtoms(c.sections[0].items[0].eq()) });
   });
+  // Word's shortcut: Alt+= (⌃= on the Mac) puts in a new equation, and inside one it leaves it (the button still inserts)
+  const EQ_KEYS = App.isMac ? ['Ctrl+='] : ['Alt+='];
+  App.commands.get('equation').shortcut = EQ_KEYS; // shown in its tooltip and the shortcuts list
+  EQ_KEYS.forEach((k) => App.commands.bindKey(k, 'equation', 'key'));
+
   /** Bold and Italic in an equation are its math styles; size, colour and highlight go on the whole equation (its own
    *  style, saved with it); the math font stays. */
   const WHOLE = new Set(['fontSize', 'growFont', 'shrinkFont', 'fontColor', 'highlight']);

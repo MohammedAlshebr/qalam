@@ -268,9 +268,11 @@ Fourier Series, Pythagorean Theorem, Quadratic Formula, Taylor Expansion, two tr
 in the text: inline in a line, or alone in its paragraph as a centred display equation (it becomes inline when text is
 typed beside it, and its handle offers Change to Inline/Display and Justification). It is edited in place: a click puts a
 caret in it, the arrows move through fractions, scripts and roots (Up and Down between them) and out at its ends,
-Backspace selects a structure before deleting it, Escape leaves, and it stays left to right inside Arabic text. Typing is
+Backspace selects a structure before deleting it (and deletes an empty equation), and it stays left to right inside Arabic
+text. As in Word, Enter builds the equation up and ends its paragraph, so the next line is normal text; ⌃= / Alt+= inside
+an equation goes on after it on the same line, and Escape leaves it; Undo and Redo keep the caret in the equation. Typing is
 Word's linear format: x^2, a_i, a/b, (a+b)/c, \sqrt(x), √(n&x), \int_0^1, \sum_(k=0)^n, sin x, lim_(n→∞), brackets,
-accents, ■(a&b@c&d) build up on a space, Enter or an operator, and Math AutoCorrect turns \alpha into α and <= into ≤.
+accents, ■(a&b@c&d) build up on a space or an operator, and Math AutoCorrect turns \alpha into α and <= into ≤.
 The contextual Equation tab has Professional, Linear and Normal Text, the Symbols gallery with Word's eight sets, and the
 eleven Structures (Fraction, Script, Radical, Integral, Large Operator, Bracket, Function, Accent, Limit and Log,
 Operator, Matrix) with Word's templates; one picked over a selection puts the selection inside it. Bold and Italic change
