@@ -184,10 +184,12 @@ namespace App {
   function paint() {
     const u = ensureUI();
     if (!span || !span.isConnected || !view || !pos) { u.caret.hidden = u.sel.hidden = u.opt.hidden = true; return; }
-    const zr = span.getBoundingClientRect();
+    const zr = span.getBoundingClientRect(), onLeft = rtlAround(span); // the handle comes after the equation as one reads
     Object.assign(u.opt.style, docBox({ left: zr.right + 1, top: zr.top - 1, right: zr.right + 1, bottom: zr.bottom + 1 }));
     u.opt.style.width = '';
+    u.opt.classList.toggle('eq-opt-l', onLeft);
     u.opt.hidden = false;
+    if (onLeft) u.opt.style.left = (App.layout.toDoc(zr.left - 1, zr.top).x - u.opt.offsetWidth) + 'px'; // right-to-left text: on its left, off the word before it
     const s = selRange(), row = view.rows.get(pos.arg);
     let box: { left: number; top: number; right: number; bottom: number } = null;
     if (s && row) {
@@ -348,7 +350,7 @@ namespace App {
    *  the very start of the equation, where Backspace goes on before it. */
   function backspace(fwd: boolean): boolean {
     if (selRange()) { edit(() => delSel()); return true; }
-    if (!root.length) { removeEmpty(); return true; } // an empty equation goes, as in Word
+    if (!root.length) { removeEq(); return true; } // an empty equation goes, as in Word
     anchor = null;
     const { arg, i } = pos;
     const j = fwd ? i : i - 1;
@@ -368,8 +370,9 @@ namespace App {
     return true;
   }
 
-  /** Delete the (empty) equation being edited; the caret goes where it was. */
-  function removeEmpty() {
+  /** Delete the equation being edited (Backspace in an empty one, Remove Equation in its handle's menu); the caret goes
+   *  where it was. */
+  function removeEq() {
     const sp = span;
     E().change(() => { // the undo step starts inside the equation, so Undo brings it back with the caret in it
       Q.exit(null, true);
@@ -876,7 +879,7 @@ namespace App {
       return el('div', { class: 'eq-sympanel' }, el('div', { class: 'eq-symhead' }, pick), grid);
     },
     /** The handle's menu, as Word's: Professional or Linear, Change to Inline or Display, and a display equation's
-     *  Justification. */
+     *  Justification; then Remove Equation (not in Word's), so an equation goes without selecting it. */
     optionsMenu(): MenuItem[] {
       const linear = span.hasAttribute('data-linear'), display = span.getAttribute('data-mode') === 'display';
       const jc = span.getAttribute('data-jc') || 'centerGroup';
@@ -887,8 +890,11 @@ namespace App {
         { label: t(display ? 'eq.toInline' : 'eq.toDisplay'), action: () => Q.setDisplay(!display) },
       ];
       if (display) items.push({ label: t('eq.justification'), submenu: () => ['left', 'right', 'center', 'centerGroup'].map((k) => ({ label: t('eq.jc.' + k), checked: jc === k, action: () => Q.setJustification(k) })) });
+      items.push({ type: 'sep' }, { label: t('eq.remove'), icon: 'trash', action: () => Q.remove() });
       return items;
     },
+    /** Remove Equation: the whole equation goes, as one step (Undo brings it back with the caret in it). */
+    remove() { if (here()) removeEq(); },
     /** Change to Display (the equation moves to a paragraph of its own, as in Word) or Change to Inline. */
     setDisplay(on: boolean) {
       if (!here()) return;

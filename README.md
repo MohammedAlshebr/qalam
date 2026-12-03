@@ -266,7 +266,8 @@ and numbering options included).
 equation here."), and its arrow has Word's built-in equations (Area of Circle, Binomial Theorem, Expansion of a Sum,
 Fourier Series, Pythagorean Theorem, Quadratic Formula, Taylor Expansion, two trig identities). An equation is an object
 in the text: inline in a line, or alone in its paragraph as a centred display equation (it becomes inline when text is
-typed beside it, and its handle offers Change to Inline/Display and Justification). It is edited in place: a click puts a
+typed beside it, and its handle offers Change to Inline/Display, Justification and Remove Equation; in right-to-left
+text the handle sits on the equation's left, after it as one reads). It is edited in place: a click puts a
 caret in it, the arrows move through fractions, scripts and roots (Up and Down between them) and out at its ends,
 Backspace selects a structure before deleting it (and deletes an empty equation), and it stays left to right inside Arabic
 text. As in Word, Enter builds the equation up and ends its paragraph, so the next line is normal text; ⌃= / Alt+= inside

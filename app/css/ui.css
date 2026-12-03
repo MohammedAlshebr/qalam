@@ -288,9 +288,10 @@ body.view-web #workspace { background: var(--page-color); }
 @keyframes eq-blink { 50% { opacity: 0; } }
 #overlay .eq-sel { position: absolute; background: rgba(0, 120, 215, .28); }
 #overlay .eq-sel.ph { background: rgba(0, 120, 215, .16); }
-#overlay .eq-opt { position: absolute; width: 14px !important; min-height: 16px; padding: 0; border: 1px solid rgba(0, 0, 0, .18); border-inline-start: none; border-radius: 0 3px 3px 0;
+#overlay .eq-opt { position: absolute; width: 14px !important; min-height: 16px; padding: 0; border: 1px solid rgba(0, 0, 0, .18); border-left: none; border-radius: 0 3px 3px 0;
   background: #ececec; color: #444; pointer-events: auto; cursor: default; display: flex; align-items: center; justify-content: center; }
 #overlay .eq-opt[hidden] { display: none; } /* its display: flex would otherwise keep it on screen */
+#overlay .eq-opt.eq-opt-l { border-left: 1px solid rgba(0, 0, 0, .18); border-right: none; border-radius: 3px 0 0 3px; } /* on the equation's left, in right-to-left text */
 #overlay .eq-opt:hover { background: #dcdcdc; }
 #overlay .eq-opt .ic { width: 11px; height: 11px; }
 body.phone #overlay .eq-opt { width: 26px !important; }
